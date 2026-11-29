@@ -1,0 +1,596 @@
+/* Village exports and calculated reports stay in this document until explicitly saved. */
+(() => {
+  'use strict';
+  const prefix = 'coc-village.v1:';
+  const resourceNames = {
+    Gold: '金币', Elixir: '圣水', DarkElixir: '暗黑重油',
+    Gold2: '夜世界金币', Elixir2: '夜世界圣水',
+    BuilderGold: '夜世界金币', BuilderElixir: '夜世界圣水',
+    CommonOre: '闪亮矿石', RareOre: '璀璨矿石', EpicOre: '星辉矿石',
+    Diamonds: '宝石', Gems: '宝石'
+  };
+  const resourceThemes = {
+    Gold: '#eab308', Elixir: '#d946ef', DarkElixir: '#475569',
+    Gold2: '#f59e0b', Elixir2: '#ec4899', BuilderGold: '#f59e0b', BuilderElixir: '#ec4899',
+    CommonOre: '#38bdf8', RareOre: '#a855f7', EpicOre: '#f59e0b',
+    Diamonds: '#16a34a', Gems: '#16a34a'
+  };
+  const costShortLabels = {
+    CommonOre: { text: '闪亮', cls: 'r-common-ore' },
+    RareOre: { text: '璀璨', cls: 'r-rare-ore' },
+    EpicOre: { text: '星辉', cls: 'r-epic-ore' },
+    Gold2: { text: '夜金', cls: 'r-bb-gold' },
+    Elixir2: { text: '夜水', cls: 'r-bb-elixir' },
+    BuilderGold: { text: '夜金', cls: 'r-bb-gold' },
+    BuilderElixir: { text: '夜水', cls: 'r-bb-elixir' }
+  };
+  const groupIcons = {
+    'home:building': '1000001',
+    'home:trap': '12000000',
+    'home:wall': '1000010',
+    'home:hero': '28000000',
+    'home:guardian': '161000000',
+    'home:unit': '4000008',
+    'home:squad': '4000199',
+    'home:siege': '4000051',
+    'home:spell': '26000002',
+    'home:pet': '73000003',
+    'home:equipment': '106000013',
+    'home:helper': '124000000',
+    'home:supercharge': 'res:Effect',
+    'home:seasonal': '1000097',
+    'home:seasonalType': '152000011',
+    'home:seasonalModule': 'res:Damage',
+    'builder:building': '1000034',
+    'builder:trap': '12000011',
+    'builder:wall': '1000033',
+    'builder:unit': '4000031',
+    'builder:hero': '28000003'
+  };
+  const bookIcons = {
+    building: 'assets/icons/book-building.png',
+    hero: 'assets/icons/book-heroes.png',
+    fighting: 'assets/icons/book-fighting.png',
+    spell: 'assets/icons/book-spells.png'
+  };
+
+  const fixed = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
+  const whole = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const number = v => Number.isFinite(v) ? fixed.format(v) : '—';
+  const intFmt = v => Number.isFinite(v) ? whole.format(Math.round(v)) : '—';
+
+  const stamp = value => {
+    if (!Number.isFinite(value) || value <= 0) return '时间未提供';
+    const d = new Date(value * 1000);
+    return Number.isNaN(d.getTime()) ? '时间未知' : d.toLocaleString('zh-CN', { hour12: false });
+  };
+  const costName = key => resourceNames[key] || key;
+
+  function iconMap() {
+    return globalThis.COCWikiIcons || { entities: {}, resources: {} };
+  }
+  function entitySrc(id) {
+    const key = String(id ?? '');
+    if (key.startsWith('res:')) return iconMap().resources?.[key.slice(4)] || '';
+    return iconMap().entities?.[key] || '';
+  }
+  function entityImg(id, size, cls) {
+    const src = entitySrc(id);
+    if (!src) return '';
+    return '<img class="pv-entity-img ' + (cls || '') + '" src="' + esc(src) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
+  }
+  function resImg(key, size = 16) {
+    const mapKey = key === 'BuilderGold' ? 'Gold2' : key === 'BuilderElixir' ? 'Elixir2' : key === 'Gems' ? 'Diamonds' : key;
+    const src = iconMap().resources?.[mapKey];
+    if (!src) return '';
+    return '<img class="pv-res-img" src="' + esc(src) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" decoding="async">';
+  }
+
+  function resourceChips(values, size = 15) {
+    const entries = Object.entries(values || {}).filter(([, v]) => v > 0);
+    if (!entries.length) return '<span class="pv-dash">—</span>';
+    return '<span class="pv-cost-chips">' + entries.map(([key, v]) => {
+      const shortTag = costShortLabels[key];
+      return '<span class="pv-cost-chip" title="' + esc(costName(key)) + '">' +
+        resImg(key, size) +
+        (shortTag ? '<span class="pv-res-label ' + shortTag.cls + '">' + shortTag.text + '</span>' : '') +
+        '<b>' + esc(intFmt(v)) + '</b>' +
+      '</span>';
+    }).join('') + '</span>';
+  }
+
+  const days = seconds => Number.isFinite(seconds) ? number(seconds / 86400) + ' 天' : '—';
+  function duration(value) {
+    if (!Number.isFinite(value)) return '—';
+    const seconds = Math.max(0, Math.round(value));
+    const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600), m = Math.floor(seconds % 3600 / 60);
+    return [d && d + '天', h && h + '小时', m && m + '分'].filter(Boolean).join(' ') || seconds + '秒';
+  }
+  function pctTone(pct) {
+    if (pct === null) return 't-na';
+    if (pct >= 99.95) return 't-max';
+    if (pct >= 75) return 't-high';
+    if (pct >= 45) return 't-mid';
+    return 't-low';
+  }
+  function storageKey(tag) { return prefix + encodeURIComponent(tag.trim().toUpperCase()); }
+  let currentReport = null;
+
+  function getBookAdvice() {
+    const result = {};
+    const keys = { building: 'buildingBook', hero: 'heroBook', fighting: 'fightingBook', spell: 'spellBook' };
+    for (const [source, kind] of Object.entries(keys)) {
+      const seconds = currentReport?.bookSuggestions?.[source]?.seconds;
+      if (Number.isFinite(seconds) && seconds > 0) result[kind] = Math.max(1, Math.floor(seconds / 60));
+    }
+    return result;
+  }
+
+  function mount(root, catalog) {
+    if (root.dataset.mounted) return;
+    root.dataset.mounted = 'true';
+    root.classList.add('pv');
+    root.innerHTML =
+      '<section class="pv-card pv-setup">' +
+        '<div class="pv-setup-head">' +
+          '<div class="pv-setup-title">' +
+            '<span class="pv-setup-badge">' + entityImg('1000001', 42) + '</span>' +
+            '<div>' +
+              '<h2>村庄进度查询</h2>' +
+              '<p>游戏内「设置 → 更多设置 → 数据导出」复制村庄 JSON，粘贴即可纯本机测算满本工期与矿石缺口。</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pv-account-bar">' +
+            '<div class="pv-account-pick">' +
+              '<label for="pv-accounts">本机存档</label>' +
+              '<select id="pv-accounts"><option value="">选择已保存村庄</option></select>' +
+              '<button type="button" class="pv-btn" data-do="load">载入</button>' +
+              '<button type="button" class="pv-btn pv-btn-danger" data-do="forget">删除</button>' +
+            '</div>' +
+            '<button type="button" data-do="save" class="pv-save clash-btn" disabled>保存当前村庄到本机</button>' +
+          '</div>' +
+        '</div>' +
+        '<details class="pv-import" open>' +
+          '<summary><span>导入 / 更换村庄 JSON</span><small>支持直接粘贴或选取 .json / .txt 文件</small></summary>' +
+          '<div class="pv-entry">' +
+            '<label for="pv-json" class="pv-sr-only">村庄 JSON</label>' +
+            '<textarea id="pv-json" rows="4" spellcheck="false" placeholder="在此粘贴从国服游戏「设置 → 更多设置 → 数据导出」复制的完整 JSON…"></textarea>' +
+            '<div class="pv-actions">' +
+              '<button type="button" class="clash-btn" data-do="compute">立即计算进度</button>' +
+              '<button type="button" class="secondary-btn" data-do="file">从本地文件导入 (.json / .txt)</button>' +
+              '<span class="pv-privacy-note">所有解析完全在浏览器本地完成，不会上传任何账号数据</span>' +
+              '<input type="file" accept=".json,.txt,application/json,text/plain" id="pv-file" hidden>' +
+            '</div>' +
+          '</div>' +
+        '</details>' +
+      '</section>' +
+      '<div id="pv-message" role="status" aria-live="polite"></div>' +
+      '<section id="pv-results" hidden>' +
+        '<div class="pv-card pv-banner">' +
+          '<div class="pv-snapshot">' +
+            '<span class="pv-th-thumb">' + entityImg('1000001', 54) + '</span>' +
+            '<div>' +
+              '<h3 id="pv-title">当前村庄</h3>' +
+              '<small id="pv-date"></small>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pv-controls">' +
+            '<label><span>计算目标</span><select id="pv-target"><option value="current">满当前大本</option><option value="max">满 19 本 / 最高夜本</option></select></label>' +
+            '<label><span>黄金令牌</span><select id="pv-discount"><option value="0">0% 无减免</option><option value="10">-10%</option><option value="15">-15%</option><option value="20">-20%</option></select></label>' +
+            '<label><span>家乡工人</span><select id="pv-builders">' + [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + n + ' 工人</option>').join('') + '</select></label>' +
+            '<label class="pv-check"><input type="checkbox" id="pv-helpers"><span>按帮手每日满额估算</span></label>' +
+          '</div>' +
+        '</div>' +
+        '<div id="pv-totals" class="pv-totals"></div>' +
+        '<div id="pv-quicknav" class="pv-quicknav" role="navigation" aria-label="本页快捷跳转"></div>' +
+        '<div id="pv-warnings"></div>' +
+        '<section class="pv-card pv-block" id="pv-groups-section">' +
+          '<div class="pv-block-head"><h3>分类进度总览</h3><p>点击任意分类卡片，下方明细将自动筛选并跳转至该分类</p></div>' +
+          '<div id="pv-groups"></div>' +
+        '</section>' +
+        '<section class="pv-card pv-block" id="pv-queue-section">' +
+          '<div class="pv-block-head"><h3>正在升级队列</h3><p>工期统计固定在导出时刻；预计完工时间由导出时间与剩余秒数推算</p></div>' +
+          '<div id="pv-queue"></div>' +
+        '</section>' +
+        '<section class="pv-card pv-block" id="pv-costs-section">' +
+          '<div class="pv-block-head"><h3>家乡常驻项目剩余升级成本</h3><p>仅汇总家乡常驻建筑、兵种、小队、英雄与装备矿石（已扣除在建项目本级已付费用）；夜世界及周期充能费用请见下方明细，首次改装费与建筑大师工时需另计</p></div>' +
+          '<div id="pv-costs" class="pv-costs"></div>' +
+        '</section>' +
+        '<section class="pv-card pv-block" id="pv-books-section">' +
+          '<div class="pv-block-head">' +
+            '<div><h3>魔法书估值参考</h3><p>按当前目标和令牌折扣自动挑出最划算的用书目标，切换回「礼包性价比」编辑或试算时可一键套用</p></div>' +
+            '<a href="#gifts" class="secondary-btn pv-goto-gifts">前往礼包性价比 →</a>' +
+          '</div>' +
+          '<div id="pv-books"></div>' +
+        '</section>' +
+        '<section class="pv-card pv-block" id="pv-detail">' +
+          '<div class="pv-block-head"><h3>逐项升级明细</h3><p>查看每一项建筑、科技、英雄与装备的当前等级、目标等级与剩余工时费用</p></div>' +
+          '<div class="pv-tools">' +
+            '<label><span>分类范围</span><select id="pv-group"><option value="">全部分类</option></select></label>' +
+            '<label class="pv-search-field"><span>搜索项目</span><input id="pv-search" type="search" placeholder="输入中文或英文名…"></label>' +
+            '<label><span>排序方式</span><select id="pv-sort"><option value="time">剩余工时从高到低</option><option value="name">名称顺序</option></select></label>' +
+            '<label class="pv-check"><input type="checkbox" id="pv-unfinished" checked><span>只看未满项目</span></label>' +
+          '</div>' +
+          '<div id="pv-table"></div>' +
+          '<div class="pv-pagination">' +
+            '<button type="button" class="secondary-btn" data-do="prev">← 上一页</button>' +
+            '<span id="pv-page"></span>' +
+            '<button type="button" class="secondary-btn" data-do="next">下一页 →</button>' +
+          '</div>' +
+        '</section>' +
+      '</section>';
+
+    const find = selector => root.querySelector(selector);
+    const field = key => find('#pv-' + key);
+    const btn = key => find('[data-do="' + key + '"]');
+    const entry = find('.pv-import');
+    let snapshot = null, report = null, inventory = {}, page = 0, confirmDelete = null, clockTimer;
+
+    function message(text, error = false) {
+      field('message').textContent = text;
+      field('message').classList.toggle('pv-error', error);
+    }
+    function resetDelete() {
+      confirmDelete = null;
+      btn('forget').textContent = '删除';
+    }
+    function accounts(selected = '', quiet = false) {
+      resetDelete();
+      const dropdown = field('accounts');
+      dropdown.replaceChildren(new Option('选择已保存村庄', ''));
+      try {
+        const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k?.startsWith(prefix)).sort();
+        for (const key of keys) {
+          try { dropdown.add(new Option(decodeURIComponent(key.slice(prefix.length)), key)); }
+          catch { /* Ignore unrelated malformed keys. */ }
+        }
+      } catch { if (!quiet) message('浏览器限制了本机存档，仍可粘贴并计算。', true); }
+      if ([...dropdown.options].some(x => x.value === selected)) dropdown.value = selected;
+      btn('load').disabled = btn('forget').disabled = !dropdown.value;
+    }
+    function options() {
+      return {
+        target: field('target').value,
+        discount: Number(field('discount').value),
+        builders: Number(field('builders').value),
+        helpers: field('helpers').checked,
+        inventory
+      };
+    }
+    function accept(raw, collapse) {
+      const next = COCProgress.parse(raw);
+      const computed = COCProgress.calculate(next, catalog, { ...options(), inventory: {} });
+      snapshot = next; report = computed; currentReport = computed; inventory = {}; page = 0;
+      field('group').value = ''; field('search').value = '';
+      field('results').hidden = false;
+      btn('save').disabled = !snapshot.tag;
+      accounts(snapshot.tag ? storageKey(snapshot.tag) : '', true);
+      if (collapse) entry.open = false;
+      render();
+      message('村庄数据已载入 · 当前结果以导出时刻为准。');
+    }
+    function applyInput(collapse = true) {
+      try { accept(field('json').value, collapse); }
+      catch (error) { message('无法导入：' + error.message + (snapshot ? '。下方仍显示上次成功导入的村庄。' : ''), true); }
+    }
+    function refresh() {
+      if (!snapshot) return;
+      try {
+        report = COCProgress.calculate(snapshot, catalog, options());
+        currentReport = report; page = 0; render();
+      } catch (error) { message(error.message, true); }
+    }
+
+    function render() {
+      field('title').textContent = '家乡 ' + (report.townHall ?? '—') + ' 本' + (report.builderHall ? ' · 夜世界 ' + report.builderHall + ' 本' : '');
+      field('date').innerHTML =
+        (snapshot.tag ? '<span class="pv-tag-pill">' + esc(snapshot.tag) + '</span>' : '') +
+        '<span>导出时间 ' + esc(stamp(report.timestamp)) + '</span>' +
+        '<span>国服 ' + esc(catalog.meta.version) + '</span>';
+
+      const kpiCard = (tone, iconId, title, value, note) =>
+        '<div class="pv-kpi ' + tone + '">' +
+          '<div class="pv-kpi-top"><span class="pv-kpi-ico">' + entityImg(iconId, 34) + '</span><span class="pv-kpi-label">' + esc(title) + '</span></div>' +
+          '<strong>' + esc(value) + '</strong>' +
+          '<small>' + esc(note) + '</small>' +
+        '</div>';
+
+      const workerPartial = ['buildings', 'traps', 'heroes'].some(k => !Array.isArray(snapshot[k]));
+      const labFields = ['units', 'siege_machines', 'spells'];
+      const labsProvided = labFields.filter(k => Array.isArray(snapshot[k])).length;
+      const petGroup = report.groups.find(g => g.village === 'home' && g.category === 'pet');
+
+      field('totals').innerHTML =
+        kpiCard('k-emerald', 'res:Builder', workerPartial ? '家乡已知工时小计' : '家乡工人总工时', days(report.builderSeconds), workerPartial ? '部分导出分组未提供' : '常驻建筑、陷阱与英雄剩余工时') +
+        kpiCard('k-blue', 'res:Clock', workerPartial ? '已知项目并行工期' : '理论并行工期', number(report.builderDays) + ' 天', field('builders').value + ' 工人并行' + (field('helpers').checked ? '（含学徒）' : '，未排具体顺序')) +
+        kpiCard('k-purple', '1000007', labsProvided > 0 && labsProvided < labFields.length ? '实验室已知工期' : '实验室剩余工期', labsProvided ? number(report.researchDays) + ' 天' : '未提供', labsProvided === labFields.length ? '含兵种、19本小队、攻城与法术' : '部分或全部实验室分组缺失') +
+        kpiCard('k-cyan', '1000068', '战宠剩余时间', Array.isArray(snapshot.pets) ? days(petGroup?.seconds ?? 0) : '未提供', '战宠小屋独立升级队列');
+
+      const queueCount = (report.queue || []).length;
+      const dockPip = document.getElementById('dock-village-pip');
+      if (dockPip) {
+        dockPip.hidden = false;
+        dockPip.textContent = report.townHall ? report.townHall + '本' : (queueCount ? queueCount + '在建' : '已载入');
+      }
+      field('quicknav').innerHTML =
+        '<button type="button" class="pv-jump-btn' + (queueCount ? ' is-primary' : '') + '" data-jump="pv-queue-section">' +
+          resImg('Clock', 15) + '<span>查看在建队列' + (queueCount ? ' (' + queueCount + ')' : '') + '</span>' +
+        '</button>' +
+        '<button type="button" class="pv-jump-btn" data-jump="pv-costs-section">' + resImg('CommonOre', 15) + '<span>常驻成本与矿石</span></button>' +
+        '<button type="button" class="pv-jump-btn" data-jump="pv-books-section"><span>魔法书建议</span></button>' +
+        '<button type="button" class="pv-jump-btn" data-jump="pv-detail"><span>逐项明细</span></button>';
+
+      const warnings = report.warnings || [];
+      field('warnings').innerHTML = warnings.length
+        ? '<details class="pv-card pv-warning"><summary>数据核对说明（' + warnings.length + ' 条）</summary><ul>' + warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></details>'
+        : '';
+
+      const typeSelect = field('group'), previous = typeSelect.value;
+      typeSelect.replaceChildren(new Option('全部分类', ''));
+      const groupSets = new Map();
+      for (const g of report.groups) {
+        const scope = g.village === 'builder' ? '夜世界进度' : g.permanent === false ? '家乡周期进度（限时/充能）' : '家乡常驻进度';
+        if (!groupSets.has(scope)) groupSets.set(scope, []);
+        groupSets.get(scope).push(g);
+        typeSelect.add(new Option(scope.replace(/（.*）/, '') + ' · ' + g.name, g.key));
+      }
+      if (report.groups.some(g => g.key === previous)) typeSelect.value = previous;
+
+      field('groups').innerHTML = [...groupSets].map(([scope, groups]) =>
+        '<div class="pv-group-set">' +
+          '<h4 class="pv-scope-title">' + esc(scope) + '</h4>' +
+          '<div class="pv-group-grid">' + groups.map(g => {
+            const pct = Number.isFinite(g.progress) ? Math.max(0, Math.min(100, g.progress)) : null;
+            const tone = pctTone(pct);
+            let detail = '剩余 ' + days(g.seconds);
+            if (g.category === 'wall') detail = '已满 ' + intFmt(g.completeCount) + ' / ' + intFmt(g.count) + ' 块';
+            else if (g.category === 'squad' || (g.category === 'supercharge' && g.lockedSeconds)) {
+              detail = '已解锁 ' + days(g.unlockedSeconds) + ' · 未解锁 ' + days(g.lockedSeconds);
+            } else if (!g.totalSeconds && g.category !== 'wall') {
+              detail = '已满 ' + intFmt(g.completeCount) + ' / ' + intFmt(g.count) + ' 项';
+            }
+            if (g.progress == null && ['seasonal', 'seasonalType'].includes(g.category)) {
+              detail = '已建 / 已解锁 ' + intFmt(g.count) + ' 项';
+            }
+            const iconKey = groupIcons[g.key] || '1000001';
+            const activeCls = typeSelect.value === g.key ? ' active' : '';
+            return '<button type="button" class="pv-group-row ' + tone + activeCls + '" data-group="' + esc(g.key) + '">' +
+              '<div class="pv-gr-head">' +
+                '<span class="pv-gr-ico">' + entityImg(iconKey, 30) + '</span>' +
+                '<span class="pv-gr-name">' + esc(g.name) + '</span>' +
+                '<span class="pv-num">' + (pct === null ? '—' : number(pct) + '%') + '</span>' +
+              '</div>' +
+              '<i><b style="width:' + (pct ?? 0) + '%"></b></i>' +
+              '<small>' + esc(detail) + '</small>' +
+            '</button>';
+          }).join('') + '</div>' +
+        '</div>'
+      ).join('');
+
+      renderCosts();
+      renderQueue();
+      renderBooks();
+      renderRows();
+    }
+
+    function renderCosts() {
+      const remaining = report.costs || {};
+      const keys = new Set([...Object.keys(remaining), ...Object.keys(inventory)]);
+      const equipment = report.groups.find(g => g.village === 'home' && g.category === 'equipment');
+      function oreProgress(key) {
+        if (!['CommonOre', 'RareOre', 'EpicOre'].includes(key) || !equipment?.totalCosts?.[key]) return '';
+        const total = equipment.totalCosts[key], spent = total - (equipment.costs[key] || 0);
+        const pct = Math.max(0, Math.min(100, spent / total * 100));
+        return '<div class="pv-ore-bar">' +
+          '<div class="pv-ore-meta"><span>已投入 ' + intFmt(spent) + ' / ' + intFmt(total) + '</span><b>' + number(pct) + '%</b></div>' +
+          '<i><b style="width:' + pct.toFixed(1) + '%"></b></i>' +
+        '</div>';
+      }
+      field('costs').innerHTML = [...keys].filter(k => remaining[k] > 0 || inventory[k] != null).map(k => {
+        const accent = resourceThemes[k] || '#64748b';
+        const gapVal = inventory[k] == null ? null : Math.max(0, (remaining[k] || 0) - inventory[k]);
+        return '<div class="pv-resource" style="--res-c:' + accent + '">' +
+          '<div class="pv-res-head">' +
+            '<span class="pv-res-title">' + resImg(k, 22) + '<strong>' + esc(costName(k)) + '</strong></span>' +
+            '<b class="pv-res-total">' + intFmt(remaining[k] || 0) + '</b>' +
+          '</div>' +
+          oreProgress(k) +
+          '<label class="pv-stock-row"><span>已有库存</span><input type="number" min="0" step="1" inputmode="numeric" placeholder="选填" data-stock="' + esc(k) + '" value="' + esc(inventory[k] ?? '') + '"></label>' +
+          '<div class="pv-gap-row" data-gap>' + (gapVal == null ? '还需筹集 <b>—</b>' : gapVal === 0 ? '<span class="pv-gap-ok">库存已足够</span>' : '还需筹集 <b>' + intFmt(gapVal) + '</b>') + '</div>' +
+        '</div>';
+      }).join('') || '<p class="pv-empty-note">当前范围内没有待支付的升级费用。</p>';
+    }
+
+    function renderQueue() {
+      const q = report.queue || [];
+      if (!q.length) {
+        field('queue').innerHTML = '<p class="pv-empty-note">本次导出没有正在升级的项目。</p>';
+        return;
+      }
+      field('queue').innerHTML = '<div class="pv-queue-grid">' + q.map(x => {
+        const isCharge = x.category === 'supercharge';
+        const baseLv = isCharge
+          ? (x.baseLevel ?? (snapshot?.buildings || []).find(b => b.data === x.id && b.timer === x.seconds)?.lvl ?? null)
+          : null;
+        const heading = isCharge && baseLv != null
+          ? esc(baseLv) + ' 级' + esc(x.name)
+          : (x.uncertain && x.level != null ? esc(x.level) + ' 级' + esc(x.name) : esc(x.name));
+        const pill = isCharge
+          ? '<span class="pv-lv-pill pv-lv-charge">⚡ 超充 ' + esc(x.level) + ' → ' + esc(x.nextLevel) + ' 阶</span>'
+          : (x.uncertain || x.nextLevel == null
+            ? '<span class="pv-lv-pill pv-lv-warn">待确认</span>'
+            : '<span class="pv-lv-pill">Lv.' + esc(x.level) + ' → Lv.' + esc(x.nextLevel) + '</span>');
+        return '<div class="pv-q-card' + (isCharge ? ' is-charge' : '') + '">' +
+          '<span class="pv-q-ico">' + entityImg(x.id, 42) + '</span>' +
+          '<div class="pv-q-main">' +
+            '<div class="pv-q-top">' +
+              '<strong>' + heading + '</strong>' +
+              pill +
+              (x.helperRecurrent ? '<span class="pv-helper-pill">⚡ 帮手绑定</span>' : '') +
+            '</div>' +
+            '<div class="pv-q-meta">' +
+              '<span>导出时剩 <b>' + esc(duration(x.seconds)) + '</b></span>' +
+              '<span>预计完工 ' + esc(stamp(x.finishAt)) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pv-q-clock">' +
+            '<small>当前推算</small>' +
+            '<b data-finish="' + esc(x.finishAt ?? '') + '"></b>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+      updateClock();
+    }
+
+    function updateClock() {
+      if (root.hidden) return;
+      for (const cell of root.querySelectorAll('[data-finish]')) {
+        const end = Number(cell.dataset.finish), left = end - Math.floor(Date.now() / 1000);
+        cell.textContent = !end ? '—' : left <= 0 ? '预计已完工' : duration(left);
+        cell.classList.toggle('pv-done-clock', Boolean(end && left <= 0));
+      }
+    }
+
+    function renderBooks() {
+      const labels = { building: '建筑之书', hero: '英雄之书', fighting: '战斗之书', spell: '法术之书' };
+      field('books').innerHTML = '<div class="pv-book-grid">' + Object.entries(labels).map(([k, label]) => {
+        const b = report.bookSuggestions?.[k];
+        return '<div class="pv-book-card' + (b ? '' : ' is-empty') + '">' +
+          '<img class="pv-book-img" src="' + bookIcons[k] + '" width="40" height="48" alt="" aria-hidden="true">' +
+          '<div class="pv-book-info">' +
+            '<span class="pv-book-name">' + label + '</span>' +
+            '<b>' + esc(b ? duration(b.seconds) : '暂无推荐') + '</b>' +
+            (b ? '<small class="pv-book-target">' + entityImg(b.id, 18) + '<span>' + esc(b.name) + ' Lv.' + esc(b.level) + '→' + esc(b.nextLevel) + '</span></small>' : '<small>当前无可推荐升级</small>') +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    function renderRows() {
+      const query = field('search').value.trim().toLowerCase(), group = field('group').value;
+      root.querySelectorAll('.pv-group-row').forEach(el => el.classList.toggle('active', Boolean(group && el.dataset.group === group)));
+      const rows = report.rows.filter(r =>
+        (!group || group === r.village + ':' + r.category) &&
+        (!field('unfinished').checked || (!r.container && (r.level < r.targetLevel || r.missing || r.seconds > 0))) &&
+        (!query || String(r.name).toLowerCase().includes(query) || String(r.key).toLowerCase().includes(query))
+      );
+      if (field('sort').value === 'time') rows.sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, 'zh-CN'));
+      else rows.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+      const limit = 25, maxPage = Math.max(0, Math.ceil(rows.length / limit) - 1);
+      page = Math.min(Math.max(page, 0), maxPage);
+
+      field('table').innerHTML = rows.length
+        ? '<div class="pv-scroll"><table><thead><tr><th>升级项目</th><th>当前 → 目标</th><th>数量</th><th>剩余工时</th><th>待付资源</th></tr></thead><tbody>' +
+          rows.slice(page * limit, (page + 1) * limit).map(r => {
+            const isCharge = r.category === 'supercharge';
+            const rowName = isCharge && r.baseLevel != null ? esc(r.baseLevel) + ' 级' + esc(r.name) : esc(r.name);
+            const levelPill = r.container
+              ? '<span class="pv-lv-pill">已建/已解锁</span>'
+              : isCharge
+                ? '<span class="pv-lv-pill pv-lv-charge">超充 ' + esc(r.level) + ' → ' + esc(r.targetLevel) + ' 阶</span>'
+                : '<span class="pv-lv-pill">Lv.' + esc(r.level) + ' → Lv.' + esc(r.targetLevel) + '</span>';
+            return '<tr class="' + (r.complete ? 'pv-row-done' : r.timer ? 'pv-row-active' : '') + '">' +
+              '<th><div class="pv-row-item">' +
+                '<span class="pv-row-ico">' + entityImg(r.id, 30) + '</span>' +
+                '<span class="pv-row-label"><b>' + rowName + '</b>' +
+                  (r.missing ? '<span class="pv-badge b-miss">未建/未解锁</span>' : '') +
+                  (!r.missing && r.locked && isCharge ? '<span class="pv-badge b-miss">需本体满级</span>' : '') +
+                  (r.timer ? '<span class="pv-badge b-up">' + (isCharge ? '充能中' : '升级中') + '</span>' : '') +
+                  (r.complete ? '<span class="pv-badge b-ok">已满</span>' : '') +
+                '</span>' +
+              '</div></th>' +
+              '<td>' + levelPill + '</td>' +
+              '<td class="pv-num-cell">×' + intFmt(r.count) + '</td>' +
+              '<td class="pv-num-cell">' + esc(duration(r.seconds)) + '</td>' +
+              '<td>' + resourceChips(r.costs, 15) + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<p class="pv-empty-note">当前筛选条件下没有匹配项目。</p>';
+
+      field('page').textContent = '共 ' + rows.length + ' 条 · 第 ' + (page + 1) + ' / ' + (maxPage + 1) + ' 页';
+      btn('prev').disabled = page === 0;
+      btn('next').disabled = page === maxPage;
+    }
+
+    btn('compute').addEventListener('click', () => applyInput());
+    field('json').addEventListener('paste', () => setTimeout(() => applyInput(true), 0));
+    btn('file').addEventListener('click', () => field('file').click());
+    field('file').addEventListener('change', async e => {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      try { const text = await file.text(); field('json').value = text; accept(text, true); }
+      catch (error) { message('文件读取失败：' + error.message, true); }
+    });
+    field('accounts').addEventListener('change', () => { resetDelete(); btn('load').disabled = btn('forget').disabled = !field('accounts').value; });
+    btn('save').addEventListener('click', () => {
+      if (!snapshot?.tag) return;
+      try {
+        const key = storageKey(snapshot.tag), raw = localStorage.getItem(key);
+        if (raw) {
+          let old;
+          try { old = COCProgress.parse(raw); } catch { /* Saving explicitly can replace a damaged account entry. */ }
+          if (old && Number(old.timestamp) > Number(snapshot.timestamp)) {
+            message('本机已保留该账号更新的快照。当前导入仍可用于计算。'); return;
+          }
+        }
+        localStorage.setItem(key, JSON.stringify(snapshot));
+        accounts(key);
+        message('当前快照已保存到本机。每个账号保留最新一次主动保存的导出。');
+      } catch (error) { message('保存失败：' + error.message, true); }
+    });
+    btn('load').addEventListener('click', () => {
+      try {
+        const raw = localStorage.getItem(field('accounts').value);
+        if (!raw) throw new Error('找不到所选存档');
+        accept(raw, true); field('json').value = raw;
+      } catch (error) { message('载入失败：' + error.message, true); }
+    });
+    btn('forget').addEventListener('click', () => {
+      const key = field('accounts').value;
+      if (!key?.startsWith(prefix)) return;
+      if (confirmDelete !== key) { confirmDelete = key; btn('forget').textContent = '确认删除'; return; }
+      try { localStorage.removeItem(key); accounts(); message('已删除所选本机存档。'); }
+      catch (error) { message(error.message, true); }
+    });
+    for (const id of ['target', 'discount', 'builders', 'helpers']) field(id).addEventListener('change', refresh);
+    field('costs').addEventListener('input', e => {
+      const input = e.target; if (!input.matches('[data-stock]')) return;
+      const k = input.dataset.stock;
+      if (input.value === '' || !input.validity.valid || !Number.isSafeInteger(input.valueAsNumber)) delete inventory[k];
+      else inventory[k] = input.valueAsNumber;
+      const gap = input.closest('.pv-resource').querySelector('[data-gap]');
+      if (input.value !== '' && inventory[k] == null) {
+        gap.innerHTML = '<span class="pv-gap-err">请输入非负整数</span>';
+      } else if (inventory[k] == null) {
+        gap.innerHTML = '还需筹集 <b>—</b>';
+      } else {
+        const diff = Math.max(0, (report.costs[k] || 0) - inventory[k]);
+        gap.innerHTML = diff === 0 ? '<span class="pv-gap-ok">库存已足够</span>' : '还需筹集 <b>' + intFmt(diff) + '</b>';
+      }
+    });
+    field('quicknav').addEventListener('click', e => {
+      const trigger = e.target.closest('[data-jump]'); if (!trigger) return;
+      find('#' + trigger.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    field('groups').addEventListener('click', e => {
+      const button = e.target.closest('[data-group]'); if (!button) return;
+      const next = field('group').value === button.dataset.group ? '' : button.dataset.group;
+      field('group').value = next;
+      page = 0;
+      renderRows();
+      if (next) field('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    for (const id of ['group', 'sort', 'unfinished']) field(id).addEventListener('change', () => { page = 0; renderRows(); });
+    field('search').addEventListener('input', () => { page = 0; renderRows(); });
+    btn('prev').addEventListener('click', () => { page--; renderRows(); });
+    btn('next').addEventListener('click', () => { page++; renderRows(); });
+    addEventListener('storage', e => { if (e.key === null || e.key.startsWith(prefix)) accounts(field('accounts').value, true); });
+    function resumeClock() { clearInterval(clockTimer); clockTimer = setInterval(updateClock, 60000); updateClock(); }
+    addEventListener('pagehide', () => clearInterval(clockTimer));
+    addEventListener('pageshow', resumeClock);
+    resumeClock();
+    accounts();
+  }
+
+  globalThis.COCVillage = Object.freeze({ mount, getBookAdvice });
+})();

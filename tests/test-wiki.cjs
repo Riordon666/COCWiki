@@ -1,0 +1,123 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { priceLevel } = require('../src/progress/progress-engine.js');
+const wiki = require('../src/wiki/wiki.js');
+
+for (const name of ['meta', 'buildings', 'lab', 'heroes']) require('../data/' + name + '.js');
+const catalog = globalThis.COCCatalog;
+const byId = new Map(catalog.entities.map(e => [e.id, e]));
+
+test('低本放置配额：1 本无任何陷阱，搜空地雷等 6 种陷阱按实际配额大本解锁', () => {
+  const th1Home = catalog.entities.filter(e => e.village === 'home' && wiki.entityAvailableAtHall(catalog, e, 1));
+  assert.equal(th1Home.filter(e => e.category === 'trap').length, 0);
+  assert.equal(th1Home.length, 11);
+
+  const expectedTrapUnlock = [
+    [12000000, '隐形炸弹', 3],
+    [12000001, '隐形弹簧', 4],
+    [12000005, '空中炸弹', 5],
+    [12000002, '巨型炸弹', 6],
+    [12000006, '搜空地雷', 7],
+    [12000008, '骷髅陷阱', 8]
+  ];
+  for (const [id, name, unlockTh] of expectedTrapUnlock) {
+    const trap = byId.get(id);
+    assert.equal(trap.name, name);
+    assert.equal(wiki.quotaAt(catalog, trap, 1), 0);
+    assert.equal(wiki.entityAvailableAtHall(catalog, trap, unlockTh - 1), false, name + '不应在' + (unlockTh - 1) + '本可用');
+    assert.equal(wiki.entityAvailableAtHall(catalog, trap, unlockTh), true, name + '应在' + unlockTh + '本可用');
+    assert.equal(wiki.unlockHall(catalog, trap), unlockTh);
+    assert.equal(wiki.effectiveLevelHall(catalog, trap, trap.levels[0]), unlockTh);
+    assert.equal(wiki.levelAllowedAtHall(catalog, trap, trap.levels[0], 1), false);
+    assert.equal(wiki.levelAllowedAtHall(catalog, trap, trap.levels[0], unlockTh), true);
+  }
+
+  const seekingMine = byId.get(12000006);
+  assert.equal(wiki.effectiveLevelHall(catalog, seekingMine, seekingMine.levels[1]), 9);
+});
+
+test('大本上限、前向继承与显式零配额：加农炮 3 本限 Lv.4，合并防御在 18/19 本继承配额', () => {
+  const cannon = byId.get(1000008);
+  assert.equal(wiki.quotaAt(catalog, cannon, 3), 2);
+  const allowedTh3 = cannon.levels.filter(l => wiki.levelAllowedAtHall(catalog, cannon, l, 3));
+  assert.equal(allowedTh3.at(-1).level, 4);
+  const priceLv4 = priceLevel(cannon, allowedTh3.at(-1), 0);
+  assert.equal(priceLv4.costs.Gold, 16000);
+  assert.equal(priceLv4.seconds, 1981);
+
+  for (const id of [1000084, 1000085, 1000089]) {
+    const merged = byId.get(id);
+    assert.ok(merged, '应找到合并防御 ' + id);
+    assert.equal(wiki.entityAvailableAtHall(catalog, merged, 15), false);
+    assert.ok(wiki.quotaAt(catalog, merged, 19) > 0);
+    assert.equal(wiki.entityAvailableAtHall(catalog, merged, 19), true);
+  }
+
+  const synthetic = {
+    meta: { quotas: { home: { 1: { 99: 2 }, 2: { 99: 0 } } } },
+    entities: [{ id: 99, village: 'home', category: 'building', name: '测试塔', levels: [{ level: 1, th: 1 }] }]
+  };
+  assert.equal(wiki.entityAvailableAtHall(synthetic, synthetic.entities[0], 1), true);
+  assert.equal(wiki.entityAvailableAtHall(synthetic, synthetic.entities[0], 2), false);
+});
+
+test('跨类别配额边界：精制台及精工模块 19 本开放，战斗直升机祭坛夜本 8 开放，部落城堡与夜墙保留高门槛', () => {
+  for (const id of [1000097, 152000011, 151000033]) {
+    const entity = byId.get(id);
+    assert.equal(wiki.entityAvailableAtHall(catalog, entity, 17), false);
+    assert.equal(wiki.entityAvailableAtHall(catalog, entity, 18), false);
+    assert.equal(wiki.entityAvailableAtHall(catalog, entity, 19), true);
+    assert.equal(wiki.unlockHall(catalog, entity), 19);
+  }
+
+  const copterAltar = byId.get(1000080);
+  assert.equal(wiki.entityAvailableAtHall(catalog, copterAltar, 5), false);
+  assert.equal(wiki.entityAvailableAtHall(catalog, copterAltar, 7), false);
+  assert.equal(wiki.entityAvailableAtHall(catalog, copterAltar, 8), true);
+  assert.equal(wiki.unlockHall(catalog, copterAltar), 8);
+
+  const clanCastle = byId.get(1000014);
+  assert.equal(wiki.entityAvailableAtHall(catalog, clanCastle, 1), false);
+  assert.equal(wiki.entityAvailableAtHall(catalog, clanCastle, 3), true);
+  assert.equal(wiki.unlockHall(catalog, clanCastle), 3);
+
+  const bbWall = byId.get(1000033);
+  assert.equal(wiki.entityAvailableAtHall(catalog, bbWall, 1), false);
+  assert.equal(wiki.entityAvailableAtHall(catalog, bbWall, 2), true);
+  assert.equal(wiki.unlockHall(catalog, bbWall), 2);
+});
+
+test('夜世界建造序号：夜本 2 兵营禁用第 3–6 座并自动回退有效座次，预备营随夜本 6/9 开放', () => {
+  const camp = byId.get(1000042);
+  const bh2Allowed = camp.instanceBuilds.filter(b => wiki.instanceAllowedAtHall(catalog, camp, b, 2)).map(b => b.number);
+  assert.deepEqual(bh2Allowed, [1, 2]);
+  assert.equal(wiki.instanceAllowedAtHall(catalog, camp, camp.instanceBuilds[5], 2), false);
+  assert.equal(wiki.instanceAllowedAtHall(catalog, camp, camp.instanceBuilds[5], 7), true);
+  assert.equal(wiki.clampInstance(catalog, camp, 6, 2), 1);
+  assert.equal(wiki.clampInstance(catalog, camp, 2, 2), 2);
+  assert.equal(wiki.clampInstance(catalog, camp, 6, ''), 6);
+
+  const reserve = byId.get(1000049);
+  assert.equal(wiki.entityAvailableAtHall(catalog, reserve, 5), false);
+  assert.equal(wiki.entityAvailableAtHall(catalog, reserve, 6), true);
+  assert.deepEqual(reserve.instanceBuilds.filter(b => wiki.instanceAllowedAtHall(catalog, reserve, b, 6)).map(b => b.number), [1]);
+  assert.equal(wiki.clampInstance(catalog, reserve, 2, 6), 1);
+  assert.deepEqual(reserve.instanceBuilds.filter(b => wiki.instanceAllowedAtHall(catalog, reserve, b, 9)).map(b => b.number), [1, 2]);
+});
+
+test('装备成长属性收录：治疗胡须与贵族哑铃均包含攻速加成成长数值', () => {
+  assert.equal(catalog.meta.stats.AttackSpeedPercentage, '攻速加成');
+  const vamp = catalog.entities.find(e => e.name === '治疗胡须');
+  assert.ok(vamp, '应找到治疗胡须');
+  assert.equal(vamp.levels[0].stats.AttackSpeedPercentage, 5);
+  assert.equal(vamp.levels.at(-1).stats.AttackSpeedPercentage, 22);
+  assert.equal(vamp.levels[0].stats.DPS, 10);
+  assert.equal(vamp.levels.at(-1).stats.DPS, 120);
+
+  const dumbbell = catalog.entities.find(e => e.name === '贵族哑铃');
+  assert.ok(dumbbell, '应找到贵族哑铃');
+  assert.equal(dumbbell.levels[0].stats.AttackSpeedPercentage, 6);
+  assert.equal(dumbbell.levels.at(-1).stats.AttackSpeedPercentage, 18);
+});

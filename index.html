@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#19293a">
+  <title>部落冲突国服工具站 · 礼包性价比</title>
+  <link rel="icon" href="assets/icons/clash-shield.png" type="image/png">
+  <link rel="stylesheet" href="src/site/styles.css">
+  <link rel="stylesheet" href="src/site/site-shell.css">
+  <script defer src="src/site/coc-select.js"></script>
+  <script defer src="src/site/site-router.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳至主要内容</a>
+  <header class="mast" id="top">
+    <div class="wrap mast-inner">
+      <div class="brand-group">
+        <a href="#gifts" class="brand" aria-label="部落冲突国服工具站首页">
+          <img src="assets/icons/clash-shield.png" width="40" height="44" alt="">
+          <div class="brand-text">
+            <div class="brand-title-row">
+              <h1 id="page-title">部落冲突国服礼包性价比</h1>
+              <span class="th-badge">19 本发育</span>
+            </div>
+            <div class="intro-meta" id="summary"></div>
+            <div class="intro-meta" id="module-summary" hidden></div>
+          </div>
+        </a>
+      </div>
+      <div class="mast-crest" id="module-crest" hidden>
+        <img id="crest-icon" src="assets/wiki/1000001.webp" width="28" height="28" alt="" aria-hidden="true">
+        <div class="mast-crest-copy">
+          <b id="crest-title">国服 19.100.1</b>
+          <small id="crest-sub">离线实装图鉴</small>
+        </div>
+      </div>
+      <div class="mast-actions" id="gift-actions">
+        <span class="storage-state" id="storage-status"><i></i><span>本地存储</span></span>
+        <a href="#rules" id="rules-link" class="ghost-btn" aria-label="查看评分规则"><i data-icon="book"></i><span>规则</span></a>
+        <button type="button" id="import" class="ghost-btn" aria-label="导入 JSON"><i data-icon="upload"></i><span>导入</span></button>
+        <button type="button" id="export" class="ghost-btn" aria-label="导出 JSON"><i data-icon="download"></i><span>导出</span></button>
+        <button type="button" id="add" class="clash-btn"><i data-icon="plus"></i><span>新增礼包</span></button>
+        <input type="file" accept="application/json,.json" hidden id="import-file">
+      </div>
+    </div>
+  </header>
+
+  <div id="route-status" class="wrap route-status" role="status" hidden></div>
+  <main class="wrap main-wrap" id="gifts-page">
+    <div class="ribbon" id="workspace">
+      <div class="ribbon-main">
+        <div class="score-switch" id="score-switch" role="group" aria-label="排行评分方式">
+          <button type="button" data-mode="combinedScore" aria-pressed="true"><i data-icon="scale"></i><span>综合评分</span></button>
+          <button type="button" data-mode="speedScore" aria-pressed="false"><i data-icon="speed"></i><span>纯加速评分</span></button>
+        </div>
+        <div class="filters-wrap">
+          <div class="filters" id="filters" role="group" aria-label="礼包分类筛选"></div>
+        </div>
+      </div>
+      <div class="ribbon-actions">
+        <button type="button" id="trial" class="secondary-btn trial-btn"><i data-icon="speed"></i><span>临时试算</span></button>
+        <div class="views" role="group" aria-label="结果视图">
+          <button type="button" data-view="chart" aria-pressed="true"><i data-icon="chart"></i><span>排行图</span></button>
+          <button type="button" data-view="table" aria-pressed="false"><i data-icon="table"></i><span>明细表</span></button>
+        </div>
+        <button type="button" id="mobile-compare" class="secondary-btn mobile-only"><i data-icon="compare"></i><span>对比</span></button>
+        <button type="button" id="mobile-settings" class="secondary-btn mobile-only"><i data-icon="sliders"></i><span>估值</span></button>
+      </div>
+    </div>
+
+    <div class="workbench">
+      <div class="rank-stack">
+        <section class="panel rank-panel" aria-label="性价比排行榜">
+          <div id="benchmark" class="benchmark"></div>
+          <div id="chart">
+            <div id="axis" class="rank-layout axis"></div>
+            <div id="rank-list"></div>
+          </div>
+          <div id="table-view" hidden></div>
+          <div id="rank-empty" class="empty" hidden></div>
+          <div class="chart-foot" aria-label="评分区间说明">
+            <span><i class="key t-super"></i>≥110 非常划算</span>
+            <span><i class="key t-good"></i>100–110 优先购买</span>
+            <span><i class="key t-consider"></i>95–100 值得考虑</span>
+            <span><i class="key t-maybe"></i>90–95 可以考虑</span>
+            <span><i class="key t-need"></i>80–90 按需购买</span>
+            <span><i class="key t-skip"></i>&lt;80 不推荐</span>
+          </div>
+        </section>
+
+        <section class="panel pending-panel" id="pending-wrap">
+          <details id="pending">
+            <summary>
+              <span><i data-icon="pending"></i>待估价方案 <b id="pending-count" class="count"></b></span>
+              <i data-icon="chevronDown"></i>
+            </summary>
+            <div id="pending-list"></div>
+          </details>
+        </section>
+      </div>
+
+      <aside id="side" class="panel side" aria-label="礼包拆解、对比与估值设置">
+        <button type="button" class="sheet-handle" aria-label="向下收起面板"></button>
+        <div class="side-tabs">
+          <button type="button" data-tab="detail" aria-pressed="true"><i data-icon="ledger"></i><span>拆解</span></button>
+          <button type="button" data-tab="compare" aria-pressed="false"><i data-icon="compare"></i><span>对比</span></button>
+          <button type="button" data-tab="settings" aria-pressed="false"><i data-icon="sliders"></i><span>估值</span></button>
+          <button type="button" id="close-side" aria-label="关闭面板"><i data-icon="close"></i></button>
+        </div>
+        <div class="side-scroll">
+          <div id="detail-body"></div>
+          <div id="compare-body" hidden></div>
+          <div id="settings-body" hidden></div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="panel rules-panel">
+      <details id="rules">
+        <summary>
+          <span><i data-icon="book"></i>评分规则、公式与估值假设</span>
+          <i data-icon="chevronDown"></i>
+        </summary>
+        <div id="rule-content"></div>
+      </details>
+    </section>
+
+    <footer>
+      <span><img src="assets/icons/clash-shield.png" alt="" width="18" height="20">部落冲突国服礼包性价比 <b>·</b> 个人自定义估值工具，非官方售价</span>
+      <div class="footer-actions">
+        <button id="restore-data" type="button">恢复初始礼包数据</button>
+        <span id="restore-confirm" hidden>
+          <button id="restore-yes" type="button">确认恢复礼包</button>
+          <button id="restore-no" type="button">取消</button>
+        </span>
+      </div>
+    </footer>
+  </main>
+
+  <main class="wrap feature-page" id="wiki-page" tabindex="-1" hidden></main>
+  <main class="wrap feature-page" id="progress-page" tabindex="-1" hidden></main>
+  <footer class="site-disclaimer wrap">非官方玩家工具，与 Supercell、腾讯无隶属关系。美术素材版权归各自权利人。村庄数据仅在本机处理。</footer>
+  <div class="coc-dock-wrap">
+    <nav class="module-nav coc-dock" aria-label="工具模块">
+      <div class="coc-dock-crest" aria-hidden="true">
+        <img src="assets/icons/clash-shield.png" width="32" height="34" alt="">
+        <span>指挥坞</span>
+      </div>
+      <a href="#gifts" data-route="gifts" aria-current="page">
+        <span class="coc-dock-art"><img src="assets/icons/chest-monthly.png" width="42" height="42" alt="" aria-hidden="true"></span>
+        <span class="coc-dock-copy"><strong>礼包</strong><small>双评排行</small></span>
+      </a>
+      <span class="coc-dock-sep" aria-hidden="true"></span>
+      <a href="#wiki" data-route="wiki">
+        <span class="coc-dock-art"><img src="assets/icons/book-everything.png" width="42" height="42" alt="" aria-hidden="true"></span>
+        <span class="coc-dock-copy"><strong>Wiki</strong><small>257图鉴</small></span>
+      </a>
+      <span class="coc-dock-sep" aria-hidden="true"></span>
+      <a href="#progress" data-route="progress">
+        <span class="coc-dock-art"><img src="assets/wiki/res-Builder.webp" width="42" height="42" alt="" aria-hidden="true"></span>
+        <span class="coc-dock-copy"><strong>进度</strong><small>工期矿石</small></span>
+        <em class="coc-dock-pip" id="dock-village-pip" hidden></em>
+      </a>
+    </nav>
+  </div>
+
+  <aside class="coc-wing-right" aria-label="部落快捷入口">
+    <div class="coc-wing-panel">
+      <div class="coc-wing-crest">
+        <img src="assets/wiki/1000001.webp" width="40" height="40" alt="" aria-hidden="true">
+        <b>19 本</b>
+        <small>19.100.1</small>
+      </div>
+      <div class="coc-wing-divider" aria-hidden="true"></div>
+      <button type="button" class="coc-wing-btn" data-quick="trial" title="打开礼包临时试算">
+        <img src="assets/icons/time-watch.png" width="28" height="28" alt="" aria-hidden="true">
+        <span>试算</span>
+      </button>
+      <button type="button" class="coc-wing-btn" data-quick="wiki-search" title="前往国服 Wiki 搜建筑/装备">
+        <img src="assets/wiki/106000063.webp" width="28" height="28" alt="" aria-hidden="true">
+        <span>速查</span>
+      </button>
+      <button type="button" class="coc-wing-btn" data-quick="ores" title="查看家乡矿石与成本缺口">
+        <img src="assets/wiki/res-EpicOre.webp" width="28" height="28" alt="" aria-hidden="true">
+        <span>矿石</span>
+      </button>
+      <div class="coc-wing-divider" aria-hidden="true"></div>
+      <button type="button" class="coc-wing-btn coc-wing-top" data-quick="top" title="返回页面顶部">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M5 12.5 10 7.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>回顶</span>
+      </button>
+    </div>
+  </aside>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <h2 id="import-title">导入本地数据</h2>
+    <p id="import-desc"></p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-btn" id="import-cancel">取消</button>
+      <button type="button" class="clash-btn" id="import-yes">确认导入</button>
+    </div>
+  </dialog>
+</body>
+</html>

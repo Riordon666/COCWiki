@@ -1,0 +1,329 @@
+// 用户提供的商城快照。所有分数均由 engine.js 计算。
+globalThis.COC_DEFAULT = {
+  "schemaVersion": 1,
+  "catalogRevision": 4,
+  "dataAsOf": "2026-11-28",
+  "settings": {
+    "couponsPerYuan": 10,
+    "normalWatchYuanPerDay": 0.5,
+    "heroWatchYuanPerDay": 1,
+    "goldRuneYuan": 1.2,
+    "elixirRuneYuan": 1.2,
+    "darkElixirRuneYuan": 2.5,
+    "activeBuilders": 6,
+    "builderPotion": {
+      "speedMultiplier": 10,
+      "durationMinutes": 60
+    },
+    "strongBuilderPotion": {
+      "speedMultiplier": 24,
+      "durationMinutes": 60
+    },
+    "speedBenchmark": {
+      "priceYuan": 1,
+      "normalWatchMinutes": 2880,
+      "heroWatchMinutes": 1440
+    },
+    "combinedBenchmark": {
+      "priceCoupons": 300,
+      "normalWatchMinutes": 86400,
+      "goldRune": 2,
+      "elixirRune": 2,
+      "darkElixirRune": 1
+    }
+  },
+  "packages": [
+    {
+      "id": "monthly-60",
+      "category": "月度尊享礼包",
+      "priceCoupons": 60,
+      "sharedItems": {
+        "goldRune": 1,
+        "elixirRune": 0,
+        "darkElixirRune": 0
+      },
+      "options": [
+        {
+          "id": "fixed",
+          "label": "工人药水＋时光怀表",
+          "items": [
+            {
+              "type": "builderPotion",
+              "quantity": 5
+            },
+            {
+              "type": "timeWatch",
+              "minutes": 1800
+            },
+            {
+              "type": "resourcePotion",
+              "quantity": 2
+            }
+          ]
+        }
+      ],
+      "source": "用户商城截图",
+      "notes": "蓝色药水沿用此前普通工人药水的识别与计算口径；紫色药水暂按资源药水记录，不计分。"
+    },
+    {
+      "id": "monthly-300",
+      "category": "月度尊享礼包",
+      "priceCoupons": 300,
+      "sharedItems": {
+        "goldRune": 2,
+        "elixirRune": 1,
+        "darkElixirRune": 2
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "60天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 86400
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "30天英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 43200
+            }
+          ]
+        }
+      ],
+      "source": "用户商城截图及用户说明",
+      "notes": "实际符石为2金、1圣、2黑；不同于综合评分100分的虚拟基准。"
+    },
+    {
+      "id": "biweekly-450",
+      "category": "双周狂欢礼包",
+      "priceCoupons": 450,
+      "sharedItems": {
+        "goldRune": 0,
+        "elixirRune": 2,
+        "darkElixirRune": 4
+      },
+      "options": [
+        {
+          "id": "hero",
+          "label": "45天英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 64800
+            }
+          ]
+        },
+        {
+          "id": "hero-book",
+          "label": "7本英雄之书（王书）",
+          "items": [
+            {
+              "type": "heroBook",
+              "quantity": 7,
+              "savedMinutesPerBook": 9180
+            }
+          ]
+        }
+      ],
+      "source": "用户商城截图及用户补充说明",
+      "notes": "英雄之书按用户给定的初始估值，每本节省6天9小时。"
+    },
+    {
+      "id": "biweekly-980",
+      "category": "双周狂欢礼包",
+      "priceCoupons": 980,
+      "sharedItems": {
+        "goldRune": 7,
+        "elixirRune": 7,
+        "darkElixirRune": 3
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "192天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 276480
+            }
+          ]
+        },
+        {
+          "id": "unknown-book",
+          "label": "15本建筑之书",
+          "items": [
+            {
+              "type": "buildingBook",
+              "quantity": 15,
+              "savedMinutesPerBook": 17280
+            }
+          ]
+        }
+      ],
+      "source": "用户文字提供及后续确认",
+      "notes": "15本建筑之书按每本12天估算。可改为自己建筑升级的实际剩余时间。"
+    },
+    {
+      "id": "merchant-187",
+      "category": "黑商礼包",
+      "priceCoupons": 187,
+      "sharedItems": {
+        "goldRune": 2,
+        "elixirRune": 1,
+        "darkElixirRune": 0
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "33天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 47520
+            }
+          ]
+        }
+      ],
+      "source": "用户文字提供"
+    },
+    {
+      "id": "daily-1680",
+      "category": "每日特惠礼包",
+      "priceCoupons": 1680,
+      "sharedItems": {
+        "goldRune": 10,
+        "elixirRune": 5,
+        "darkElixirRune": 6
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "260天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 374400
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "130天英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 187200
+            }
+          ]
+        }
+      ],
+      "source": "用户两张商城截图"
+    },
+    {
+      "id": "daily-680",
+      "category": "每日特惠礼包",
+      "priceCoupons": 680,
+      "sharedItems": {
+        "goldRune": 4,
+        "elixirRune": 3,
+        "darkElixirRune": 2
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "102天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 146880
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "51天英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 73440
+            }
+          ]
+        }
+      ],
+      "source": "用户两张商城截图"
+    },
+    {
+      "id": "daily-300",
+      "category": "每日特惠礼包",
+      "priceCoupons": 300,
+      "sharedItems": {
+        "goldRune": 2,
+        "elixirRune": 2,
+        "darkElixirRune": 1
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "46天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 66240
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "22天英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 31680
+            }
+          ]
+        }
+      ],
+      "source": "用户两张商城截图",
+      "notes": "两种怀表折算价值不同，必须分开显示。"
+    },
+    {
+      "id": "daily-120",
+      "category": "每日特惠礼包",
+      "priceCoupons": 120,
+      "sharedItems": {
+        "goldRune": 1,
+        "elixirRune": 1,
+        "darkElixirRune": 0
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "17天22小时时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 25800
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "8天23小时英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 12900
+            }
+          ]
+        }
+      ],
+      "source": "用户两张商城截图"
+    }
+  ]
+};

@@ -1,0 +1,297 @@
+// 金额以未舍入的人民币值计算。显示层负责最后的两位小数。
+(() => {
+  'use strict';
+
+  const DAY = 1440;
+  const EPSILON = 1e-8;
+  const categories = ['月度尊享礼包', '双周狂欢礼包', '黑商礼包', '每日特惠礼包'];
+  const runeTypes = ['goldRune', 'elixirRune', 'darkElixirRune'];
+  const bookTypes = new Set(['heroBook', 'buildingBook', 'fightingBook', 'spellBook', 'universalBook', 'unknownBook']);
+  const names = Object.freeze({
+    timeWatch: '时光怀表', heroWatch: '英雄怀表',
+    builderPotion: '普通工人药水', strongBuilderPotion: '强力工人药水', resourcePotion: '资源药水',
+    goldRune: '金币符石', elixirRune: '圣水符石', darkElixirRune: '黑油符石',
+    heroBook: '英雄之书', buildingBook: '建筑之书', fightingBook: '战斗之书', spellBook: '法术之书',
+    universalBook: '万能之书', unknownBook: '魔法书（类型待确认）', unknownItem: '未知道具'
+  });
+
+  const decimalFormat = new Intl.NumberFormat('zh-CN', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false
+  });
+
+  function formatDuration(minutes) {
+    if (minutes == null || !Number.isFinite(minutes)) return '待确认';
+    const days = Math.floor(minutes / DAY);
+    const hours = Math.floor(minutes % DAY / 60);
+    const rest = Number((minutes % 60).toFixed(4));
+    return (days ? days + '天' : '') + (hours ? hours + '小时' : '') +
+      (rest || (!days && !hours) ? rest + '分钟' : '');
+  }
+
+  function unitPrice(value) {
+    // 显示精确到厘的药水价格，同时为自定义的小额估值保留有效数字。
+    return '¥' + Number(value.toPrecision(10));
+  }
+
+  function getPotion(s, type) {
+    const spec = s[type];
+    const minutes = (spec.speedMultiplier - 1) * spec.durationMinutes * s.activeBuilders;
+    return {minutes, value: minutes / DAY * s.normalWatchYuanPerDay};
+  }
+
+  function getBenchmark(s) {
+    const c = s.combinedBenchmark;
+    const b = s.speedBenchmark;
+    const priceYuan = c.priceCoupons / s.couponsPerYuan;
+    const accelValue = c.normalWatchMinutes / DAY * s.normalWatchYuanPerDay;
+    const runeValue = runeTypes.reduce((sum, type) => sum + c[type] * s[type + 'Yuan'], 0);
+    const totalValue = accelValue + runeValue;
+    const normalSpeedValue = b.normalWatchMinutes / DAY * s.normalWatchYuanPerDay;
+    const heroSpeedValue = b.heroWatchMinutes / DAY * s.heroWatchYuanPerDay;
+    return {
+      priceYuan, accelValue, runeValue, totalValue,
+      combinedRatio: totalValue / priceYuan, speedRatio: normalSpeedValue / b.priceYuan,
+      heroEquivalent: Math.abs(heroSpeedValue - normalSpeedValue) <=
+        Number.EPSILON * 8 * Math.max(normalSpeedValue, heroSpeedValue)
+    };
+  }
+
+  function bookTarget(item) {
+    if (item.type === 'heroBook') return 'hero';
+    if (item.type === 'unknownBook') return null;
+    if (item.type === 'universalBook') return item.target || null;
+    return 'normal';
+  }
+
+  function optionLine(item, s) {
+    const type = item.type;
+    const name = Object.hasOwn(names, type) && type !== 'unknownItem' ? names[type] : item.name || '未知道具';
+    const line = {item, type, name, quantityText: '', formula: '', value: null, minutes: 0, pending: false};
+    if (type === 'timeWatch' || type === 'heroWatch') {
+      const rate = type === 'heroWatch' ? s.heroWatchYuanPerDay : s.normalWatchYuanPerDay;
+      line.quantityText = formatDuration(item.minutes);
+      line.minutes = item.minutes;
+      line.formula = unitPrice(rate) + '/天';
+      line.value = item.minutes / DAY * rate;
+    } else if (type === 'builderPotion' || type === 'strongBuilderPotion') {
+      const unit = getPotion(s, type);
+      line.quantityText = item.quantity + ' 瓶';
+      line.formula = unitPrice(unit.value) + '/瓶';
+      line.minutes = unit.minutes * item.quantity;
+      line.value = unit.value * item.quantity;
+    } else if (bookTypes.has(type)) {
+      line.quantityText = item.quantity + ' 本';
+      const target = bookTarget(item);
+      line.pending = item.quantity > 0 && (target == null || item.savedMinutesPerBook == null);
+      if (line.pending) {
+        line.formula = target == null ? '用途待确认' : '每本节省时间待填';
+      } else {
+        const rate = target === 'hero' ? s.heroWatchYuanPerDay : s.normalWatchYuanPerDay;
+        line.minutes = (item.savedMinutesPerBook || 0) * item.quantity;
+        line.value = line.minutes / DAY * rate;
+        line.formula = formatDuration(item.savedMinutesPerBook || 0) + '/本 × ' + unitPrice(rate) + '/天';
+      }
+    } else {
+      line.quantityText = item.quantity + (type === 'resourcePotion' ? ' 瓶' : ' 个');
+      line.formula = '暂不计分';
+    }
+    return line;
+  }
+
+  function calculateOption(pkg, option, s) {
+    const priceYuan = pkg.priceYuanOverride ?? pkg.priceCoupons / s.couponsPerYuan;
+    const benchmark = getBenchmark(s);
+    const lines = option.items.map(item => optionLine(item, s));
+    const pending = lines.some(line => line.pending);
+    const accelValue = pending ? null : lines.reduce((sum, line) => sum + (line.value ?? 0), 0);
+    let runeValue = 0;
+    for (const type of runeTypes) {
+      const quantity = pkg.sharedItems[type];
+      const rate = s[type + 'Yuan'];
+      const value = quantity * rate;
+      runeValue += value;
+      if (quantity > 0) {
+        lines.push({
+          item: {type, quantity}, type, name: names[type], quantityText: quantity + ' 个',
+          formula: unitPrice(rate) + '/个', value, minutes: 0, pending: false
+        });
+      }
+    }
+    const totalValue = pending ? null : accelValue + runeValue;
+    return {
+      key: encodeURIComponent(pkg.id) + '/' + encodeURIComponent(option.id), pkg, option, options: [option],
+      priceYuan, accelValue, runeValue, totalValue,
+      speedScore: pending ? null : (accelValue / priceYuan) / benchmark.speedRatio * 100,
+      combinedScore: pending ? null : (totalValue / priceYuan) / benchmark.combinedRatio * 100,
+      lines, pending
+    };
+  }
+
+  function isWatchOption(option) {
+    return option.items.some(item => item.type === 'timeWatch' || item.type === 'heroWatch') &&
+      !option.items.some(item => bookTypes.has(item.type) && item.quantity > 0);
+  }
+
+  function compareIds(a, b) {
+    return a === b ? 0 : a < b ? -1 : 1;
+  }
+
+  function buildRanking(packages, settings, scoreType = 'combinedScore', category = '全部') {
+    const rows = [];
+    const pending = [];
+    let rawCount = 0;
+    for (const pkg of packages) {
+      if (category && category !== '全部' && category !== 'all' &&
+          category !== pkg.category && category !== pkg.category.replace(/礼包$/, '')) continue;
+      const group = [];
+      for (const option of pkg.options) {
+        const row = calculateOption(pkg, option, settings);
+        if (row.pending) {
+          pending.push(row);
+          continue;
+        }
+        rawCount++;
+        const equal = isWatchOption(option) && group.find(other =>
+          isWatchOption(other.option) &&
+          Math.abs(other.speedScore - row.speedScore) <= EPSILON &&
+          Math.abs(other.combinedScore - row.combinedScore) <= EPSILON);
+        if (equal) equal.options.push(option);
+        else group.push(row);
+      }
+      rows.push(...group);
+    }
+    const field = scoreType === 'speedScore' || scoreType === 'speed' ? 'speedScore' : 'combinedScore';
+    rows.sort((a, b) => b[field] - a[field] || a.pkg.priceCoupons - b.pkg.priceCoupons ||
+      compareIds(a.pkg.id, b.pkg.id) || compareIds(a.option.id, b.option.id));
+    return {rows, pending, rawCount};
+  }
+
+  function object(value, label) {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(label + '格式错误');
+  }
+
+  function string(value, label) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error('请填写' + label);
+    // lone UTF-16 surrogates cannot be encoded as row identifiers.
+    try { encodeURIComponent(value); } catch { throw new Error(label + '含无效字符'); }
+  }
+
+  function number(value, label, {min = 0, max = Infinity, positive = false, integer = false} = {}) {
+    if (!Number.isFinite(value) || value < min || value > max || (positive && value <= 0) ||
+        (integer && !Number.isSafeInteger(value))) {
+      const expectation = positive ? '正数' : min === 1 ? '不小于 1 的数' : '非负数';
+      throw new Error(label + '须为' + (integer ? '整数，且为' : '') + expectation +
+        (Number.isFinite(max) ? '（最大 ' + max + '）' : ''));
+    }
+  }
+
+  function validateSettings(s) {
+    object(s, '估值设置');
+    number(s.couponsPerYuan, '每元点券', {positive: true});
+    number(s.normalWatchYuanPerDay, '时光怀表每日估值', {positive: true});
+    number(s.heroWatchYuanPerDay, '英雄怀表每日估值');
+    for (const type of runeTypes) number(s[type + 'Yuan'], names[type] + '估值');
+    number(s.activeBuilders, '工人数', {integer: true, max: 6});
+    for (const type of ['builderPotion', 'strongBuilderPotion']) {
+      object(s[type], names[type]);
+      number(s[type].durationMinutes, names[type] + '持续分钟', {integer: true});
+      number(s[type].speedMultiplier, names[type] + '倍速', {min: 1});
+      const unit = getPotion(s, type);
+      number(unit.minutes, '单瓶药水净节省时间');
+      number(unit.value, '单瓶药水折算价值');
+    }
+    const b = s.speedBenchmark;
+    object(b, '纯加速基准');
+    number(b.priceYuan, '纯加速基准价格', {positive: true});
+    number(b.normalWatchMinutes, '纯加速基准时光怀表分钟', {integer: true, positive: true});
+    number(b.heroWatchMinutes, '纯加速基准英雄怀表分钟', {integer: true});
+    const c = s.combinedBenchmark;
+    object(c, '综合基准');
+    number(c.priceCoupons, '综合基准点券', {positive: true});
+    number(c.normalWatchMinutes, '综合基准时光怀表分钟', {integer: true});
+    for (const type of runeTypes) number(c[type], '基准' + names[type] + '数量', {integer: true});
+    const result = getBenchmark(s);
+    number(result.priceYuan, '综合基准人民币价格', {positive: true});
+    number(result.combinedRatio, '综合基准总价值与售价之比', {positive: true});
+    number(result.speedRatio, '纯加速基准价值与售价之比', {positive: true});
+    number(b.heroWatchMinutes / DAY * s.heroWatchYuanPerDay, '英雄基准价值');
+    return s;
+  }
+
+  function validateItem(item) {
+    object(item, '道具');
+    string(item.type, '道具类型');
+    if (item.name !== undefined) string(item.name, '道具名称');
+    if (item.type === 'timeWatch' || item.type === 'heroWatch') {
+      number(item.minutes, '怀表分钟', {integer: true});
+    } else {
+      number(item.quantity, '道具数量', {integer: true});
+      if (runeTypes.includes(item.type)) throw new Error('符石数量应填写在礼包的通用符石中');
+      if (bookTypes.has(item.type) && item.savedMinutesPerBook != null) {
+        number(item.savedMinutesPerBook, '每本节省分钟', {integer: true});
+      }
+      if (item.type === 'universalBook' && item.target != null && !['normal', 'hero'].includes(item.target)) {
+        throw new Error('万能之书的用途须选择普通或英雄，亦可留空待确认');
+      }
+    }
+  }
+
+  function uniqueId(value, seen, label) {
+    string(value, label);
+    if (seen.has(value)) throw new Error(label + '重复');
+    seen.add(value);
+  }
+
+  function validateData(data) {
+    object(data, '数据');
+    if (data.schemaVersion !== 1) throw new Error('仅支持第 1 版礼包数据');
+    if (typeof data.dataAsOf !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.dataAsOf)) {
+      throw new Error('数据日期须为 YYYY-MM-DD');
+    }
+    const date = new Date(data.dataAsOf + 'T00:00:00Z');
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== data.dataAsOf) {
+      throw new Error('数据日期无效');
+    }
+    validateSettings(data.settings);
+    if (!Array.isArray(data.packages)) throw new Error('缺少礼包列表');
+    const ids = new Set();
+    for (const pkg of data.packages) {
+      object(pkg, '礼包');
+      uniqueId(pkg.id, ids, '礼包 ID');
+      if (!categories.includes(pkg.category)) throw new Error('请选择有效的礼包类别');
+      for (const field of ['name', 'source', 'notes']) {
+        if (pkg[field] !== undefined && typeof pkg[field] !== 'string') throw new Error('礼包文字字段格式错误');
+      }
+      number(pkg.priceCoupons, '点券价格', {positive: true});
+      if (pkg.priceYuanOverride != null) number(pkg.priceYuanOverride, '人民币价格', {positive: true});
+      object(pkg.sharedItems, '通用符石');
+      for (const type of runeTypes) number(pkg.sharedItems[type], names[type] + '数量', {integer: true});
+      if (!Array.isArray(pkg.options) || !pkg.options.length) throw new Error('礼包至少需要一个方案');
+      const optionIds = new Set();
+      for (const option of pkg.options) {
+        object(option, '方案');
+        uniqueId(option.id, optionIds, '同一礼包内的方案 ID');
+        string(option.label, '方案名称');
+        if (!Array.isArray(option.items)) throw new Error('方案道具列表格式错误');
+        option.items.forEach(validateItem);
+        const row = calculateOption(pkg, option, data.settings);
+        number(row.priceYuan, '实际售价', {positive: true});
+        number(row.runeValue, '符石总值');
+        for (const line of row.lines) {
+          number(line.minutes, '道具折算时间');
+          if (line.value !== null) number(line.value, '道具折算价值');
+        }
+        if (!row.pending) {
+          number(row.totalValue, '方案总值');
+          number(row.speedScore, '纯加速评分');
+          number(row.combinedScore, '综合评分');
+        }
+      }
+    }
+    return data;
+  }
+
+  globalThis.COCEngine = Object.freeze({
+    calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
+  });
+})();
