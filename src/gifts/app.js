@@ -58,75 +58,6 @@
     }
   }
 
-  // Upgrade older built-in entries while preserving user customizations.
-  function readSnapshot(raw) {
-    const data = E.validateData(JSON.parse(raw));
-    const revision = data.catalogRevision ?? 1;
-    const latestRevision = COC_DEFAULT.catalogRevision;
-    if (revision >= latestRevision) return {data, upgraded: false};
-    const changes = [
-      {
-        id: 'biweekly-450', option: 'hero-book', kind: 'heroBook', since: 2,
-        oldSource: '用户商城截图及用户说明',
-        oldNotes: ['英雄之书实际节省时间待输入，不进入默认排行。']
-      },
-      {
-        id: 'biweekly-980', option: 'unknown-book', kind: 'buildingBook', since: 3,
-        oldSource: '用户文字提供',
-        oldNotes: ['15本书的具体类型和节省时间未确认，不进入默认排行。', '用户确认这15本书都是建筑之书，按每本实际节省的建筑升级时间折算。']
-      }
-    ];
-    for (const change of changes) {
-      if (revision >= change.since) continue;
-      const original = COC_DEFAULT.packages.find(p => p.id === change.id);
-      const current = data.packages.find(p => p.id === change.id && p.category === original.category);
-      const option = current?.options.find(o => o.id === change.option);
-      if (!option) continue;
-      const updated = original.options.find(o => o.id === change.option);
-      const item = option.items.find(i => i.type === change.kind ||
-        (revision < 2 && change.kind === 'buildingBook' && i.type === 'unknownBook'));
-      if (!item) continue;
-      item.type = change.kind;
-      if (item.savedMinutesPerBook == null) item.savedMinutesPerBook = updated.items[0].savedMinutesPerBook;
-      if (option.label === '15本魔法书（类型待确认）' || option.label === '15本建筑之书') {
-        option.label = item.quantity + '本建筑之书';
-      }
-      if (current.source === change.oldSource) current.source = original.source;
-      if (change.oldNotes.includes(current.notes)) current.notes = original.notes;
-    }
-    if (revision < 4) {
-      for (const pkg of data.packages) {
-        for (const option of pkg.options) {
-          if (typeof option.label === 'string' && (option.label.includes('普通时光怀表') || option.label.includes('普通怀表'))) {
-            option.label = option.label.replaceAll('普通时光怀表', '时光怀表').replaceAll('普通怀表', '时光怀表');
-          }
-        }
-      }
-    }
-    const previousPackageCount = data.packages.length;
-    const merchantOffer = COC_DEFAULT.packages.find(pkg => pkg.id === 'merchant-220');
-    if (revision < 5 && merchantOffer) {
-      const book = merchantOffer.options[0].items[0];
-      const matchesOffer = pkg => pkg.id === merchantOffer.id || (
-        pkg.category === merchantOffer.category && pkg.priceCoupons === merchantOffer.priceCoupons &&
-        Object.keys(merchantOffer.sharedItems).every(type => pkg.sharedItems[type] === merchantOffer.sharedItems[type]) &&
-        pkg.options.every(({items}) => items.every(item => item.type === book.type) &&
-          items.reduce((quantity, item) => quantity + item.quantity, 0) === book.quantity)
-      );
-      if (!data.packages.some(matchesOffer)) data.packages.push(copy(merchantOffer));
-    }
-    const titanOffer = COC_DEFAULT.packages.find(pkg => pkg.id === 'titan-1280');
-    if (revision < 6 && titanOffer && !data.packages.some(pkg => pkg.id === titanOffer.id ||
-      (pkg.name?.trim() === titanOffer.name && pkg.priceCoupons === titanOffer.priceCoupons))) {
-      data.packages.push(copy(titanOffer));
-    }
-    if (data.packages.length > previousPackageCount && data.dataAsOf < COC_DEFAULT.dataAsOf) {
-      data.dataAsOf = COC_DEFAULT.dataAsOf;
-    }
-    data.catalogRevision = latestRevision;
-    return {data: E.validateData(data), upgraded: true};
-  }
-
   function readInitial() {
     state = copy(COC_DEFAULT);
     try {
@@ -134,7 +65,7 @@
       if (raw === null) {
         persist(false);
       } else {
-        const snapshot = readSnapshot(raw);
+        const snapshot = E.readSnapshot(raw, COC_DEFAULT);
         state = snapshot.data;
         if (snapshot.upgraded) persist(false);
       }
@@ -506,11 +437,11 @@
       '<p>礼包附带的皮肤每件按 <code>' + E.SKIN_COUPONS + ' 点券</code> 折算，只计入综合分。</p>' +
       '<p>默认 1 元 = ' + compact(s.couponsPerYuan) + ' 点券。以上为个人发育估值，非官方售价，不可兑换现金。</p></section>' +
       '<section><h3>工人药水净收益</h3>' +
-      '<p>单瓶净节省分钟 =（倍速 − 1）× 持续分钟 × 活跃工人数（当前 ' + s.activeBuilders + ' 名），按合计工时计算且假设无提前完工浪费。</p>' +
+      '<p>单瓶净节省分钟 =（倍速 − 1）× 持续分钟 × 活跃工人数（当前 ' + s.activeBuilders + ' 名；第 7 名工人需 300 点券购买专属工人包月礼包），按合计工时计算且假设无提前完工浪费。</p>' +
       '<p>普通药水：' + pot('builderPotion') + '。<br>强力药水：' + pot('strongBuilderPotion') + '。</p></section>' +
       '<section><h3>互斥方案与魔法书</h3>' +
       '<p>同一礼包的互斥方案独立计分，附赠符石各自只计一次。同礼包内两项原始评分误差 ≤ 10⁻⁸ 的怀表方案自动合并；排序使用未舍入原值。</p>' +
-      '<p>魔法书按令牌减免后的实际剩余时间折算；未填时间或用途的方案归入待估价区。资源药水与未知道具保留数量，暂不计分。</p></section>';
+      '<p>默认普通魔法书（建筑/战斗/法术/万能普通）按 <code>12 天/本</code>、英雄之书（及万能用于英雄）按 <code>6天9小时/本</code>估算，均可在编辑礼包中按实际剩余时间修改；未填时间或用途的方案归入待估价区。资源药水与未知道具保留数量，暂不计分。</p></section>';
   }
 
   function render(reason) {
@@ -628,7 +559,7 @@
       e.target.value = '';
       if (!file) return;
       try {
-        const snapshot = readSnapshot((await file.text()).replace(/^\uFEFF/, ''));
+        const snapshot = E.readSnapshot((await file.text()).replace(/^\uFEFF/, ''), COC_DEFAULT);
         importDraft = snapshot.data;
         $('import-desc').textContent = '将使用文件中的 ' + importDraft.packages.length + ' 个礼包及估值设置覆盖当前数据。' +
           (snapshot.upgraded ? '已将旧版礼包快照升级到当前目录版本。' : '');
@@ -669,7 +600,7 @@
     addEventListener('storage', e => {
       if (e.key !== KEY) return;
       try {
-        const snapshot = e.newValue === null ? {data: copy(COC_DEFAULT), upgraded: false} : readSnapshot(e.newValue);
+        const snapshot = e.newValue === null ? {data: copy(COC_DEFAULT), upgraded: false} : E.readSnapshot(e.newValue, COC_DEFAULT);
         state = snapshot.data;
         if (snapshot.upgraded) persist(false);
         render('entries');

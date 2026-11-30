@@ -67,6 +67,8 @@
   };
   const costName = key => resourceNames[key] || key;
 
+  const assetUrl = globalThis.COCAssetUrl ?? (path => path);
+
   function iconMap() {
     return globalThis.COCWikiIcons || { entities: {}, resources: {} };
   }
@@ -78,13 +80,13 @@
   function entityImg(id, size, cls) {
     const src = entitySrc(id);
     if (!src) return '';
-    return '<img class="pv-entity-img ' + (cls || '') + '" src="' + esc(src) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
+    return '<img class="pv-entity-img ' + (cls || '') + '" src="' + esc(assetUrl(src)) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
   }
   function resImg(key, size = 16) {
     const mapKey = key === 'BuilderGold' ? 'Gold2' : key === 'BuilderElixir' ? 'Elixir2' : key === 'Gems' ? 'Diamonds' : key;
     const src = iconMap().resources?.[mapKey];
     if (!src) return '';
-    return '<img class="pv-res-img" src="' + esc(src) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" decoding="async">';
+    return '<img class="pv-res-img" src="' + esc(assetUrl(src)) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" decoding="async">';
   }
 
   function resourceChips(values, size = 15) {
@@ -177,10 +179,10 @@
           '</div>' +
           '<div class="pv-controls">' +
             '<label><span>计算目标</span><select id="pv-target"><option value="current">满当前大本</option><option value="max">满 19 本 / 最高夜本</option></select></label>' +
-            '<label><span>黄金令牌</span><select id="pv-discount"><option value="0">0% 无减免</option><option value="10">-10%</option><option value="15">-15%</option><option value="20">-20%</option></select></label>' +
-            '<label><span>家乡工人</span><select id="pv-builders">' + [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + n + ' 工人</option>').join('') + '</select></label>' +
+            '<label><span>家乡工人</span><select id="pv-builders">' + [1, 2, 3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + (n === 7 ? '7 工人（专属包月）' : n + ' 工人') + '</option>').join('') + '</select></label>' +
             '<label class="pv-check"><input type="checkbox" id="pv-helpers"><span>按帮手每日满额估算</span></label>' +
           '</div>' +
+          '<p id="pv-builder-note" class="pv-builder-note">注：7 工人需 300 点券购买专属工人包月礼包才可获得</p>' +
         '</div>' +
         '<div id="pv-totals" class="pv-totals"></div>' +
         '<div id="pv-quicknav" class="pv-quicknav" role="navigation" aria-label="本页快捷跳转"></div>' +
@@ -252,7 +254,7 @@
     function options() {
       return {
         target: field('target').value,
-        discount: Number(field('discount').value),
+        discount: (globalThis.COCGoldPass?.get() ?? 0),
         builders: Number(field('builders').value),
         helpers: field('helpers').checked,
         inventory
@@ -301,9 +303,21 @@
       const labsProvided = labFields.filter(k => Array.isArray(snapshot[k])).length;
       const petGroup = report.groups.find(g => g.village === 'home' && g.category === 'pet');
 
+      const builderCount = Number(field('builders').value);
+      const builderNoteEl = field('builder-note');
+      if (builderNoteEl) {
+        builderNoteEl.classList.toggle('is-active', builderCount === 7);
+        builderNoteEl.textContent = builderCount === 7
+          ? '已选 7 工人：需 300 点券购买专属工人包月礼包才可获得'
+          : '注：7 工人需 300 点券购买专属工人包月礼包才可获得';
+      }
+      const parallelNote = builderCount === 7
+        ? '7 工人并行（需 300 点券专属包月' + (field('helpers').checked ? '，含学徒' : '') + '）'
+        : builderCount + ' 工人并行' + (field('helpers').checked ? '（含学徒）' : '，未排具体顺序');
+
       field('totals').innerHTML =
         kpiCard('k-emerald', 'res:Builder', workerPartial ? '家乡已知工时小计' : '家乡工人总工时', days(report.builderSeconds), workerPartial ? '部分导出分组未提供' : '常驻建筑、陷阱与英雄剩余工时') +
-        kpiCard('k-blue', 'res:Clock', workerPartial ? '已知项目并行工期' : '理论并行工期', number(report.builderDays) + ' 天', field('builders').value + ' 工人并行' + (field('helpers').checked ? '（含学徒）' : '，未排具体顺序')) +
+        kpiCard('k-blue', 'res:Clock', workerPartial ? '已知项目并行工期' : '理论并行工期', number(report.builderDays) + ' 天', parallelNote) +
         kpiCard('k-purple', '1000007', labsProvided > 0 && labsProvided < labFields.length ? '实验室已知工期' : '实验室剩余工期', labsProvided ? number(report.researchDays) + ' 天' : '未提供', labsProvided === labFields.length ? '含兵种、19本小队、攻城与法术' : '部分或全部实验室分组缺失') +
         kpiCard('k-cyan', '1000068', '战宠剩余时间', Array.isArray(snapshot.pets) ? days(petGroup?.seconds ?? 0) : '未提供', '战宠小屋独立升级队列');
 
@@ -552,7 +566,8 @@
       try { localStorage.removeItem(key); accounts(); message('已删除所选本机存档。'); }
       catch (error) { message(error.message, true); }
     });
-    for (const id of ['target', 'discount', 'builders', 'helpers']) field(id).addEventListener('change', refresh);
+    addEventListener('coc:gold-pass-change', refresh);
+    for (const id of ['target', 'builders', 'helpers']) field(id).addEventListener('change', refresh);
     field('costs').addEventListener('input', e => {
       const input = e.target; if (!input.matches('[data-stock]')) return;
       const k = input.dataset.stock;

@@ -37,20 +37,39 @@
   function selectOptions(dictionary, selected) {
     return Object.entries(dictionary).map(([value,label])=>`<option value="${html(value)}" ${value===selected?'selected':''}>${html(label)}</option>`).join('');
   }
-  function suggestedBookMinutes(type) {
-    const sourceIds = {heroBook:'biweekly-450', buildingBook:'biweekly-980'};
-    const source = globalThis.COC_DEFAULT.packages.find(pkg => pkg.id === sourceIds[type]);
-    return source?.options.flatMap(option => option.items)
-      .find(item => item.type === type)?.savedMinutesPerBook ?? null;
+  function suggestedBookMinutes(type, target = '') {
+    if (type === 'heroBook') return COCEngine.DEFAULT_HERO_BOOK_MINUTES;
+    if (['buildingBook', 'fightingBook', 'spellBook'].includes(type)) return COCEngine.DEFAULT_NORMAL_BOOK_MINUTES;
+    if (type === 'universalBook') {
+      if (target === 'hero') return COCEngine.DEFAULT_HERO_BOOK_MINUTES;
+      if (target === 'normal') return COCEngine.DEFAULT_NORMAL_BOOK_MINUTES;
+    }
+    return null;
   }
   function villageEstimate(bookType) {
     const minutes = globalThis.COCVillage?.getBookAdvice?.()?.[bookType];
     return Number.isSafeInteger(minutes) && minutes > 0 ? minutes : null;
   }
+  function villageLabel(minutes) {
+    return '采用村庄建议 · ' + durationText(minutes) + '/本';
+  }
   function villageButton(type) {
     const minutes = villageEstimate(type);
-    return minutes === null ? '' : '<button class="cf-use-village" type="button" data-action="use-village">采用村庄建议 · ' + durationText(minutes) + '/本</button>';
+    return minutes === null ? '' : '<button class="cf-use-village" type="button" data-action="use-village">' + villageLabel(minutes) + '</button>';
   }
+  window.addEventListener('coc:gold-pass-change', () => {
+    // The village report is refreshed in the same event, including when its page is hidden.
+    queueMicrotask(() => {
+      for (const slot of document.querySelectorAll('dialog[open] [data-village-advice]')) {
+        const type = slot.closest('[data-extra]').querySelector('[data-field="book-type"]').value;
+        const minutes = villageEstimate(type);
+        if (minutes === null) slot.replaceChildren();
+        else if (slot.firstElementChild) slot.firstElementChild.textContent = villageLabel(minutes);
+        else slot.innerHTML = villageButton(type);
+      }
+    });
+  });
+
   function extraHTML(item, index, suggested = false) {
     const isBook = Object.hasOwn(books,item.type);
     const isSkin = item.type === 'skin';
@@ -61,7 +80,7 @@
         <label>数量<input type="number" data-field="quantity" step="1" min="0" required value="${html(item.quantity ?? 1)}"></label></div>
       ${isBook?`<label class="cf-target" ${item.type==='universalBook'?'':'hidden'}>实际用途<select data-field="target">${selectOptions(bookTargets,item.target || '')}</select></label>
           ${durationInputs('saved','每本实际节省时间',item.savedMinutesPerBook,true)}
-          <div data-village-advice>${villageButton(item.type)}</div><small>按令牌减免后的剩余时间填写，留空即待估价。</small>`:isSkin?`<small>每件按 ${COCEngine.SKIN_COUPONS} 点券计入综合分。</small>`:'<small>保留道具数量，不参与评分。</small>'}
+          <div data-village-advice>${villageButton(item.type)}</div><small>默认普通书按 12 天、英雄书按 6天9小时估算，也可按令牌减免后实际剩余时间修改；留空即待估价。</small>`:isSkin?`<small>每件按 ${COCEngine.SKIN_COUPONS} 点券计入综合分。</small>`:'<small>保留道具数量，不参与评分。</small>'}
     </div>`;
   }
   function labelFor(items) {
@@ -94,7 +113,7 @@
     ['darkElixirRuneYuan','黑油符石','元/个','darkElixirRune',0,10,0.1]
   ];
   const potionFields = [
-    ['activeBuilders','工作工人','名','builderPotion',0,6,1],
+    ['activeBuilders','工作工人','名','builderPotion',0,7,1],
     ['builderPotion.speedMultiplier','普通药水倍速','倍','builderPotion',1,30,0.1],
     ['builderPotion.durationMinutes','普通药水持续','分钟','builderPotion',0,240,1],
     ['strongBuilderPotion.speedMultiplier','强力药水倍速','倍','strongBuilderPotion',1,50,0.1],
@@ -117,7 +136,7 @@
     return `<div class="cf-setting" data-setting="${path}">
       <span class="cf-setting-label">${iconKey?icon(iconKey):''}${title}</span>
       ${iconKey?`<input type="range" data-role="slider" aria-label="调节${title}" min="${min}" max="${Math.max(rangeMax,value)}" step="${step}" value="${value}">`:'<span></span>'}
-      <label><input type="number" aria-label="${title}（${unit}）" min="${min}" ${path==='activeBuilders'?'max="6"':''} step="${int?'1':'any'}" value="${value}" required data-role="number"><small>${unit}</small></label>
+      <label><input type="number" aria-label="${title}（${unit}）" min="${min}" ${path==='activeBuilders'?'max="7"':''} step="${int?'1':'any'}" value="${value}" required data-role="number"><small>${unit}</small></label>
       <button type="button" class="cf-single-reset" aria-label="恢复${title}默认值" title="恢复此项默认值">↺</button></div>`;
   }
   function sameRunes(s,preset) {
@@ -158,7 +177,7 @@
       <p class="cf-note cf-small">场景预设只调整三类符石估值。</p>
       <div class="cf-settings-list">${primaryFields.map(f=>settingsRow(f,s)).join('')}</div>
       <div data-cf-warning class="cf-warning" hidden>时光与英雄怀表基准已不等价，纯加速分以时光怀表为准。</div>
-      <details class="cf-fold"><summary>工人药水与点券换算</summary><div>${potionFields.map(f=>settingsRow(f,s)).join('')}<p class="cf-note" data-cf-potions></p></div></details>
+      <details class="cf-fold"><summary>工人药水与点券换算</summary><div>${potionFields.map(f=>settingsRow(f,s)).join('')}<p class="cf-note cf-small">注：第 7 名工人需 300 点券购买专属工人包月礼包才可获得。</p><p class="cf-note" data-cf-potions></p></div></details>
       <details class="cf-fold"><summary>高级 · 修改 100 分基准</summary><div><h4>纯加速评分基准</h4>${advancedFields.slice(0,3).map(f=>settingsRow(f,s)).join('')}<h4>综合评分虚拟礼包</h4>${advancedFields.slice(3).map(f=>settingsRow(f,s)).join('')}</div></details>
       <p class="cf-error" data-cf-error aria-live="polite" hidden></p>
       <div class="cf-resetbar"><button type="button" data-restore>恢复全部默认估值</button><button type="button" data-cancel-restore hidden>取消</button></div></div>`;
@@ -216,6 +235,12 @@
   };
   let pair=watchPair(draft.options);
   const suggestedBooks = new WeakSet();
+  for (const option of draft.options) {
+    for (const item of option.items) {
+      if (item.savedMinutesPerBook != null &&
+          item.savedMinutesPerBook === suggestedBookMinutes(item.type, item.target)) suggestedBooks.add(item);
+    }
+  }
   const dialog=document.createElement('dialog');
   dialog.id='package-editor';
   dialog.className='cf-editor';
@@ -360,12 +385,13 @@
     if (extra && event.target.closest('[data-duration="saved"]')) {
       extra.removeAttribute('data-suggested-duration');
     }
-    if (event.target.matches('[data-field="book-type"]')) {
-      const type = event.target.value;
+    if (event.target.matches('[data-field="book-type"], [data-field="target"]')) {
+      const type = find(extra,'[data-field="book-type"]').value;
+      const target = find(extra,'[data-field="target"]')?.value || '';
       find(extra,'[data-village-advice]').innerHTML = villageButton(type);
       find(extra,'.cf-target').hidden = type !== 'universalBook';
       if (extra.hasAttribute('data-suggested-duration') || durationValue(extra,'saved',true) === null) {
-        const estimate = suggestedBookMinutes(type);
+        const estimate = suggestedBookMinutes(type, target);
         find(extra,'[data-duration="saved"]').outerHTML = durationInputs('saved','每本实际节省时间',estimate,true);
         extra.toggleAttribute('data-suggested-duration',estimate !== null);
       }

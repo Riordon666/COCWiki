@@ -1,7 +1,7 @@
 // 用户提供的商城快照。所有分数均由 engine.js 计算。
 globalThis.COC_DEFAULT = {
   "schemaVersion": 1,
-  "catalogRevision": 6,
+  "catalogRevision": 9,
   "dataAsOf": "2026-11-30",
   "settings": {
     "couponsPerYuan": 10,
@@ -132,7 +132,7 @@ globalThis.COC_DEFAULT = {
         }
       ],
       "source": "用户商城截图及用户补充说明",
-      "notes": "英雄之书按用户给定的初始估值，每本节省6天9小时。"
+      "notes": "英雄之书默认按每本 6天9小时估算，可在编辑礼包中改为实际剩余时间。"
     },
     {
       "id": "biweekly-980",
@@ -203,19 +203,32 @@ globalThis.COC_DEFAULT = {
       },
       "options": [
         {
-          "id": "fixed",
-          "label": "3本万能之书",
+          "id": "hero",
+          "label": "3本万能之书（用于英雄）",
           "items": [
             {
               "type": "universalBook",
               "quantity": 3,
-              "target": null,
-              "savedMinutesPerBook": null
+              "target": "hero",
+              "savedMinutesPerBook": 9180
+            }
+          ]
+        },
+        {
+          "id": "normal",
+          "label": "3本万能之书（用于普通）",
+          "items": [
+            {
+              "type": "universalBook",
+              "quantity": 3,
+              "target": "normal",
+              "savedMinutesPerBook": 17280
             }
           ]
         }
       ],
-      "source": "用户文字提供"
+      "source": "用户文字提供",
+      "notes": "3本万能之书分别按英雄用途（6天9小时/本）与普通用途（12天/本）估算，可在编辑礼包中改为实际剩余时间。"
     },
     {
       "id": "titan-1280",

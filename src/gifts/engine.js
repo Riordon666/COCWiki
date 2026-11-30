@@ -4,6 +4,8 @@
 
   const DAY = 1440;
   const SKIN_COUPONS = 300;
+  const DEFAULT_NORMAL_BOOK_MINUTES = 12 * DAY;
+  const DEFAULT_HERO_BOOK_MINUTES = (6 * 24 + 9) * 60;
   const EPSILON = 1e-8;
   const categoryColors = Object.freeze({
     '月度尊享礼包': '#d98a00',
@@ -203,7 +205,7 @@
     number(s.normalWatchYuanPerDay, '时光怀表每日估值', {positive: true});
     number(s.heroWatchYuanPerDay, '英雄怀表每日估值');
     for (const type of runeTypes) number(s[type + 'Yuan'], names[type] + '估值');
-    number(s.activeBuilders, '工人数', {integer: true, max: 6});
+    number(s.activeBuilders, '工人数', {integer: true, max: 7});
     for (const type of ['builderPotion', 'strongBuilderPotion']) {
       object(s[type], names[type]);
       number(s[type].durationMinutes, names[type] + '持续分钟', {integer: true});
@@ -304,7 +306,122 @@
     return data;
   }
 
+  function sameCatalogValue(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length &&
+      keys.every(key => Object.hasOwn(b, key) && sameCatalogValue(a[key], b[key]));
+  }
+
+  // Upgrade older built-in entries while preserving user customizations.
+  function readSnapshot(raw, defaults) {
+    const copy = value => JSON.parse(JSON.stringify(value));
+    const data = validateData(JSON.parse(raw));
+    const revision = data.catalogRevision ?? 1;
+    const latestRevision = defaults.catalogRevision;
+    if (revision >= latestRevision) return {data, upgraded: false};
+    const changes = [
+      {
+        id: 'biweekly-450', option: 'hero-book', kind: 'heroBook', since: 2,
+        oldSource: '用户商城截图及用户说明',
+        oldNotes: ['英雄之书实际节省时间待输入，不进入默认排行。']
+      },
+      {
+        id: 'biweekly-980', option: 'unknown-book', kind: 'buildingBook', since: 3,
+        oldSource: '用户文字提供',
+        oldNotes: ['15本书的具体类型和节省时间未确认，不进入默认排行。', '用户确认这15本书都是建筑之书，按每本实际节省的建筑升级时间折算。']
+      }
+    ];
+    for (const change of changes) {
+      if (revision >= change.since) continue;
+      const original = defaults.packages.find(p => p.id === change.id);
+      const current = data.packages.find(p => p.id === change.id && p.category === original.category);
+      const option = current?.options.find(o => o.id === change.option);
+      if (!option) continue;
+      const updated = original.options.find(o => o.id === change.option);
+      const item = option.items.find(i => i.type === change.kind ||
+        (revision < 2 && change.kind === 'buildingBook' && i.type === 'unknownBook'));
+      if (!item) continue;
+      item.type = change.kind;
+      if (item.savedMinutesPerBook == null) item.savedMinutesPerBook = updated.items[0].savedMinutesPerBook;
+      if (option.label === '15本魔法书（类型待确认）' || option.label === '15本建筑之书') {
+        option.label = item.quantity + '本建筑之书';
+      }
+      if (current.source === change.oldSource) current.source = original.source;
+      if (change.oldNotes.includes(current.notes)) current.notes = original.notes;
+    }
+    if (revision < 4) {
+      for (const pkg of data.packages) {
+        for (const option of pkg.options) {
+          if (typeof option.label === 'string' && (option.label.includes('普通时光怀表') || option.label.includes('普通怀表'))) {
+            option.label = option.label.replaceAll('普通时光怀表', '时光怀表').replaceAll('普通怀表', '时光怀表');
+          }
+        }
+      }
+    }
+    const previousPackageCount = data.packages.length;
+    const merchantOffer = defaults.packages.find(pkg => pkg.id === 'merchant-220');
+    if (revision < 5 && merchantOffer) {
+      const book = merchantOffer.options[0].items[0];
+      const matchesOffer = pkg => pkg.id === merchantOffer.id || (
+        pkg.category === merchantOffer.category && pkg.priceCoupons === merchantOffer.priceCoupons &&
+        Object.keys(merchantOffer.sharedItems).every(type => pkg.sharedItems[type] === merchantOffer.sharedItems[type]) &&
+        pkg.options.every(({items}) => items.every(item => item.type === book.type) &&
+          items.reduce((quantity, item) => quantity + item.quantity, 0) === book.quantity)
+      );
+      if (!data.packages.some(matchesOffer)) data.packages.push(copy(merchantOffer));
+    }
+    const titanOffer = defaults.packages.find(pkg => pkg.id === 'titan-1280');
+    if (revision < 6 && titanOffer && !data.packages.some(pkg => pkg.id === titanOffer.id ||
+      (pkg.name?.trim() === titanOffer.name && pkg.priceCoupons === titanOffer.priceCoupons))) {
+      data.packages.push(copy(titanOffer));
+    }
+    const biweekly = data.packages.find(pkg => pkg.id === 'biweekly-450');
+    const standard = defaults.packages.find(pkg => pkg.id === 'biweekly-450');
+    const heroBook = biweekly?.options.find(option => option.id === 'hero-book')?.items.find(item => item.type === 'heroBook');
+    if (revision === 7 && heroBook?.savedMinutesPerBook === 9936) {
+      const oldOptions = copy(standard.options);
+      oldOptions.find(option => option.id === 'hero-book').items[0].savedMinutesPerBook = 9936;
+      if (sameCatalogValue(biweekly, {...standard, options: oldOptions, notes: biweekly.notes})) {
+        heroBook.savedMinutesPerBook = DEFAULT_HERO_BOOK_MINUTES;
+      }
+    }
+    if (heroBook?.savedMinutesPerBook === DEFAULT_HERO_BOOK_MINUTES && [
+      '英雄之书按用户给定的初始估值，每本节省6天9小时。',
+      '英雄之书默认按每本 6天9小时（8天英雄经 20% 黄金令牌减免）估算，可在编辑礼包中改为实际剩余时间。',
+      '英雄之书默认按每本 6.9 天估算，可在编辑礼包中改为实际剩余时间。'
+    ].includes(biweekly.notes)) biweekly.notes = standard.notes;
+
+    const merchant = data.packages.find(pkg => pkg.id === 'merchant-220');
+    if (revision < 8 && merchant && merchantOffer) {
+      const oldOption = {id: 'fixed', label: '3本万能之书', items: [
+        {type: 'universalBook', quantity: 3, target: null, savedMinutesPerBook: null}
+      ]};
+      const oldMerchant = {...merchantOffer, options: [oldOption]};
+      delete oldMerchant.notes;
+      if (sameCatalogValue(merchant, oldMerchant)) {
+        merchant.options = copy(merchantOffer.options);
+        if (merchant.notes === undefined) merchant.notes = merchantOffer.notes;
+      } else if (revision === 7) {
+        const oldOptions = copy(merchantOffer.options);
+        oldOptions.find(option => option.id === 'hero').items[0].savedMinutesPerBook = 9936;
+        if (sameCatalogValue(merchant, {...merchantOffer, options: oldOptions, notes: merchant.notes})) {
+          merchant.options = copy(merchantOffer.options);
+          const oldNote = merchantOffer.notes.replace('6天9小时', '6.9天');
+          if (merchant.notes === oldNote) merchant.notes = merchantOffer.notes;
+        }
+      }
+    }
+    if (data.packages.length > previousPackageCount && data.dataAsOf < defaults.dataAsOf) {
+      data.dataAsOf = defaults.dataAsOf;
+    }
+    data.catalogRevision = latestRevision;
+    return {data: validateData(data), upgraded: true};
+  }
+
   globalThis.COCEngine = Object.freeze({
-    SKIN_COUPONS, categoryColors, calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
+    SKIN_COUPONS, DEFAULT_NORMAL_BOOK_MINUTES, DEFAULT_HERO_BOOK_MINUTES, readSnapshot,
+    categoryColors, calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
   });
 })();

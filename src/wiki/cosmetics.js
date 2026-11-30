@@ -1,0 +1,856 @@
+(() => {
+  "use strict";
+
+  const indexHash = "#wiki/appearance";
+  const all = "全部外观";
+  const hero = "英雄皮肤";
+  const scenery = "场景";
+  const sceneGroups = ["家乡场景", "夜世界场景", "对战场景"];
+  const heroGroups = ["蛮王", "弓箭女皇", "大守护者", "飞盾战神", "亡灵王子", "飞龙公爵", "战争机器", "战斗直升机"];
+  const categoryOrder = [hero, "战宠皮肤", "兵种皮肤", "法术皮肤", "建筑工人皮肤", scenery,
+    "建筑装扮", "场景特效", "村庄装饰", "聊天气泡", "个人主页背景", "称号", "表情"];
+  const wideCategories = new Set(["聊天气泡", "称号", "个人主页背景"]);
+  const tierMeta = new Map([
+    ["传奇档", { short: "传奇", cls: "is-legend", rank: 3 }],
+    ["黄金档", { short: "黄金", cls: "is-gold", rank: 2 }],
+    ["普通档", { short: "普通", cls: "is-standard", rank: 1 }]
+  ]);
+  const tierSectionOrder = ["传奇档", "黄金档", "普通档", "未分档"];
+  const sortOptions = [
+    ["default", "默认推荐"],
+    ["time-desc", "推出时间 · 新→旧"],
+    ["time-asc", "推出时间 · 旧→新"],
+    ["tier-desc", "品质档位 · 高→低"],
+    ["name-asc", "名称首字母 · A→Z"]
+  ];
+  const regionalLabels = new Map([
+    ["cn", "国服专属"], ["exclusive", "国服专属"], ["cn-only", "国服专属"],
+    ["shared", "国服与国际服共有"], ["global", "国服与国际服共有"]
+  ]);
+  const genericTokens = new Set([
+    "hero", "scenery", "pet", "building", "deco", "decoration", "superdeco", "obstacle", "tid",
+    "king", "queen", "warden", "champion", "prince", "minion", "dragon", "duke", "archer", "barbarian",
+    "bk", "aq", "gw", "rc", "mh", "hs", "ds", "thskin", "traderbuildingskin", "darkelixirpump",
+    "goldmine", "elixirpump", "home", "builder", "war", "base", "chat", "paopao", "title", "profile",
+    "bg", "emoji", "emote", "effect", "default", "standard", "skin", "skins", "set", "cn", "us",
+    "new", "old", "v1", "v2", "level", "icon", "custom", "special", "event", "season", "gold",
+    "dark", "grand", "royal", "battle", "machine", "copter", "troop", "spell", "clan", "village",
+    "statue", "flag", "tree", "bush", "stone", "rock", "flower", "lantern", "banner", "portal",
+    "monument", "trophy", "cake", "gift", "box", "pack", "bundle", "pass", "offer", "shop", "store",
+    "free", "reward", "bonus", "promo", "ocean", "sea", "sky", "fire", "water", "earth", "wind",
+    "red", "blue", "green", "black", "white", "silver", "bronze", "iron", "wood", "star", "sun", "moon",
+    "arch", "super", "mini", "mega", "ultra", "pro", "plus", "max", "lite", "part", "type", "item"
+  ]);
+  const searchIconSVG = '<svg class="cc-search-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">'
+    + '<circle cx="8.8" cy="8.8" r="5.6" stroke="currentColor" stroke-width="2"/>'
+    + '<path d="m13.2 13.2 3.8 3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const collator = new Intl.Collator("zh-CN", { numeric: true });
+  const mounted = new WeakMap();
+  let current;
+  let globalListenersBound = false;
+
+  function escape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[ch]);
+  }
+
+  function normalize(value) {
+    return String(value ?? "").normalize("NFKC").toLowerCase().replace(/[\s\u200b-\u200d\ufeff·_-]+/g, "");
+  }
+
+  function ordered(values, preferred) {
+    const unique = Array.from(new Set(values.filter(Boolean)));
+    return unique.sort((a, b) => {
+      const ai = preferred.indexOf(a);
+      const bi = preferred.indexOf(b);
+      if (ai === -1 && bi === -1) return collator.compare(a, b);
+      return (ai === -1 ? preferred.length : ai) - (bi === -1 ? preferred.length : bi);
+    });
+  }
+
+  function assetPath(value) {
+    if (typeof value !== "string" || !/^(?:\.\/)?assets\/[^\\?#%:\x00-\x1f]+$/u.test(value)) return "";
+    const normalized = value.replace(/^\.\//, "");
+    if (normalized.split("/").some(part => !part || part === "." || part === "..")) return "";
+    return globalThis.COCAssetUrl?.(normalized) ?? normalized;
+  }
+
+  function sourceMarkup(value, label) {
+    try {
+      const url = new URL(value);
+      if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) {
+        return '<a class="cc-look-source-link" href="' + escape(url.href) + '" target="_blank" rel="noopener noreferrer" aria-label="查看'
+          + escape(label) + '">查看' + escape(label) + ' <span aria-hidden="true">↗</span></a>';
+      }
+    } catch {
+      // Catalog entries can also provide a source description.
+    }
+    return '<span class="cc-look-source-text">' + escape(value) + "</span>";
+  }
+
+  function itemHash(id) {
+    return indexHash + "/" + encodeURIComponent(id);
+  }
+
+  function hasUsableImage(item, state) {
+    return Boolean(item.image && !state.brokenImages.has(item.image));
+  }
+
+  function extractThemeTokens(item) {
+    const set = new Set();
+    const parts = String(item.id || "").toLowerCase().split(/[-_]+/);
+    for (let i = 0; i < parts.length - 1; i++) {
+      let token = parts[i];
+      if (!token || token.length < 3 || genericTokens.has(token) || /^[0-9a-f]{8,}$/.test(token)) continue;
+      token = token
+        .replace(/^shanhaijing$/, "shanhai")
+        .replace(/^ouzhoubei.*$/, "ouzhoubei")
+        .replace(/^taikong.*$/, "taikong")
+        .replace(/^wuzetian\d*$/, "wuzetian");
+      if (token.length >= 3 && !genericTokens.has(token)) set.add(token);
+    }
+    const cnPrefix = String(item.name || "").split(/[·・]/)[0].trim();
+    if (cnPrefix.length >= 2 && cnPrefix.length <= 5 && cnPrefix !== item.name) {
+      set.add("cn:" + cnPrefix);
+    }
+    return Array.from(set);
+  }
+
+  function tierRank(item) {
+    return tierMeta.get(item.note)?.rank || 0;
+  }
+
+  function tierBucket(item) {
+    return tierMeta.has(item.note) ? item.note : "未分档";
+  }
+
+  function groupRank(item) {
+    if (item.section === hero) {
+      const idx = heroGroups.indexOf(item.sectionGroup);
+      return idx === -1 ? heroGroups.length : idx;
+    }
+    if (item.section === scenery) {
+      const idx = sceneGroups.indexOf(item.sectionGroup);
+      return idx === -1 ? sceneGroups.length : idx;
+    }
+    return 0;
+  }
+
+  function compareItems(a, b, state, mode = state.sort) {
+    const imgDiff = Number(hasUsableImage(b, state)) - Number(hasUsableImage(a, state));
+    if (mode === "name-asc") {
+      return collator.compare(a.name, b.name) || imgDiff;
+    }
+    if (mode === "time-desc" || mode === "time-asc") {
+      const da = a.releaseDate;
+      const db = b.releaseDate;
+      if (da !== db) {
+        if (!da) return 1;
+        if (!db) return -1;
+        return mode === "time-desc" ? db.localeCompare(da) : da.localeCompare(db);
+      }
+      if (imgDiff) return imgDiff;
+      return groupRank(a) - groupRank(b) || collator.compare(a.name, b.name);
+    }
+    if (mode === "tier-desc") {
+      const tDiff = tierRank(b) - tierRank(a);
+      if (tDiff) return tDiff;
+      if (imgDiff) return imgDiff;
+      if (a.dateKey !== b.dateKey) {
+        if (!a.dateKey) return 1;
+        if (!b.dateKey) return -1;
+        return b.dateKey.localeCompare(a.dateKey);
+      }
+      return groupRank(a) - groupRank(b) || collator.compare(a.name, b.name);
+    }
+    // default: real image first -> hero/scene priority -> newest date -> Chinese collator
+    if (imgDiff) return imgDiff;
+    const rankDiff = groupRank(a) - groupRank(b);
+    if (rankDiff) return rankDiff;
+    if (a.dateKey !== b.dateKey) {
+      if (!a.dateKey) return 1;
+      if (!b.dateKey) return -1;
+      return b.dateKey.localeCompare(a.dateKey);
+    }
+    return collator.compare(a.name, b.name);
+  }
+
+  function isCnExclusive(region) {
+    return typeof region === "string" && region.startsWith("国服专属");
+  }
+
+  function regionBadgeClass(region) {
+    if (isCnExclusive(region)) return "is-cn";
+    if (region === "两服均有记录" || region === "国服与国际服共有") return "is-shared";
+    return "is-other";
+  }
+
+  function mediaKind(item) {
+    if (item.section === scenery) return "scenery";
+    if (wideCategories.has(item.category)) return "wide";
+    return "portrait";
+  }
+
+  function prepare(items) {
+    const list = [];
+    const byId = new Map();
+    for (const row of items) {
+      if (typeof row?.id !== "string" || !row.id || byId.has(row.id)) continue;
+      const category = row.category || "其他外观";
+      const region = regionalLabels.get(row.region) || row.region || "";
+      const item = {
+        ...row,
+        name: row.name || row.english || row.id,
+        category,
+        section: sceneGroups.includes(category) ? scenery : category,
+        sectionGroup: sceneGroups.includes(category) ? category : row.group || "",
+        region,
+        image: assetPath(row.image),
+        art: assetPath(row.art)
+      };
+      item.releaseDate = String(item.released || "").match(/\d{4}-\d{2}(?:-\d{2})?/)?.[0] || "";
+      item.dateKey = item.releaseDate || item.recorded || "";
+      item.themeTokens = extractThemeTokens(item);
+      item.searchKey = normalize([item.name, item.english, item.id, item.internationalId, item.category, item.group, item.region, item.note, item.recorded].join(" "));
+      byId.set(item.id, item);
+      list.push(item);
+    }
+    return { list, byId };
+  }
+
+  function findRelatedItems(item, state) {
+    const tokens = item.themeTokens;
+    const scored = [];
+    for (const other of state.list) {
+      if (other.id === item.id) continue;
+      let score = 0;
+      let sharedTheme = false;
+      let sharedMonth = false;
+      if (tokens.length && other.themeTokens.length) {
+        for (const t of tokens) {
+          if (other.themeTokens.includes(t)) {
+            score += t.startsWith("cn:") ? 4 : 3;
+            sharedTheme = true;
+          }
+        }
+      }
+      if (item.recorded && other.recorded === item.recorded) {
+        score += 2;
+        sharedMonth = true;
+      }
+      if (score > 0) {
+        scored.push({ item: other, score, sharedTheme, sharedMonth, hasImg: hasUsableImage(other, state) });
+      }
+    }
+    if (scored.length) {
+      scored.sort((a, b) =>
+        (b.score - a.score)
+        || (Number(b.hasImg) - Number(a.hasImg))
+        || (categoryOrder.indexOf(a.item.section) - categoryOrder.indexOf(b.item.section))
+        || collator.compare(a.item.name, b.item.name)
+      );
+      const hasThemeMatch = scored.some(x => x.sharedTheme);
+      const hasMonthMatch = scored.some(x => x.sharedMonth);
+      const label = hasThemeMatch && hasMonthMatch
+        ? "同系列 / 同期外观"
+        : hasThemeMatch
+          ? "同系列套装外观"
+          : "同期上线外观（" + item.recorded + "）";
+      return { title: label, total: scored.length, items: scored.slice(0, 8).map(x => x.item) };
+    }
+    // Clean fallback: peer items in the same hero/scenery/category
+    const peers = state.list.filter(other =>
+      other.id !== item.id
+      && (item.sectionGroup ? other.sectionGroup === item.sectionGroup : other.section === item.section)
+    ).sort((a, b) => compareItems(a, b, state, "default"));
+    if (!peers.length) return null;
+    const scopeName = item.sectionGroup || item.section;
+    return { title: "更多" + scopeName, total: peers.length, items: peers.slice(0, 8) };
+  }
+
+  function cardBadgesMarkup(item) {
+    const badges = [];
+    if (isCnExclusive(item.region)) {
+      badges.push('<span class="cc-card-flag is-cn">国服</span>');
+    }
+    const tier = tierMeta.get(item.note);
+    if (tier && tier.cls !== "is-standard") {
+      badges.push('<span class="cc-card-flag ' + tier.cls + '">' + tier.short + "</span>");
+    }
+    return badges.length ? '<div class="cc-card-flags" aria-hidden="true">' + badges.join("") + "</div>" : "";
+  }
+
+  function renderMedia(item, state, large = false) {
+    const icon = state.brokenImages.has(item.image) ? "" : item.image;
+    const art = state.brokenImages.has(item.art) ? "" : item.art;
+    const image = large ? art || icon : icon;
+    const alternate = large && image !== icon ? icon : "";
+    const source = image || state.placeholder;
+    const className = "cc-look-media" + (large ? " cc-look-media-large" : "");
+    const kindAttr = large ? ' data-kind="' + mediaKind(item) + '"' : "";
+    const img = source ? '<img src="' + escape(source) + '" alt="' + (large && image ? escape(item.name) : "") + '"'
+      + (large ? ' decoding="async"' : ' loading="lazy" decoding="async"')
+      + ' data-alternate="' + escape(alternate) + '"' + (image ? "" : ' data-placeholder="true"') + ">" : "";
+    return '<div class="' + className + '"' + kindAttr + (image ? "" : ' data-missing="true"') + ">"
+      + (large ? "" : cardBadgesMarkup(item))
+      + img
+      + '<span class="cc-look-missing"' + (image ? " hidden" : "") + ">暂时缺图</span></div>";
+  }
+
+  function cardMetaText(item, state) {
+    if (item.released) return "发行 " + item.released;
+    if (state.sort === "time-desc" || state.sort === "time-asc") return "发行日期待核";
+    if (item.recorded) return "记录 " + item.recorded;
+    if (item.internationalId) return "ID " + item.internationalId;
+    return "";
+  }
+
+  function renderCard(item, state) {
+    const missing = !hasUsableImage(item, state);
+    const meta = cardMetaText(item, state);
+    return '<a class="cc-look-card" href="' + escape(itemHash(item.id)) + '" data-item="' + escape(item.id)
+      + '"' + (missing ? ' data-missing-card="true"' : "") + ' title="' + escape(item.name) + '">'
+      + renderMedia(item, state)
+      + '<span class="cc-look-name">' + escape(item.name) + "</span>"
+      + (meta ? '<small class="cc-look-record">' + escape(meta) + "</small>" : "")
+      + "</a>";
+  }
+
+  function renderSection(title, items, state) {
+    return '<section class="cc-look-section"><h4>' + escape(title) + " <span>" + items.length + "</span></h4>"
+      + '<div class="cc-look-grid">' + items.map(item => renderCard(item, state)).join("") + "</div></section>";
+  }
+
+  function filtersMatch(item, state) {
+    return (!state.region || item.region === state.region)
+      && (!state.withImage || hasUsableImage(item, state))
+      && state.queryTokens.every(token => item.searchKey.includes(token));
+  }
+
+  function navButton(category, group, title, count, state) {
+    const active = state.category === category && state.group === group;
+    return '<button type="button" class="cc-look-nav-button" data-category="' + escape(category)
+      + '" data-group="' + escape(group) + '" aria-pressed="' + active + '"><span>'
+      + escape(title) + '</span><span class="cc-look-count">' + count + "</span></button>";
+  }
+
+  function updateNavigation(state, matched) {
+    const counts = new Map();
+    const groupCounts = new Map();
+    for (const item of matched) {
+      counts.set(item.section, (counts.get(item.section) || 0) + 1);
+      groupCounts.set(item.sectionGroup, (groupCounts.get(item.sectionGroup) || 0) + 1);
+    }
+
+    let html = navButton(all, "", all, matched.length, state);
+    for (const category of state.categories) {
+      html += navButton(category, "", category, counts.get(category) || 0, state);
+      if (state.category !== category || !state.groups.has(category)) continue;
+      const rows = state.groups.get(category);
+      html += '<div class="cc-look-nav-groups">'
+        + rows.map(group => navButton(category, group, group, groupCounts.get(group) || 0, state)).join("")
+        + "</div>";
+    }
+    const scroll = state.nav.scrollTop;
+    const scrollLeft = state.nav.scrollLeft;
+    state.nav.innerHTML = html;
+    state.nav.scrollTop = scroll;
+    state.nav.scrollLeft = scrollLeft;
+
+    if (state.groups.has(state.category)) {
+      const rows = state.groups.get(state.category);
+      const totalInCat = counts.get(state.category) || 0;
+      const subScrollLeft = state.subnav.scrollLeft;
+      state.subnav.innerHTML = navButton(state.category, "", "全部" + state.category, totalInCat, state)
+        + rows.map(group => navButton(state.category, group, group, groupCounts.get(group) || 0, state)).join("");
+      state.subnav.hidden = false;
+      state.subnav.scrollLeft = subScrollLeft;
+    } else {
+      state.subnav.hidden = true;
+      state.subnav.replaceChildren();
+    }
+  }
+
+  function updateGallery(state) {
+    const matched = state.list.filter(item => filtersMatch(item, state));
+    const visible = matched.filter(item => (state.category === all || item.section === state.category)
+      && (!state.group || item.sectionGroup === state.group));
+    updateNavigation(state, matched);
+    const title = state.group || state.category;
+    const withImgCount = visible.reduce((sum, item) => sum + (hasUsableImage(item, state) ? 1 : 0), 0);
+    state.galleryTitle.textContent = title;
+    state.summary.textContent = "共 " + visible.length + " 款" + (withImgCount < visible.length ? " · 有图 " + withImgCount : "");
+    state.clear.hidden = !state.search.value;
+
+    if (!visible.length) {
+      state.visibleOrdered = [];
+      state.results.innerHTML = '<div class="cc-look-empty"><p>没有符合筛选条件的外观</p>'
+        + '<button type="button" data-reset>清除筛选</button></div>';
+      return;
+    }
+
+    // Time or alphabetical sort: unified flat order so sequence is crystal clear
+    if (state.sort === "time-desc" || state.sort === "time-asc" || state.sort === "name-asc") {
+      const sorted = visible.slice().sort((a, b) => compareItems(a, b, state));
+      state.visibleOrdered = sorted;
+      state.results.innerHTML = '<div class="cc-look-grid">' + sorted.map(item => renderCard(item, state)).join("") + "</div>";
+      return;
+    }
+
+    // Tier sort: group into 传奇档 / 黄金档 / 普通档 / 未分档 when multiple tiers exist
+    if (state.sort === "tier-desc") {
+      const buckets = new Map(tierSectionOrder.map(name => [name, []]));
+      for (const item of visible) buckets.get(tierBucket(item)).push(item);
+      const activeBuckets = Array.from(buckets.entries()).filter(([, list]) => list.length > 0);
+      if (activeBuckets.length > 1) {
+        const flat = [];
+        const sectionsHtml = activeBuckets.map(([bucketName, list]) => {
+          list.sort((a, b) => compareItems(a, b, state));
+          flat.push(...list);
+          return renderSection(bucketName, list, state);
+        }).join("");
+        state.visibleOrdered = flat;
+        state.results.innerHTML = sectionsHtml;
+        return;
+      }
+      const sorted = visible.slice().sort((a, b) => compareItems(a, b, state));
+      state.visibleOrdered = sorted;
+      state.results.innerHTML = '<div class="cc-look-grid">' + sorted.map(item => renderCard(item, state)).join("") + "</div>";
+      return;
+    }
+
+    // Default sort: section by category (in 全部外观) or sub-group (in 英雄皮肤 / 场景)
+    const by = state.category === all ? "section" : state.groups.has(state.category) && !state.group ? "sectionGroup" : "";
+    if (!by) {
+      const sorted = visible.slice().sort((a, b) => compareItems(a, b, state));
+      state.visibleOrdered = sorted;
+      state.results.innerHTML = '<div class="cc-look-grid">' + sorted.map(item => renderCard(item, state)).join("") + "</div>";
+      return;
+    }
+    const preferred = by === "section" ? state.categories : state.groups.get(state.category);
+    const pieces = new Map(preferred.map(group => [group, []]));
+    for (const item of visible) {
+      const group = item[by] || "其他";
+      if (!pieces.has(group)) pieces.set(group, []);
+      pieces.get(group).push(item);
+    }
+    const flat = [];
+    const sectionsHtml = Array.from(pieces, ([group, items]) => {
+      if (!items.length) return "";
+      items.sort((a, b) => compareItems(a, b, state));
+      flat.push(...items);
+      return renderSection(group, items, state);
+    }).join("");
+    state.visibleOrdered = flat;
+    state.results.innerHTML = sectionsHtml;
+  }
+
+  function resetFilters(state) {
+    state.category = all;
+    state.group = "";
+    state.region = "";
+    state.sort = "default";
+    state.withImage = false;
+    state.queryTokens = [];
+    state.search.value = "";
+    state.regionControl.value = "";
+    state.sortControl.value = "default";
+    globalThis.COCSelect?.sync?.(state.regionControl);
+    globalThis.COCSelect?.sync?.(state.sortControl);
+    state.hasImage.checked = false;
+    updateGallery(state);
+    state.search.focus();
+  }
+
+  function getNeighbors(item, state) {
+    const pool = state.visibleOrdered.length ? state.visibleOrdered : state.list;
+    const idx = pool.findIndex(x => x.id === item.id);
+    if (idx === -1 || pool.length <= 1) return { prev: null, next: null, index: -1, total: pool.length };
+    return {
+      prev: pool[(idx - 1 + pool.length) % pool.length],
+      next: pool[(idx + 1) % pool.length],
+      index: idx,
+      total: pool.length
+    };
+  }
+
+  function renderRelatedStrip(item, state) {
+    const related = findRelatedItems(item, state);
+    if (!related || !related.items.length) return "";
+    const cards = related.items.map(other => {
+      const hasImg = hasUsableImage(other, state);
+      const src = hasImg ? other.image : state.placeholder;
+      const sub = other.group && other.group !== item.group ? other.group : other.category;
+      return '<button type="button" class="cc-rel-item" data-modal-jump="' + escape(other.id) + '" title="' + escape(other.name) + '">'
+        + '<span class="cc-rel-thumb"' + (hasImg ? "" : ' data-missing="true"') + '>'
+        + (src ? '<img src="' + escape(src) + '" alt="" loading="lazy" decoding="async">' : "")
+        + "</span>"
+        + '<span class="cc-rel-name">' + escape(other.name) + "</span>"
+        + '<small class="cc-rel-sub">' + escape(sub) + "</small>"
+        + "</button>";
+    }).join("");
+    return '<section class="cc-look-related" aria-label="' + escape(related.title) + '">'
+      + '<div class="cc-look-related-head"><h4>' + escape(related.title) + '</h4><span>' + related.total + " 款关联</span></div>"
+      + '<div class="cc-look-related-grid">' + cards + "</div></section>";
+  }
+
+  function detailMarkup(item, state) {
+    if (!item) {
+      return '<div class="cc-modal-dialog is-empty">'
+        + '<div class="cc-modal-topbar"><span class="cc-modal-pos">未找到条目</span>'
+        + '<button type="button" class="cc-modal-close" data-modal-close aria-label="关闭展台">×</button></div>'
+        + '<div class="cc-look-empty"><h3 id="cc-modal-title" tabindex="-1">找不到此外观</h3><p>该条目可能不存在，可关闭返回图鉴浏览。</p>'
+        + '<button type="button" data-modal-close>返回外观图鉴</button></div></div>';
+    }
+
+    const nav = getNeighbors(item, state);
+    const tier = tierMeta.get(item.note);
+    const badges = [
+      '<span class="cc-look-badge is-cat">' + escape(item.category) + "</span>"
+    ];
+    if (item.group && item.group !== item.category) {
+      badges.push('<span class="cc-look-badge is-group">' + escape(item.group) + "</span>");
+    }
+    if (tier) {
+      badges.push('<span class="cc-look-badge is-tier ' + tier.cls + '">' + escape(item.note) + "</span>");
+    }
+    if (item.region) {
+      badges.push('<span class="cc-look-badge ' + regionBadgeClass(item.region) + '">' + escape(item.region) + "</span>");
+    }
+
+    const populatedFacts = [
+      ["国际目录 ID", item.internationalId],
+      ["客户端记录月份", item.recorded],
+      ["发行日期", item.released],
+      ["获取方式", item.availability],
+      ["参考价格", item.price],
+      ["素材收录状态", item.imageStatus]
+    ].filter(([, value]) => value);
+
+    const missingLabels = [
+      ["发行日期", item.released],
+      ["获取方式", item.availability],
+      ["价格", item.price]
+    ].filter(([, value]) => !value).map(([label]) => label);
+
+    const details = populatedFacts.map(([label, value]) =>
+      "<div><dt>" + label + "</dt><dd>" + escape(value) + "</dd></div>").join("");
+
+    const proseNote = item.note && !tier ? item.note : "";
+    const missingNote = missingLabels.length
+      ? '<p class="cc-look-unverified">' + escape(missingLabels.join("、")) + "暂无公开可核实记录</p>"
+      : "";
+
+    const sources = [
+      ["资料来源", item.source], ["图片来源", item.imageSource]
+    ].filter(([, value]) => value).map(([label, value]) => sourceMarkup(value, label)).join("");
+
+    const posLabel = nav.index >= 0
+      ? "第 " + (nav.index + 1) + " / " + nav.total + " 款 · " + escape(state.group || state.category)
+      : escape(item.group || item.category);
+
+    const stageNav = nav.prev && nav.next
+      ? '<button type="button" class="cc-modal-arrow is-prev" data-modal-jump="' + escape(nav.prev.id)
+        + '" aria-label="上一款：' + escape(nav.prev.name) + '" title="上一款：' + escape(nav.prev.name) + ' (←)">‹</button>'
+        + '<button type="button" class="cc-modal-arrow is-next" data-modal-jump="' + escape(nav.next.id)
+        + '" aria-label="下一款：' + escape(nav.next.name) + '" title="下一款：' + escape(nav.next.name) + ' (→)">›</button>'
+      : "";
+
+    const footerNav = nav.prev && nav.next
+      ? '<div class="cc-modal-stepbar">'
+        + '<button type="button" class="cc-modal-step" data-modal-jump="' + escape(nav.prev.id) + '">'
+        + '<span aria-hidden="true">‹</span><span><small>上一款</small><b>' + escape(nav.prev.name) + "</b></span></button>"
+        + '<button type="button" class="cc-modal-step is-next" data-modal-jump="' + escape(nav.next.id) + '">'
+        + '<span><small>下一款</small><b>' + escape(nav.next.name) + '</b></span><span aria-hidden="true">›</span></button>'
+        + "</div>"
+      : "";
+
+    return '<div class="cc-modal-dialog">'
+      + '<div class="cc-modal-topbar">'
+      + '<span class="cc-modal-pos">' + posLabel + "</span>"
+      + '<div class="cc-modal-actions">'
+      + '<span class="cc-modal-kbd-hint" aria-hidden="true">← / → 切换 · Esc 关闭</span>'
+      + '<button type="button" class="cc-modal-copy" data-copy-link>复制链接</button>'
+      + '<button type="button" class="cc-modal-close" data-modal-close aria-label="关闭展台">×</button>'
+      + "</div></div>"
+      + '<div class="cc-modal-body">'
+      + '<article class="cc-look-detail-card">'
+      + '<div class="cc-look-stage-wrap">' + renderMedia(item, state, true) + stageNav + "</div>"
+      + '<div class="cc-look-details">'
+      + '<div class="cc-look-detail-head"><h3 id="cc-modal-title" tabindex="-1">' + escape(item.name) + "</h3>"
+      + (item.english && item.english !== item.name ? '<p class="cc-look-english" lang="en">' + escape(item.english) + "</p>" : "")
+      + '<div class="cc-look-badges">' + badges.join("") + "</div></div>"
+      + (details ? '<dl class="cc-look-facts">' + details + "</dl>" : "")
+      + (proseNote ? '<p class="cc-look-note">' + escape(proseNote) + "</p>" : "")
+      + missingNote
+      + '<div class="cc-look-sources-bar">'
+      + (sources ? '<span class="cc-look-sources-label">核验来源</span><div class="cc-look-sources-links">' + sources + "</div>" : "")
+      + "</div></div></article>"
+      + renderRelatedStrip(item, state)
+      + footerNav
+      + "</div></div>";
+  }
+
+  function syncBodyModalLock(open) {
+    document.body.classList.toggle("cc-modal-open", Boolean(open));
+  }
+
+  function closeModal(state) {
+    if (!state.activeId) return;
+    if (history.state?.wikiAppearanceModal) {
+      history.back();
+    } else {
+      location.replace(indexHash);
+    }
+  }
+
+  function jumpToItemInModal(state, targetId) {
+    if (!targetId || targetId === state.activeId) return;
+    history.replaceState(history.state, "", itemHash(targetId));
+    moveView(state, targetId);
+  }
+
+  function moveView(state, id) {
+    if (state.pendingCard === id && id) {
+      history.replaceState({ ...history.state, wikiAppearanceModal: true }, "");
+    }
+    state.pendingCard = "";
+    if (id === state.activeId) return;
+    const wasDetail = Boolean(state.activeId);
+    state.activeId = id;
+    if (id) {
+      state.gallery.hidden = false;
+      state.detail.innerHTML = detailMarkup(state.byId.get(id), state);
+      if (!state.detail.open) state.detail.showModal();
+      syncBodyModalLock(true);
+      requestAnimationFrame(() => {
+        if (state.activeId !== id || !state.root.getClientRects().length) return;
+        const body = state.detail.querySelector(".cc-modal-body");
+        if (body) body.scrollTop = 0;
+        state.detail.querySelector("#cc-modal-title, h3")?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    if (state.detail.open) state.detail.close();
+    state.detail.replaceChildren();
+    syncBodyModalLock(false);
+    if (!wasDetail) return;
+    const previousId = state.clicked;
+    state.clicked = "";
+    requestAnimationFrame(() => {
+      if (state.activeId || !state.root.getClientRects().length) return;
+      const previousCard = previousId
+        ? Array.from(state.results.querySelectorAll("[data-item]")).find(card => card.dataset.item === previousId)
+        : null;
+      (previousCard || state.galleryTitle).focus({ preventScroll: true });
+    });
+  }
+
+  function recoverImage(event, state) {
+    const img = event.target;
+    const media = img.closest?.(".cc-look-media");
+    if (!media || img.hidden) return;
+    const source = img.getAttribute("src");
+    if (source && !img.dataset.placeholder && !state.brokenImages.has(source)) {
+      state.brokenImages.add(source);
+      if (state.withImage && !state.imageRefresh) {
+        state.imageRefresh = requestAnimationFrame(() => {
+          state.imageRefresh = 0;
+          updateGallery(state);
+        });
+      }
+    }
+    const alternate = img.dataset.alternate;
+    if (alternate && !state.brokenImages.has(alternate)) {
+      delete img.dataset.alternate;
+      img.src = alternate;
+      return;
+    }
+    media.dataset.missing = "true";
+    media.closest(".cc-look-card")?.setAttribute("data-missing-card", "true");
+    const missingBadge = media.querySelector(".cc-look-missing");
+    if (missingBadge) missingBadge.hidden = false;
+    img.alt = "";
+    if (state.placeholder && img.dataset.placeholder !== "true") {
+      img.dataset.placeholder = "true";
+      img.src = state.placeholder;
+    } else {
+      img.hidden = true;
+    }
+  }
+
+  function bindGlobalListeners() {
+    if (globalListenersBound) return;
+    globalListenersBound = true;
+    document.addEventListener("keydown", event => {
+      if (!current?.detail.open || !current.activeId) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeModal(current);
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const item = current.byId.get(current.activeId);
+        if (!item) return;
+        const nav = getNeighbors(item, current);
+        const target = event.key === "ArrowLeft" ? nav.prev : nav.next;
+        if (target) {
+          event.preventDefault();
+          jumpToItemInModal(current, target.id);
+        }
+      }
+    });
+    window.addEventListener("hashchange", () => {
+      if (current?.activeId && !location.hash.startsWith(indexHash + "/")) moveView(current, "");
+    });
+  }
+
+  function mount(root, id = "") {
+    if (!root) return;
+    bindGlobalListeners();
+    if (mounted.has(root)) {
+      current = mounted.get(root);
+      moveView(current, id);
+      return;
+    }
+
+    const catalog = globalThis.COCCosmeticCatalog || {};
+    const data = prepare(Array.isArray(catalog.items) ? catalog.items : []);
+    const categories = ordered(data.list.map(item => item.section), categoryOrder);
+    const groups = new Map([
+      [hero, ordered(data.list.filter(item => item.section === hero).map(item => item.sectionGroup), heroGroups)],
+      [scenery, ordered(data.list.filter(item => item.section === scenery).map(item => item.sectionGroup), sceneGroups)]
+    ]);
+    const regions = ordered(data.list.map(item => item.region), ["两服均有记录", "国服专属·活动佐证", "国服专属候选"]);
+    const withImageTotal = data.list.filter(item => Boolean(item.image)).length;
+    const regionOptions = regions.map(region => '<option value="' + escape(region) + '">' + escape(region) + "</option>").join("");
+    const sortOptionsHtml = sortOptions.map(([val, label]) => '<option value="' + val + '">' + label + "</option>").join("");
+    root.innerHTML = '<section class="cc-look"><div class="cc-look-index" data-gallery>'
+      + '<header class="cc-look-header"><h2>外观图鉴</h2><p>' + data.list.length + " 款外观"
+      + ' <span aria-hidden="true">·</span> 已收录图 ' + withImageTotal + " 款"
+      + (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : "") + "</p></header>"
+      + '<div class="cc-look-controls"><div class="cc-look-searcher" role="search">' + searchIconSVG
+      + '<input type="search" aria-label="搜索外观" placeholder="搜索皮肤、场景或英雄名称..." data-search>'
+      + '<button type="button" aria-label="清空搜索" data-clear hidden>×</button></div>'
+      + '<select id="appearance-sort" class="cc-look-sort" aria-label="外观排序方式" data-sort>' + sortOptionsHtml + "</select>"
+      + (regions.length > 1 ? '<select id="appearance-region" class="cc-look-region" aria-label="外观适用版本" data-region><option value="">全部版本</option>'
+        + regionOptions + "</select>" : '<select data-region data-native-select="true" hidden aria-label="外观适用版本"><option value="">全部版本</option></select>')
+      + '<label class="cc-look-toggle"><input type="checkbox" data-has-image><span>仅有图</span></label></div>'
+      + '<div class="cc-look-layout"><nav class="cc-look-nav" aria-label="外观分类" data-nav></nav>'
+      + '<div class="cc-look-content"><nav class="cc-look-subbar" aria-label="外观子分类" data-subnav hidden></nav>'
+      + '<header class="cc-look-results-header"><h3 tabindex="-1" data-title></h3>'
+      + '<p aria-live="polite" data-count></p></header><div data-results></div></div></div></div>'
+      + '<dialog class="cc-look-modal" data-detail aria-labelledby="cc-modal-title"></dialog></section>';
+
+    const search = root.querySelector("[data-search]");
+    const state = {
+      ...data, root, categories, groups, placeholder: assetPath(catalog.placeholder), activeId: null, pendingCard: "",
+      category: all, group: "", region: "", sort: "default", withImage: false, queryTokens: [], clicked: "",
+      visibleOrdered: [], brokenImages: new Set(), search,
+      gallery: root.querySelector("[data-gallery]"), nav: root.querySelector("[data-nav]"),
+      subnav: root.querySelector("[data-subnav]"),
+      galleryTitle: root.querySelector("[data-title]"), summary: root.querySelector("[data-count]"),
+      detail: root.querySelector("[data-detail]"), results: root.querySelector("[data-results]"),
+      sortControl: root.querySelector("[data-sort]"),
+      regionControl: root.querySelector("[data-region]"), hasImage: root.querySelector("[data-has-image]"),
+      clear: root.querySelector("[data-clear]")
+    };
+    mounted.set(root, state);
+    current = state;
+
+    const updateSearch = () => {
+      state.queryTokens = state.search.value.trim().split(/\s+/).map(normalize).filter(Boolean);
+      updateGallery(state);
+    };
+    search.addEventListener("input", updateSearch);
+    state.clear.addEventListener("click", () => {
+      search.value = "";
+      updateSearch();
+      search.focus();
+    });
+    state.sortControl.addEventListener("change", () => {
+      state.sort = state.sortControl.value || "default";
+      updateGallery(state);
+    });
+    state.regionControl.addEventListener("change", () => {
+      state.region = state.regionControl.value;
+      updateGallery(state);
+    });
+    state.hasImage.addEventListener("change", () => {
+      state.withImage = state.hasImage.checked;
+      updateGallery(state);
+    });
+    const onNavClick = event => {
+      const button = event.target.closest("[data-category]");
+      if (!button) return;
+      state.category = button.dataset.category;
+      state.group = button.dataset.group;
+      updateGallery(state);
+      const host = event.currentTarget;
+      host.querySelector("[aria-pressed='true']")?.focus({ preventScroll: true });
+      const titleTop = state.galleryTitle.getBoundingClientRect().top;
+      if (titleTop < 12) window.scrollTo({ top: Math.max(0, window.scrollY + titleTop - 12), behavior: "instant" });
+    };
+    state.nav.addEventListener("click", onNavClick);
+    state.subnav.addEventListener("click", onNavClick);
+
+    // Lightbox modal interactions: backdrop close, × close, prev/next/related jump, copy link
+    state.detail.addEventListener("cancel", event => {
+      event.preventDefault();
+      closeModal(state);
+    });
+    state.detail.addEventListener("click", event => {
+      if (event.target === state.detail || event.target.closest("[data-modal-close]")) {
+        event.preventDefault();
+        closeModal(state);
+        return;
+      }
+      const jump = event.target.closest("[data-modal-jump]");
+      if (jump) {
+        event.preventDefault();
+        jumpToItemInModal(state, jump.dataset.modalJump);
+        return;
+      }
+      const copyBtn = event.target.closest("[data-copy-link]");
+      if (copyBtn) {
+        if (!navigator.clipboard?.writeText) {
+          copyBtn.textContent = "请从地址栏复制";
+          return;
+        }
+        navigator.clipboard.writeText(location.href).then(() => {
+          copyBtn.textContent = "已复制 ✓";
+          copyBtn.classList.add("is-copied");
+          setTimeout(() => {
+            if (!copyBtn.isConnected) return;
+            copyBtn.textContent = "复制链接";
+            copyBtn.classList.remove("is-copied");
+          }, 1600);
+        }).catch(() => {
+          copyBtn.textContent = "请从地址栏复制";
+        });
+      }
+    });
+
+    state.results.addEventListener("click", event => {
+      if (event.target.closest("[data-reset]")) {
+        resetFilters(state);
+        return;
+      }
+      const card = event.target.closest("[data-item]");
+      if (!card || event.button !== 0 || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+      state.clicked = card.dataset.item;
+      state.pendingCard = card.dataset.item;
+    });
+    root.addEventListener("error", event => recoverImage(event, state), true);
+    updateGallery(state);
+    moveView(state, id);
+  }
+
+  function navigate(id = "") {
+    if (current) moveView(current, id);
+  }
+
+  globalThis.COCCosmetics = Object.freeze({ mount, navigate });
+})();

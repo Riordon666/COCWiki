@@ -25,7 +25,14 @@
   };
   const collator = new Intl.Collator('zh-CN', { numeric: true });
   const integer = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
-  const mounted = new WeakSet();
+  const mounted = new WeakMap();
+  let currentView;
+  const catalogRoute = '#wiki/upgrade';
+  const entryRoute = id => catalogRoute + '/' + encodeURIComponent(id);
+
+  function navigate(id = '') {
+    currentView?.(String(id));
+  }
 
   function escape(value) {
     return String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -52,6 +59,11 @@
         seasonalParent.set(entity.village, entity);
       }
     }
+    const moduleOwners = new Map();
+    for (const type of entities.filter(entity => entity.category === 'seasonalType')) {
+      for (const id of type.modules || []) moduleOwners.set(String(id), type);
+    }
+    const directory = entities.filter(entity => !moduleOwners.has(String(entity.id)));
     const trackedIds = new Map();
     const quotasByHall = new Map();
     const hallsByVillage = new Map();
@@ -76,9 +88,49 @@
       quotasByHall.set(village, map);
     }
     const firstHallCache = new Map();
-    const index = { catalog, meta, entities, byId, seasonalParent, trackedIds, quotasByHall, hallsByVillage, firstHallCache };
+    const index = { catalog, meta, entities, byId, seasonalParent, moduleOwners, directory, trackedIds, quotasByHall, hallsByVillage, firstHallCache };
     if (catalog && typeof catalog === 'object') indexCache.set(catalog, index);
     return index;
+  }
+
+  function directoryCategory(entity) {
+    return ['seasonalType', 'seasonalModule'].includes(entity.category) ? 'seasonal' : entity.category;
+  }
+
+  function directoryEntries(catalog) {
+    return getCatalogIndex(catalog).directory;
+  }
+
+  function moduleLabel(type, part) {
+    return part.name.startsWith(type.name) ? part.name.slice(type.name.length) || part.name : part.name;
+  }
+
+  function sumPrices(prices) {
+    let seconds = 0, costs = {};
+    for (const price of prices) {
+      seconds = seconds !== null && Number.isFinite(price.seconds) ? seconds + price.seconds : null;
+      if (!costs) continue;
+      if (!price.costs || Object.values(price.costs).some(amount => !Number.isFinite(amount))) costs = null;
+      else for (const [resource, amount] of Object.entries(price.costs)) costs[resource] = (costs[resource] || 0) + amount;
+    }
+    return { seconds, costs };
+  }
+
+  function moduleLevels(catalog, type, discount) {
+    const byLevel = new Map();
+    const index = getCatalogIndex(catalog);
+    for (const id of type.modules || []) {
+      const part = index.byId.get(String(id));
+      for (const level of part?.levels || []) {
+        if (!byLevel.has(level.level)) byLevel.set(level.level, []);
+        byLevel.get(level.level).push({ part, level, price: globalThis.COCProgress.priceLevel(part, level, discount) });
+      }
+    }
+    return Array.from(byLevel, ([level, parts]) => ({
+      level, parts,
+      th: parts.every(p => Number.isFinite(p.level.th)) ? Math.max(...parts.map(p => p.level.th)) : null,
+      ...sumPrices(parts.map(p => p.price))
+    })).sort((a, b) => a.level - b.level);
   }
 
   function quotaOwner(index, entity) {
@@ -212,6 +264,8 @@
     return String(value ?? '').normalize('NFKC').toLocaleLowerCase('zh-CN').trim();
   }
 
+  const assetUrl = globalThis.COCAssetUrl ?? (path => path);
+
   function iconMap() {
     return globalThis.COCWikiIcons || { entities: {}, resources: {} };
   }
@@ -219,14 +273,14 @@
   function entityImg(id, size, cls) {
     const src = iconMap().entities?.[String(id)];
     if (!src) return '<span class="cw-icon-fallback ' + (cls || '') + '" style="width:' + size + 'px;height:' + size + 'px" aria-hidden="true">?</span>';
-    return '<img class="cw-item-img ' + (cls || '') + '" src="' + escape(src) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
+    return '<img class="cw-item-img ' + (cls || '') + '" src="' + escape(assetUrl(src)) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
   }
 
   function resImg(key, size = 16) {
     const mapKey = key === 'BuilderGold' ? 'Gold2' : key === 'BuilderElixir' ? 'Elixir2' : key === 'Gems' ? 'Diamonds' : key;
     const src = iconMap().resources?.[mapKey];
     if (!src) return '';
-    return '<img class="cw-res-img" src="' + escape(src) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" decoding="async">';
+    return '<img class="cw-res-img" src="' + escape(assetUrl(src)) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" decoding="async">';
   }
 
   function rarityBadge(entity) {
@@ -237,14 +291,18 @@
     return '';
   }
 
-  function mount(container, catalog) {
-    if (mounted.has(container)) return;
+  function mount(container, catalog, id = '') {
+    if (mounted.has(container)) {
+      currentView = mounted.get(container);
+      navigate(id);
+      return;
+    }
     const { meta, entities } = catalog;
     if (!meta || !Array.isArray(entities) || !entities.length || !globalThis.COCProgress?.priceLevel) {
       throw new Error('国服升级数据或计算脚本尚未加载完成');
     }
     const byId = new Map(entities.map(entity => [String(entity.id), entity]));
-    const categories = meta.categories || {};
+    const categories = { ...meta.categories, seasonal: '精工防御' };
     const resources = meta.resources || {};
     const stats = meta.stats || {};
     const title = (dict, key) => dict[key] || key;
@@ -253,87 +311,97 @@
       const idx = catOrder.indexOf(cat);
       return idx === -1 ? 99 : idx;
     };
-    const sorted = [...entities].sort((a, b) =>
+    const sorted = [...directoryEntries(catalog)].sort((a, b) =>
       (a.village === b.village ? 0 : a.village === 'home' ? -1 : 1) ||
+      catRank(directoryCategory(a)) - catRank(directoryCategory(b)) ||
       catRank(a.category) - catRank(b.category) ||
       collator.compare(a.name, b.name) ||
       a.id - b.id
     );
-    const tokens = new Map(sorted.map(entity => [entity.id, searchable([entity.name, entity.key, entity.id, title(categories, entity.category)].join(' '))]));
-    const defaultEntity = entities.find(entity => entity.key === 'Town Hall' && entity.village === 'home') || sorted[0];
-    const s = { entity: defaultEntity, village: '', category: '', th: '', discount: 0, query: '', from: 0, to: 0, stat: '', alt: false, charge: false, instance: 1 };
-    let matches = sorted;
-
+    const tokens = new Map(sorted.map(entity => {
+      const names = [entity, ...modulesOf(entity)].flatMap(item => [item.name, item.key, item.id, meta.categories?.[item.category]]);
+      return [entity.id, searchable([...names, title(categories, directoryCategory(entity))].join(' '))];
+    }));
+    let lastDirectory = null;
+    let pendingReturn = null;
+    const s = { moduleId: '', entity: null, detailId: null, detailHall: '', village: '', category: '', th: '', discount: (globalThis.COCGoldPass?.get() ?? 0), query: '', from: 0, to: 0, stat: '', alt: false, charge: false, instance: 1 };
     container.innerHTML =
-      '<div class="cw-wiki">' +
-        '<div class="cw-ribbon">' +
-          '<div class="cw-ribbon-top">' +
+      '<section class="cw-wiki cc-look">' +
+        '<div data-wiki="directory">' +
+          '<header class="cc-look-header"><h2>升级图鉴</h2><p>' + sorted.length + ' 个条目 <span aria-hidden="true">·</span> 国服 ' + escape(meta.version) + '</p></header>' +
+          '<div class="cc-look-controls" data-wiki="directory-controls">' +
+            '<div class="cc-look-searcher" role="search">' +
+              '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+              '<input data-wiki="search" type="search" aria-label="查找升级条目" placeholder="搜索中文名、英文名或 ID…" autocomplete="off">' +
+              '<button type="button" data-wiki="clear" aria-label="清空搜索" hidden>×</button>' +
+            '</div>' +
             '<div class="cw-village-switch" role="group" aria-label="村庄筛选">' +
-              '<button type="button" data-village="" aria-pressed="true"><img src="assets/icons/clash-shield.png" width="18" height="19" alt="" aria-hidden="true"><span>全部 (' + entities.length + ')</span></button>' +
+              '<button type="button" data-village="" aria-pressed="true"><img src="assets/icons/clash-shield.png" width="18" height="19" alt="" aria-hidden="true"><span>全部</span></button>' +
               '<button type="button" data-village="home" aria-pressed="false">' + entityImg('1000001', 20) + '<span>家乡</span></button>' +
               '<button type="button" data-village="builder" aria-pressed="false">' + entityImg('1000034', 20) + '<span>夜世界</span></button>' +
             '</div>' +
-            '<div class="cw-ribbon-controls">' +
-              '<label class="cw-inline-select"><span>大本筛选</span><select data-wiki="th" aria-label="按大本等级筛选"></select></label>' +
-              '<div class="cw-discount-group" role="group" aria-label="黄金令牌减免">' +
-                '<span class="cw-discount-label">' + resImg('Clock', 15) + '<span>令牌减免</span></span>' +
-                [0, 10, 15, 20].map(n =>
-                  '<button type="button" data-discount="' + n + '" aria-pressed="' + (n === 0) + '">' + (n ? '-' + n + '%' : '无') + '</button>'
-                ).join('') +
-              '</div>' +
-            '</div>' +
+            '<label class="cw-inline-select" data-wiki="hall-control"><span>大本筛选</span><select data-wiki="th" aria-label="按大本等级筛选"></select></label>' +
           '</div>' +
-          '<div class="cw-cat-bar" data-wiki="cats" role="group" aria-label="条目分类筛选"></div>' +
+          '<div class="cc-look-layout">' +
+            '<nav class="cc-look-nav" data-wiki="cats" aria-label="条目分类"></nav>' +
+            '<section class="cc-look-content" aria-label="升级图鉴目录">' +
+              '<header class="cc-look-results-header"><h3 tabindex="-1" data-wiki="category-title">全部条目</h3>' +
+              '<p data-wiki="count" aria-live="polite"></p></header>' +
+              '<div data-wiki="results" aria-label="匹配条目"></div>' +
+            '</section>' +
+          '</div>' +
         '</div>' +
-        '<div class="cw-layout">' +
-          '<section class="cw-finder panel" aria-label="图鉴目录">' +
-            '<div class="cw-finder-head">' +
-              '<label class="cw-search-box" aria-label="查找条目">' +
-                '<svg class="cw-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-                '<input data-wiki="search" type="search" placeholder="搜索中文名、英文名或 ID…" autocomplete="off">' +
-              '</label>' +
-              '<div class="cw-count-bar"><span data-wiki="count" aria-live="polite"></span><small>国服 ' + escape(meta.version) + '</small></div>' +
-            '</div>' +
-            '<div class="cw-results" data-wiki="results" aria-label="匹配条目"></div>' +
-          '</section>' +
-          '<article class="cw-detail panel" data-wiki="detail" aria-label="升级明细"></article>' +
-        '</div>' +
-      '</div>';
+        '<article class="cw-detail" data-wiki="detail" aria-label="升级明细" hidden>' +
+          '<a class="cc-look-back" href="' + catalogRoute + '" data-wiki="back"><span aria-hidden="true">‹</span> 返回升级图鉴</a>' +
+          '<div data-wiki="detail-head"></div>' +
+          '<div class="cw-workspace" data-wiki="workspace">' +
+            '<div class="cw-workspace-controls" data-wiki="workspace-controls"></div>' +
+            '<div data-wiki="detail-body"></div>' +
+          '</div>' +
+        '</article>' +
+      '</section>';
 
     const node = key => container.querySelector('[data-wiki="' + key + '"]');
     const thField = node('th'), catBar = node('cats'), resultBox = node('results'), detail = node('detail');
+    const detailHead = node('detail-head'), detailBody = node('detail-body'), hallControl = node('hall-control');
 
     function configureHallSelect() {
-      const hallIds = s.village ? Object.keys(meta.quotas?.[s.village] || {}).map(Number).filter(n => Number.isInteger(n) && n > 0) : [];
-      if (!hallIds.includes(Number(s.th))) s.th = '';
+      const village = s.detailId ? s.entity?.village : s.village;
+      const key = s.detailId ? 'detailHall' : 'th';
+      const hallIds = Object.keys(meta.quotas?.[village] || {}).map(Number).filter(n => Number.isInteger(n) && n > 0);
+      if (!hallIds.includes(Number(s[key]))) s[key] = '';
       thField.disabled = !hallIds.length;
-      thField.innerHTML = option('', s.village ? '全部大本' : '先选家乡/夜世界', s.th) +
-        hallIds.sort((a, b) => b - a).map(n => option(n, (s.village === 'builder' ? '夜本 ' : '大本 ') + n + ' 级', s.th)).join('');
+      thField.innerHTML = option('', village ? '全部大本' : '先选村庄', s[key]) +
+        hallIds.sort((a, b) => b - a).map(n => option(n, (village === 'builder' ? '夜本 ' : '大本 ') + n + ' 级', s[key])).join('');
     }
 
-    function renderCategoryPills() {
-      const pool = (s.village ? sorted.filter(e => e.village === s.village) : sorted).filter(availableAtHall);
-      const catCounts = new Map();
-      for (const e of pool) catCounts.set(e.category, (catCounts.get(e.category) || 0) + 1);
-      const categoryIds = [...catCounts.keys()].sort((a, b) => catRank(a) - catRank(b));
-      if (!categoryIds.includes(s.category)) s.category = '';
-
-      catBar.innerHTML =
-        '<button type="button" class="cw-cat-pill" data-cat="" aria-pressed="' + (s.category === '') + '">全部 <b>' + pool.length + '</b></button>' +
-        categoryIds.map(id => {
-          const color = catColors[id] || '#64748b';
-          return '<button type="button" class="cw-cat-pill" data-cat="' + escape(id) + '" aria-pressed="' + (s.category === id) + '" style="--cat:' + color + '">' +
-            '<i></i><span>' + escape(title(categories, id)) + '</span><b>' + catCounts.get(id) + '</b></button>';
-        }).join('');
-    }
-
-    function configureFilters() {
-      configureHallSelect();
-      renderCategoryPills();
+    let previousCategoryMarkup = '';
+    function renderCategoryPills(candidates, matched) {
+      const available = new Set(candidates.map(directoryCategory));
+      if (s.category && !available.has(s.category)) s.category = '';
+      const counts = new Map();
+      for (const entity of matched) {
+        const category = directoryCategory(entity);
+        counts.set(category, (counts.get(category) || 0) + 1);
+      }
+      const ids = [...available].filter(id => counts.has(id) || id === s.category)
+        .sort((a, b) => catRank(a) - catRank(b));
+      const categoryButton = (id, name, count) =>
+        '<button type="button" class="cc-look-nav-button" data-cat="' + escape(id) + '" aria-pressed="' + (s.category === id) + '">' +
+        '<span>' + escape(name) + '</span><span class="cc-look-count">' + count + '</span></button>';
+      const markup = categoryButton('', '全部条目', matched.length) +
+        ids.map(id => categoryButton(id, title(categories, id), counts.get(id) || 0)).join('');
+      if (markup === previousCategoryMarkup) return;
+      const hadFocus = catBar.contains(document.activeElement);
+      const navTop = catBar.scrollTop;
+      catBar.innerHTML = markup;
+      previousCategoryMarkup = markup;
+      catBar.scrollTop = navTop;
+      if (hadFocus) catBar.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     }
 
     function gate(level, entity = s.entity) {
-      return levelAllowedAtHall(catalog, entity, level, s.th);
+      return levelAllowedAtHall(catalog, entity, level, s.detailHall);
     }
 
     function modulesOf(entity) {
@@ -345,9 +413,10 @@
     }
 
     function rowsForEntity() {
+      if (s.entity.modules?.length) return moduleLevels(catalog, s.entity, s.discount);
       if (s.charge) return s.entity.supercharge || [];
       if (s.entity.instanceBuilds?.length) {
-        s.instance = clampInstance(catalog, s.entity, s.instance, s.th);
+        s.instance = clampInstance(catalog, s.entity, s.instance, s.detailHall);
       }
       const build = s.entity.instanceBuilds?.find(entry => entry.number === s.instance);
       if (!build) return s.entity.levels;
@@ -357,7 +426,7 @@
 
     function resetRange() {
       if (s.entity?.instanceBuilds?.length) {
-        s.instance = clampInstance(catalog, s.entity, s.instance, s.th);
+        s.instance = clampInstance(catalog, s.entity, s.instance, s.detailHall);
       }
       const rows = rowsForEntity().filter(level => gate(level, s.entity));
       s.from = 0;
@@ -369,7 +438,7 @@
     function selectEntity(entity) {
       s.entity = entity;
       s.charge = false;
-      s.instance = clampInstance(catalog, entity, entity?.instanceBuilds?.[0]?.number || 1, s.th);
+      s.instance = clampInstance(catalog, entity, entity?.instanceBuilds?.[0]?.number || 1, s.detailHall);
       if (entity) resetRange();
     }
 
@@ -417,42 +486,48 @@
 
     function paintMatches() {
       const terms = searchable(s.query).split(/\s+/).filter(Boolean);
-      matches = sorted.filter(e =>
-        (!s.village || e.village === s.village) && (!s.category || e.category === s.category) &&
-        availableAtHall(e) && terms.every(term => tokens.get(e.id).includes(term))
-      );
-      if (!matches.includes(s.entity)) selectEntity(matches[0]);
-      node('count').textContent = '共 ' + matches.length + ' 个条目';
+      const candidates = sorted.filter(e => (!s.village || e.village === s.village) && availableAtHall(e));
+      const matched = terms.length ? candidates.filter(e => terms.every(term => tokens.get(e.id).includes(term))) : candidates;
+      renderCategoryPills(candidates, matched);
+      const matches = s.category ? matched.filter(e => directoryCategory(e) === s.category) : matched;
+      node('category-title').textContent = s.category ? title(categories,s.category) : '全部条目';
+      node('count').textContent = '共 ' + matches.length + ' 项';
+      node('clear').hidden = !s.query;
       if (!matches.length) {
-        resultBox.innerHTML = '<div class="cw-no-results">没有匹配的条目，可调整关键词或筛选条件。</div>';
-      } else {
-        resultBox.innerHTML = matches.map(e => {
-          const fullMax = e.levels?.at(-1)?.level;
-          const hallMax = s.th ? e.levels?.filter(level => gate(level, e)).at(-1)?.level : null;
-          const shownLv = s.th ? hallMax : fullMax;
-          const color = catColors[e.category] || '#64748b';
-          const lvTitle = s.th && hallMax != null && fullMax != null && hallMax !== fullMax
-            ? ' title="当前大本可升至 Lv.' + escape(hallMax) + '（满级 Lv.' + escape(fullMax) + '）"' : '';
-          return '<button type="button" class="cw-entry" data-entity="' + escape(e.id) + '" aria-pressed="' + (e === s.entity) + '">' +
-            '<span class="cw-entry-thumb">' + entityImg(e.id, 38) + '</span>' +
-            '<span class="cw-entry-meta">' +
-              '<span class="cw-entry-name">' + escape(e.name) + rarityBadge(e) + '</span>' +
-              '<span class="cw-entry-sub"><i style="background:' + color + '"></i>' + escape(title(categories, e.category)) +
-                (s.village ? '' : ' · ' + escape(villages[e.village] || e.village)) +
-              '</span>' +
-            '</span>' +
-            (shownLv != null ? '<span class="cw-entry-lv"' + lvTitle + '>Lv.' + escape(shownLv) + '</span>' : '') +
-          '</button>';
-        }).join('');
+        resultBox.innerHTML = '<div class="cc-look-empty"><p>未找到匹配条目，可调整关键词或筛选条件。</p></div>';
+        return;
       }
-      resultBox.scrollTop = 0;
-      paintDetail();
+      const groups = new Map();
+      for (const entity of matches) {
+        const key = entity.village + '/' + directoryCategory(entity);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(entity);
+      }
+      resultBox.innerHTML = Array.from(groups.values(), group => {
+        const first = group[0];
+        const heading = (villages[first.village] || first.village) + ' · ' + title(categories,directoryCategory(first));
+        return '<section class="cc-look-section" aria-label="' + escape(heading) + '">' +
+          (groups.size > 1 ? '<h4>' + escape(heading) + '<span>' + group.length + '</span></h4>' : '') +
+          '<div class="cc-look-grid">' + group.map(e => {
+            const fullMax = e.levels?.at(-1)?.level;
+            const shown = s.th ? e.levels?.filter(l => levelAllowedAtHall(catalog,e,l,s.th)).at(-1)?.level : fullMax;
+            const sub = shown == null ? (e.modules?.length ? e.modules.length + ' 个模块' : '查看详情') : 'Lv.' + shown;
+            const badge = rarityBadge(e);
+            const label = [e.name, heading, shown != null ? '当前等级上限 ' + shown : sub].join('，');
+            return '<a class="cc-look-card cw-entry" href="' + entryRoute(e.id) + '" data-entity="' + escape(e.id) + '" aria-label="' + escape(label) + '">' +
+              '<span class="cc-look-media cw-card-media">' + entityImg(e.id, 92) + (badge ? '<span class="cw-card-badge">' + badge + '</span>' : '') + '</span>' +
+              '<span class="cc-look-name">' + escape(e.name) + '</span>' +
+              (shown == null && !e.modules?.length ? '' : '<small class="cw-card-level">' + escape(sub) + '</small>') + '</a>';
+          }).join('') + '</div></section>';
+      }).join('');
     }
 
     function paintDetail() {
       const entity = s.entity;
-      if (!entity || !matches.length) {
-        detail.innerHTML = '<div class="cw-empty">可调整关键词、村庄或类别继续查找国服升级数据。</div>';
+      node('workspace').hidden = !entity;
+      if (!entity) {
+        detailHead.innerHTML = '<div class="cc-look-empty"><h3 tabindex="-1">未找到该升级条目</h3><p>条目编号 ' + escape(s.detailId) + ' 未收录在当前国服数据中。</p></div>';
+        detailBody.replaceChildren();
         return;
       }
       const rows = rowsForEntity();
@@ -461,12 +536,14 @@
       const hallPrefix = entity.village === 'builder' ? '夜本 ' : '大本 ';
       const maxLevel = rows.at(-1)?.level;
       const allowedMax = allowed.at(-1)?.level;
-      const hasHallFilter = Boolean(s.th);
+      const hasHallFilter = Boolean(s.detailHall);
       const focusRow = hasHallFilter ? allowed.at(-1) : rows.at(-1);
-      const focusPrice = focusRow ? globalThis.COCProgress.priceLevel(entity, focusRow, s.discount) : null;
+      const modules = modulesOf(entity);
+      const prices = rows.map(row => row.parts ? row : globalThis.COCProgress.priceLevel(entity, row, s.discount));
+      const focusPrice = prices[rows.indexOf(focusRow)];
       const minTh = unlockHall(catalog, entity, rows);
       const hallQuota = hasHallFilter && !s.charge && entity.category !== 'seasonalType' && entity.category !== 'seasonalModule'
-        ? quotaAt(catalog, entity, s.th)
+        ? quotaAt(catalog, entity, s.detailHall)
         : null;
       const lvFormat = n => s.charge ? '超充 ' + n + ' 阶' : 'Lv.' + n;
       const cappedByHall = hasHallFilter && allowedMax != null && maxLevel != null && allowedMax !== maxLevel;
@@ -474,47 +551,39 @@
       let capPills = '';
       if (hasHallFilter && rows.length) {
         capPills = allowedMax != null
-          ? '<span class="cw-pill cw-pill-max">' + hallPrefix + escape(s.th) + ' 可升至 ' + escape(lvFormat(allowedMax)) + '</span>' +
+          ? '<span class="cw-pill cw-pill-max">' + hallPrefix + escape(s.detailHall) + ' 可升至 ' + escape(lvFormat(allowedMax)) + '</span>' +
             (cappedByHall ? '<span class="cw-pill cw-pill-total">总上限 ' + escape(lvFormat(maxLevel)) + '</span>' : '')
-          : '<span class="cw-pill cw-pill-locked">' + hallPrefix + escape(s.th) + ' 暂不可用</span>' +
+          : '<span class="cw-pill cw-pill-locked">' + hallPrefix + escape(s.detailHall) + ' 暂不可用</span>' +
             (maxLevel != null ? '<span class="cw-pill cw-pill-total">总上限 ' + escape(lvFormat(maxLevel)) + '</span>' : '');
       } else if (maxLevel != null) {
         capPills = '<span class="cw-pill cw-pill-max">最高 ' + escape(lvFormat(maxLevel)) + '</span>';
       }
 
-      const singleLabel = cappedByHall ? escape(lvFormat(allowedMax)) + ' 单次' : '满级单次';
-      const heroHead =
+      const singleLabel = modules.length ? '升至 ' + lvFormat(focusRow?.level) + ' 合计'
+        : cappedByHall ? lvFormat(allowedMax) + ' 单次' : '满级单次';
+      detailHead.innerHTML =
         '<header class="cw-entity-hero" style="--cat:' + color + '">' +
-          '<div class="cw-hero-icon">' + entityImg(entity.id, 72) + '</div>' +
+          '<div class="cw-hero-icon">' + entityImg(entity.id, 84) + '</div>' +
           '<div class="cw-hero-main">' +
             '<div class="cw-hero-pills">' +
               '<span class="cw-pill cw-pill-vil">' + escape(villages[entity.village] || entity.village) + '</span>' +
-              '<span class="cw-pill cw-pill-cat"><i></i>' + escape(title(categories, entity.category)) + '</span>' +
-              rarityBadge(entity) +
-              capPills +
-              (s.discount > 0 ? '<span class="cw-pill cw-pill-disc">令牌 -' + s.discount + '%</span>' : '') +
+              '<span class="cw-pill cw-pill-cat"><i></i>' + escape(title(categories, directoryCategory(entity))) + '</span>' +
+              rarityBadge(entity) + capPills +
+              (s.discount > 0 && (entity.modules?.length || globalThis.COCProgress.discountApplies(entity)) ? '<span class="cw-pill cw-pill-disc">令牌 -' + s.discount + '%</span>' : '') +
               '<span class="cw-hero-id">ID ' + escape(entity.id) + '</span>' +
             '</div>' +
-            '<h3>' + escape(entity.name) + ' <small>' + escape(entity.key || '') + '</small></h3>' +
-            (rows.length || Number.isFinite(minTh) ? '<div class="cw-hero-kpis">' +
+            '<h3 tabindex="-1">' + escape(entity.name) + (entity.key ? ' <small lang="en">' + escape(entity.key) + '</small>' : '') + '</h3>' +
+            '<div class="cw-hero-kpis">' +
               (Number.isFinite(minTh) ? '<span>解锁门槛 <b>' + hallPrefix + minTh + '</b></span>' : '') +
-              (hallQuota != null && hallQuota > 0 ? '<span>' + hallPrefix + escape(s.th) + ' 配额 <b>' + escape(integer.format(hallQuota)) + '</b></span>' : '') +
+              (hallQuota != null && hallQuota > 0 ? '<span>' + hallPrefix + escape(s.detailHall) + ' 配额 <b>' + escape(integer.format(hallQuota)) + '</b></span>' : '') +
               (focusRow ? '<span>' + singleLabel + '工时 <b>' + escape(duration(focusPrice?.seconds)) + '</b></span>' +
                 '<span>' + singleLabel + '费用 ' + resHTML(displayCosts(focusPrice?.costs, focusRow), 15) + '</span>' : '') +
-            '</div>' : '') +
+            '</div>' +
           '</div>' +
         '</header>';
 
       if (!rows.length) {
-        const modules = modulesOf(entity);
-        detail.innerHTML = heroHead + (modules.length
-          ? '<div class="cw-module-box"><p class="cw-requirements">本类型的升级时间与费用按以下子模块分别计算，点击即可查看：</p><div class="cw-module-links">' +
-              modules.map(module =>
-                '<button type="button" data-module-id="' + escape(module.id) + '">' +
-                  entityImg(module.id, 24) + '<span>' + escape(module.name) + '</span>' +
-                '</button>'
-              ).join('') + '</div></div>'
-          : '<p class="cw-requirements">该条目没有可核算的逐级记录。</p>');
+        detailBody.innerHTML = '<p class="cw-requirements">该条目没有可核算的逐级记录。</p>';
         return;
       }
 
@@ -540,22 +609,19 @@
           '收集器容量': '储量'
         })[full] || full;
       };
-      const prices = rows.map(l => globalThis.COCProgress.priceLevel(entity, l, s.discount));
 
-      const totals = {};
-      let seconds = 0, incompleteCost = false, incompleteTime = false;
-      allowed.filter(l => l.level > s.from && l.level <= s.to).forEach(l => {
+      const rangePrices = allowed.filter(l => l.level > s.from && l.level <= s.to).flatMap(l => {
+        if (l.parts && s.moduleId) return l.parts.filter(p => String(p.part.id) === s.moduleId).map(p => p.price);
         const price = prices[rows.indexOf(l)];
-        if (Number.isFinite(price?.seconds)) seconds += price.seconds;
-        else incompleteTime = true;
-        const costs = displayCosts(price?.costs, l);
-        if (costs == null || Object.values(costs).some(amount => !Number.isFinite(amount))) incompleteCost = true;
-        else for (const [res, amount] of Object.entries(costs)) totals[res] = (totals[res] || 0) + amount;
+        return [{ seconds: price.seconds, costs: displayCosts(price.costs, l) }];
       });
+      const totals = sumPrices(rangePrices);
 
       const panel =
         '<div class="cw-range">' +
           '<div class="cw-range-fields">' +
+            (modules.length ? '<label><span>试算模块</span><select data-wiki="module">' +
+              option('', '全部模块合计', s.moduleId) + modules.map(part => option(part.id, moduleLabel(entity, part), s.moduleId)).join('') + '</select></label>' : '') +
             '<label><span>当前等级</span><select data-wiki="from">' + option(0, s.charge ? '未充能' : '未解锁 (0)', s.from) +
               levelIds.slice(0, -1).map(n => option(n, 'Lv.' + n, s.from)).join('') + '</select></label>' +
             '<span class="cw-range-arrow" aria-hidden="true">→</span>' +
@@ -564,7 +630,7 @@
               option('y', '改付 ' + costKeys.map(k => title(resources, k)).join('/'), s.alt ? 'y' : 'n') + '</select></label>' : '') +
             (entity.instanceBuilds?.length ? '<label><span>建造序号</span><select data-wiki="instance">' +
               entity.instanceBuilds.map(build => {
-                const buildAllowed = instanceAllowedAtHall(catalog, entity, build, s.th);
+                const buildAllowed = instanceAllowedAtHall(catalog, entity, build, s.detailHall);
                 return option(build.number, '第 ' + build.number + ' 座' +
                   (Number.isFinite(build.th) ? ' (夜本' + build.th + (buildAllowed ? '' : ' · 未开放') + ')' : ''), s.instance, !buildAllowed);
               }).join('') + '</select></label>' : '') +
@@ -572,15 +638,36 @@
           '<div class="cw-range-total" aria-live="polite">' +
             '<div class="cw-rt-card">' +
               '<span class="cw-rt-label">' + resImg('Clock', 16) + '区间累计工时</span>' +
-              '<strong>' + escape(incompleteTime ? '待核对' : duration(seconds)) + '</strong>' +
+              '<strong>' + escape(duration(totals.seconds)) + '</strong>' +
             '</div>' +
             '<div class="cw-rt-card">' +
               '<span class="cw-rt-label">区间升级总费用</span>' +
-              '<strong class="cw-rt-cost">' + (incompleteCost ? '<span class="cw-muted-tag">待核对</span>' : resHTML(totals, 18)) + '</strong>' +
+              '<strong class="cw-rt-cost">' + resHTML(totals.costs, 18) + '</strong>' +
             '</div>' +
           '</div>' +
         '</div>';
 
+      if (modules.length) {
+        const moduleHeaders = modules.map(part => '<th scope="col">' + escape(moduleLabel(entity, part)) + '</th>').join('');
+        const levels = rows.map(row => {
+          const open = gate(row, entity);
+          const range = open && row.level > s.from && row.level <= s.to;
+          const cells = modules.map(module => {
+            const match = row.parts.find(({ part }) => part.id === module.id);
+            return match ? '<td><span class="cw-module-time">' + escape(duration(match.price.seconds)) + '</span>' +
+              resHTML(match.price.costs) + '</td>' : '<td>—</td>';
+          }).join('');
+          return '<tr class="' + (!open ? 'cw-locked' : range ? 'cw-in-range' : '') +
+            '"><th scope="row"><span class="cw-lv-tag">Lv.' + row.level + '</span></th>' + cells + '</tr>';
+        }).join('');
+        detailBody.innerHTML = (allowed.length ? panel : '<p class="cw-callout">当前大本等级尚未开放该精工防御。</p>') +
+          '<div class="cw-table-heading"><h4>模块逐级升级明细</h4></div>' +
+          '<p class="cw-note">每列显示该模块升至对应等级的工时和费用。</p>' +
+          '<p class="cw-swipe-hint">左右滑动可对照各模块</p>' +
+          '<div class="cw-table-scroll cw-module-table" tabindex="0" aria-label="模块逐级升级数据"><table><thead><tr><th scope="col">升至</th>' +
+          moduleHeaders + '</tr></thead><tbody>' + levels + '</tbody></table></div>';
+        return;
+      }
       const merges = (entity.merge || []).map(input => {
         const source = byId.get(String(input.id));
         return '<span class="cw-merge-chip">' + entityImg(input.id, 20) +
@@ -606,11 +693,15 @@
           '</div>'
         : '';
 
-      detail.innerHTML =
-        heroHead +
+      const defenseTypes = entity.category === 'seasonal'
+        ? sorted.filter(item => item.category === 'seasonalType' && item.village === entity.village) : [];
+      detailBody.innerHTML =
+        (defenseTypes.length ? '<section class="cw-module-box"><h4>精工防御类型</h4><div class="cw-module-links">' +
+          defenseTypes.map(type => '<a class="cw-module-link" data-module-id="' + escape(type.id) + '" href="' + entryRoute(type.id) + '">' +
+            entityImg(type.id, 30) + escape(type.name) + '</a>').join('') + '</div></section>' : '') +
         (entity.supercharge?.length ? '<div class="cw-kind" role="group" aria-label="等级类型">' +
           '<button type="button" data-charge="0" aria-pressed="' + !s.charge + '">常驻等级 (' + entity.levels.length + ')</button>' +
-          '<button type="button" data-charge="1" aria-pressed="' + s.charge + '">⚡ 超级充能 (' + entity.supercharge.length + ')</button>' +
+          '<button type="button" data-charge="1" aria-pressed="' + s.charge + '">超级充能 (' + entity.supercharge.length + ')</button>' +
         '</div>' : '') +
         (merges.length && !s.charge ? '<div class="cw-merge-bar"><span>合成消耗</span>' + merges.join('<i class="cw-plus">+</i>') + '</div>' : '') +
         (entity.limitNote ? '<p class="cw-callout">' + escape(entity.limitNote) + '</p>' : '') +
@@ -619,7 +710,7 @@
           '<h4>逐级升级明细 <small>(' + rows.length + ' 级' + (varyingStats.length ? ' · 已收录 ' + varyingStats.length + ' 项成长属性' : '') + ')</small></h4>' +
         '</div>' +
         fixedBar +
-        (s.th && rows.some(l => !gate(l, entity)) ? '<p class="cw-note">灰色行超出所选大本等级，或该级大本门槛尚待核对。</p>' : '') +
+        (s.detailHall && rows.some(l => !gate(l, entity)) ? '<p class="cw-note">灰色行超出所选大本等级，或该级大本门槛尚待核对。</p>' : '') +
         (varyingStats.length >= 2 ? '<p class="cw-swipe-hint">左右滑动表格可查看成长属性</p>' : '') +
         '<div class="cw-table-scroll' + (varyingStats.length >= 3 ? ' is-dense' : '') + '" tabindex="0" aria-label="逐级升级数据"><table><thead><tr>' +
           '<th>升至</th><th>解锁条件</th><th>工时</th><th>费用</th>' +
@@ -637,12 +728,19 @@
     container.addEventListener('change', e => {
       const role = e.target.dataset.wiki;
       if (role === 'th') {
-        s.th = e.target.value;
-        renderCategoryPills();
-        if (s.entity) resetRange();
-        paintMatches();
+        if (s.detailId && s.entity) {
+          s.detailHall = e.target.value;
+          resetRange();
+          paintDetail();
+        } else {
+          s.th = e.target.value;
+          paintMatches();
+        }
+      } else if (role === 'module') {
+        s.moduleId = e.target.value;
+        paintDetail();
       } else if (role === 'instance') {
-        s.instance = clampInstance(catalog, s.entity, Number(e.target.value), s.th);
+        s.instance = clampInstance(catalog, s.entity, Number(e.target.value), s.detailHall);
         resetRange(); paintDetail();
         node(role)?.focus({ preventScroll: true });
       } else if (['from', 'to', 'stat', 'alt'].includes(role)) {
@@ -653,47 +751,49 @@
     });
 
     container.addEventListener('click', e => {
+      if (e.target.closest('[data-wiki="clear"]')) {
+        s.query = '';
+        node('search').value = '';
+        paintMatches();
+        node('search').focus();
+        return;
+      }
+      const plainClick = e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+      const back = e.target.closest('[data-wiki="back"]');
+      if (plainClick && back) {
+        e.preventDefault();
+        const origin = history.state?.wikiUpgradeReturn;
+        if (origin?.id === s.detailId && origin.steps > 0) history.go(-origin.steps);
+        else location.replace(back.href);
+        return;
+      }
+      const link = e.target.closest('a[data-entity], a[data-module-id]');
+      if (plainClick && link) {
+        const id = link.dataset.entity || link.dataset.moduleId;
+        if (!s.detailId) {
+          lastDirectory = { id, top: window.scrollY };
+          history.replaceState({ ...history.state, wikiUpgradeList: lastDirectory }, '');
+          pendingReturn = { id, steps: 1 };
+        } else {
+          const origin = history.state?.wikiUpgradeReturn;
+          pendingReturn = origin?.id === s.detailId ? { id, steps: origin.steps + 1 } : null;
+        }
+      }
       const vBtn = e.target.closest('button[data-village]');
       if (vBtn) {
         s.village = vBtn.dataset.village;
         s.th = '';
         container.querySelectorAll('button[data-village]').forEach(b => b.setAttribute('aria-pressed', String(b === vBtn)));
-        configureFilters();
+        configureHallSelect();
         paintMatches();
         return;
       }
       const cBtn = e.target.closest('button[data-cat]');
       if (cBtn) {
         s.category = cBtn.dataset.cat;
-        catBar.querySelectorAll('button[data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b === cBtn)));
         paintMatches();
-        return;
-      }
-      const dBtn = e.target.closest('button[data-discount]');
-      if (dBtn) {
-        s.discount = Number(dBtn.dataset.discount);
-        container.querySelectorAll('button[data-discount]').forEach(b => b.setAttribute('aria-pressed', String(b === dBtn)));
-        paintDetail();
-        return;
-      }
-      const entry = e.target.closest('button[data-entity]');
-      if (entry) {
-        selectEntity(byId.get(entry.dataset.entity));
-        resultBox.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
-        entry.setAttribute('aria-pressed', 'true');
-        paintDetail();
-        if (window.innerWidth <= 767) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-      const link = e.target.closest('button[data-module-id]');
-      if (link) {
-        const module = byId.get(link.dataset.moduleId);
-        s.query = ''; s.village = module.village; s.category = module.category;
-        if (!availableAtHall(module)) s.th = '';
-        node('search').value = '';
-        container.querySelectorAll('button[data-village]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.village === s.village)));
-        selectEntity(module); configureFilters(); paintMatches();
-        resultBox.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+        const headingTop = node('category-title').getBoundingClientRect().top;
+        if (headingTop < 12) window.scrollTo({ top: window.scrollY + headingTop - 12, behavior: 'instant' });
         return;
       }
       const toggle = e.target.closest('button[data-charge]');
@@ -704,14 +804,61 @@
       }
     });
 
-    resetRange();
-    configureFilters();
-    paintMatches();
-    mounted.add(container);
+    function showRoute(entryId) {
+      const isDetail = Boolean(entryId);
+      if (s.detailId === entryId) return;
+      const previousId = s.detailId;
+      const previousVillage = s.entity?.village;
+      const previousHall = s.detailHall;
+      s.detailId = entryId;
+      if (pendingReturn?.id === entryId) {
+        history.replaceState({ ...history.state, wikiUpgradeReturn: pendingReturn }, '');
+      }
+      pendingReturn = null;
+      node('directory').hidden = isDetail;
+      detail.hidden = !isDetail;
+      if (isDetail) node('workspace-controls').prepend(hallControl);
+      else node('directory-controls').append(hallControl);
+      if (isDetail) {
+        const owner = getCatalogIndex(catalog).moduleOwners.get(entryId);
+        const entity = owner || byId.get(entryId);
+        s.moduleId = owner ? entryId : '';
+        s.detailHall = entity?.village === previousVillage ? previousHall : (entity?.village === s.village ? s.th : '');
+        selectEntity(entity);
+        configureHallSelect();
+        paintDetail();
+        detail.querySelector('h2, h3')?.focus({ preventScroll: true });
+        if (previousId !== null) container.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else {
+        s.entity = null;
+        configureHallSelect();
+        paintMatches();
+        if (previousId) {
+          const position = history.state?.wikiUpgradeList || lastDirectory;
+          requestAnimationFrame(() => {
+            if (s.detailId || !container.getClientRects().length) return;
+            const card = Array.from(resultBox.querySelectorAll('a[data-entity]')).find(link => link.dataset.entity === (position?.id || previousId));
+            (card || node('category-title')).focus({ preventScroll: true });
+            window.scrollTo({ top: position?.top ?? 0, behavior: 'instant' });
+          });
+        }
+      }
+    }
+
+    addEventListener('coc:gold-pass-change', () => {
+      s.discount = (globalThis.COCGoldPass?.get() ?? 0);
+      if (s.entity) paintDetail();
+    });
+    currentView = showRoute;
+    mounted.set(container, showRoute);
+    navigate(id);
   }
 
   const api = Object.freeze({
     mount,
+    navigate,
+    directoryEntries,
+    moduleLevels,
     quotaAt,
     firstPlacementHall,
     effectiveLevelHall,

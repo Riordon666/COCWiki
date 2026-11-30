@@ -22,6 +22,7 @@
 !/data/lab.js
 !/data/lab.json
 !/data/wiki-icons.js
+!/data/cosmetics.js
 
 !/assets/
 !/assets/icons/
@@ -29,11 +30,16 @@
 !/assets/wiki/
 !/assets/wiki/[0-9]*.webp
 !/assets/wiki/res-*.webp
+!/assets/cosmetics/
+!/assets/cosmetics/**/
+!/assets/cosmetics/**/*.webp
 
 !/tests/
 !/tests/test-engine.cjs
 !/tests/test-progress.cjs
 !/tests/test-wiki.cjs
+!/tests/test-cosmetics.cjs
+!/tests/test-gold-pass.cjs
 !/tests/fixtures/
 !/tests/fixtures/synthetic-*.json
 

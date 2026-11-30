@@ -57,9 +57,13 @@
     return data;
   }
 
+  function discountApplies(entity) {
+    return !['equipment','helper','seasonalType'].includes(entity.category);
+  }
+
   function priceLevel(entity, entry, discount = 0) {
     if (!DISCOUNTS.includes(discount)) throw new Error('黄金令牌折扣可选 0%、10%、15%、20%。');
-    const eligible = !['equipment','helper','seasonalType'].includes(entity.category);
+    const eligible = discountApplies(entity);
     const reduced = value => discount && eligible ? Math.ceil(value * (100 - discount) / 100) : value;
     const costs = entry.costs == null ? null : Object.fromEntries(Object.entries(entry.costs).map(([resource,value]) =>
       [resource, value == null ? null : DISCOUNTED_COINS.has(resource) ? reduced(value) : value]));
@@ -80,7 +84,7 @@
     const discount = options.discount ?? 0;
     const builders = options.builders ?? 6;
     if (!['current','max'].includes(target) || !DISCOUNTS.includes(discount)) throw new Error('目标或折扣选项无效。');
-    if (!Number.isInteger(builders) || builders < 1 || builders > 6) throw new Error('家乡工人数应为 1–6。');
+    if (!Number.isInteger(builders) || builders < 1 || builders > 7) throw new Error('家乡工人数应为 1–7。');
     if (options.inventory != null && (!dict(options.inventory) || Object.values(options.inventory).some(v=>!nat(v)))) throw new Error('库存应为非负整数。');
 
     const entities = new Map(catalog.entities.map(e=>[e.id,e]));
@@ -357,7 +361,7 @@
       helpers,builderSeconds,researchSeconds,builderDays,researchDays,bookSuggestions,coverage,missingSections,warnings:[...warnings],consumed:Object.fromEntries(consumed)};
   }
 
-  const api = Object.freeze({parse,calculate,priceLevel,categories:Object.freeze(CATEGORIES)});
+  const api = Object.freeze({parse,calculate,priceLevel,discountApplies,categories:Object.freeze(CATEGORIES)});
   globalThis.COCProgress = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

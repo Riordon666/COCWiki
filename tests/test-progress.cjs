@@ -85,6 +85,9 @@ test('装备矿石、帮手宝石不受令牌折扣；工人/研究帮手独立�
   assert.equal(a.costs.CommonOre,50); assert.equal(a.deficits.CommonOre,10); assert.equal(a.costs.DarkElixir,480);
   assert.equal(a.helpers.builderSecondsPerDay,7200);assert.equal(a.helpers.researchSecondsPerDay,14400);
   assert.equal(a.builderDays,8*D/(6*D+7200));assert.equal(a.researchDays,2.4*D/(D+14400));
+  const seven=calculate(input,catalog,{discount:20,builders:7,helpers:true});
+  assert.equal(seven.builderDays,8*D/(7*D+7200));
+  assert.throws(()=>calculate(input,catalog,{builders:8}),/1–7/);
   assert.deepEqual(priceLevel(builder,builder.levels[0],20).costs,{Diamonds:50});
   assert.equal(a.bookSuggestions.hero.seconds,8*D);assert.equal(a.bookSuggestions.fighting.id,5);
 });

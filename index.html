@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#19293a">
   <title>部落冲突国服工具站 · 礼包性价比</title>
   <link rel="icon" href="assets/icons/clash-shield.png" type="image/png">
-  <link rel="stylesheet" href="src/site/styles.css">
-  <link rel="stylesheet" href="src/site/site-shell.css">
-  <script defer src="src/site/coc-select.js"></script>
-  <script defer src="src/site/site-router.js"></script>
+  <link rel="stylesheet" href="src/site/styles.css?v=20261130.1">
+  <link rel="stylesheet" href="src/site/site-shell.css?v=20261130.1">
+  <script defer src="src/site/coc-select.js?v=20261130.1"></script>
+  <script defer src="src/site/gold-pass.js?v=20261130.1"></script>
+  <script defer src="src/site/site-router.js?v=20261130.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">跳至主要内容</a>
@@ -28,8 +29,22 @@
           </div>
         </a>
       </div>
+      <div class="site-pass" id="site-pass-bar" title="用于升级图鉴与村庄进度的工时和资源减免" hidden>
+        <span class="site-pass-label">
+          <img src="assets/wiki/res-Clock.webp?v=20261130.1" width="16" height="16" alt="" aria-hidden="true">
+          <label for="gold-pass">黄金令牌</label>
+        </span>
+        <div class="site-pass-pills" role="group" aria-label="黄金令牌减免档位">
+          <button type="button" data-gold-pass-rate="0" aria-pressed="true">无</button>
+          <button type="button" data-gold-pass-rate="10" aria-pressed="false">-10%</button>
+          <button type="button" data-gold-pass-rate="15" aria-pressed="false">-15%</button>
+          <button type="button" data-gold-pass-rate="20" aria-pressed="false">-20%</button>
+        </div>
+        <input type="range" id="gold-pass" class="coc-sr-range" min="0" max="3" step="1" value="0" tabindex="-1" aria-hidden="true" aria-valuetext="无减免">
+        <output for="gold-pass" id="gold-pass-value" hidden aria-hidden="true">0%</output>
+      </div>
       <div class="mast-crest" id="module-crest" hidden>
-        <img id="crest-icon" src="assets/wiki/1000001.webp" width="28" height="28" alt="" aria-hidden="true">
+        <img id="crest-icon" src="assets/wiki/1000001.webp?v=20261130.1" width="28" height="28" alt="" aria-hidden="true">
         <div class="mast-crest-copy">
           <b id="crest-title">国服 19.100.1</b>
           <small id="crest-sub">离线实装图鉴</small>
@@ -138,7 +153,20 @@
     </footer>
   </main>
 
-  <main class="wrap feature-page" id="wiki-page" tabindex="-1" hidden></main>
+  <main class="wrap feature-page wiki-page" id="wiki-page" tabindex="-1" hidden>
+    <nav class="wiki-library-nav" aria-label="Wiki 图鉴">
+      <a href="#wiki/upgrade" data-wiki-section="upgrade">
+        <span class="wiki-lib-ico"><img src="assets/wiki/1000001.webp?v=20261130.1" width="32" height="32" alt=""></span>
+        <span class="wiki-lib-text"><strong>升级图鉴</strong><small>建筑 · 兵种 · 装备</small></span>
+      </a>
+      <a href="#wiki/appearance" data-wiki-section="appearance">
+        <span class="wiki-lib-ico"><img src="assets/wiki/28000001.webp?v=20261130.1" width="32" height="32" alt=""></span>
+        <span class="wiki-lib-text"><strong>外观图鉴</strong><small>皮肤 · 场景 · 装扮</small></span>
+      </a>
+    </nav>
+    <div id="wiki-upgrade"></div>
+    <div id="wiki-appearance" hidden></div>
+  </main>
   <main class="wrap feature-page" id="progress-page" tabindex="-1" hidden></main>
   <footer class="site-disclaimer wrap">非官方玩家工具，与 Supercell、腾讯无隶属关系。美术素材版权归各自权利人。村庄数据仅在本机处理。</footer>
   <div class="coc-dock-wrap">
@@ -154,11 +182,11 @@
       <span class="coc-dock-sep" aria-hidden="true"></span>
       <a href="#wiki" data-route="wiki">
         <span class="coc-dock-art"><img src="assets/icons/book-everything.png" width="42" height="42" alt="" aria-hidden="true"></span>
-        <span class="coc-dock-copy"><strong>Wiki</strong><small>257图鉴</small></span>
+        <span class="coc-dock-copy"><strong>Wiki</strong><small>升级 · 外观</small></span>
       </a>
       <span class="coc-dock-sep" aria-hidden="true"></span>
       <a href="#progress" data-route="progress">
-        <span class="coc-dock-art"><img src="assets/wiki/res-Builder.webp" width="42" height="42" alt="" aria-hidden="true"></span>
+        <span class="coc-dock-art"><img src="assets/wiki/res-Builder.webp?v=20261130.1" width="42" height="42" alt="" aria-hidden="true"></span>
         <span class="coc-dock-copy"><strong>进度</strong><small>工期矿石</small></span>
         <em class="coc-dock-pip" id="dock-village-pip" hidden></em>
       </a>
@@ -168,7 +196,7 @@
   <aside class="coc-wing-right" aria-label="部落快捷入口">
     <div class="coc-wing-panel">
       <div class="coc-wing-crest">
-        <img src="assets/wiki/1000001.webp" width="40" height="40" alt="" aria-hidden="true">
+        <img src="assets/wiki/1000001.webp?v=20261130.1" width="40" height="40" alt="" aria-hidden="true">
         <b>19 本</b>
         <small>19.100.1</small>
       </div>
@@ -178,11 +206,11 @@
         <span>试算</span>
       </button>
       <button type="button" class="coc-wing-btn" data-quick="wiki-search" title="前往国服 Wiki 搜建筑/装备">
-        <img src="assets/wiki/106000063.webp" width="28" height="28" alt="" aria-hidden="true">
+        <img src="assets/wiki/106000063.webp?v=20261130.1" width="28" height="28" alt="" aria-hidden="true">
         <span>速查</span>
       </button>
       <button type="button" class="coc-wing-btn" data-quick="ores" title="查看家乡矿石与成本缺口">
-        <img src="assets/wiki/res-EpicOre.webp" width="28" height="28" alt="" aria-hidden="true">
+        <img src="assets/wiki/res-EpicOre.webp?v=20261130.1" width="28" height="28" alt="" aria-hidden="true">
         <span>矿石</span>
       </button>
       <div class="coc-wing-divider" aria-hidden="true"></div>

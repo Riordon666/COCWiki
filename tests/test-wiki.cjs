@@ -121,3 +121,43 @@ test('装备成长属性收录：治疗胡须与贵族哑铃均包含攻速加�
   assert.equal(dumbbell.levels[0].stats.AttackSpeedPercentage, 6);
   assert.equal(dumbbell.levels.at(-1).stats.AttackSpeedPercentage, 18);
 });
+
+test('精工防御按类型收录，每个原始模块只在所属类型出现一次', () => {
+  const directory = wiki.directoryEntries(catalog);
+  const crafting = directory.filter(entity => entity.category.startsWith('seasonal'));
+  assert.deepEqual(crafting.map(entity => entity.name).sort(), ['精制台','火热蜡烛','英雄猎台','蛋糕投掷器'].sort());
+  const moduleIds = crafting.flatMap(entity => entity.modules || []).sort();
+  assert.deepEqual(moduleIds, catalog.entities.filter(entity => entity.category === 'seasonalModule').map(entity => entity.id).sort());
+  assert.equal(directory.length, catalog.entities.length - moduleIds.length);
+  for (const type of crafting.filter(entity => entity.modules)) {
+    assert.equal(type.modules.length, 3);
+    const rows = wiki.moduleLevels(catalog, type, 0);
+    assert.equal(rows.length, 10);
+    for (const row of rows) {
+      assert.deepEqual(row.parts.map(p => p.part.id), type.modules);
+      assert.equal(wiki.levelAllowedAtHall(catalog, type, row, 18), false);
+      assert.equal(wiki.levelAllowedAtHall(catalog, type, row, 19), true);
+    }
+  }
+});
+
+test('精工合计逐模块应用令牌再相加，保留不同资源和源表未知值', () => {
+  const candle = byId.get(152000011);
+  const max = wiki.moduleLevels(catalog, candle, 0).at(-1);
+  assert.equal(max.seconds, 2462400);
+  assert.deepEqual(max.costs, { Elixir: 13000000, Gold: 15000000, DarkElixir: 110000 });
+  const discounted = wiki.moduleLevels(catalog, candle, 20).at(-1);
+  assert.equal(discounted.seconds, 1969920);
+  assert.deepEqual(discounted.costs, { Elixir: 10400000, Gold: 12000000, DarkElixir: 88000 });
+
+  const type = { id: 1, category: 'seasonalType', modules: [2,3] };
+  const parts = [2,3].map(id => ({ id, category:'seasonalModule', levels:[
+    { level:1, th:19, seconds:1, costs:{Gold:1} },
+    { level:2, th:19, seconds:null, costs:null }
+  ] }));
+  const [first, last] = wiki.moduleLevels({ entities: [type,...parts] }, type, 20);
+  assert.equal(first.seconds, 2);
+  assert.deepEqual(first.costs, {Gold:2});
+  assert.equal(last.seconds, null);
+  assert.equal(last.costs, null);
+});

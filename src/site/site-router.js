@@ -1,18 +1,29 @@
 (() => {
   'use strict';
+
   const $ = id => document.getElementById(id);
-  const names = {gifts:'礼包性价比', wiki:'国服 Wiki', progress:'村庄进度'};
+  const version = new URL(document.currentScript.src).searchParams.get('v');
+  const assetUrl = path => version ? path + '?v=' + encodeURIComponent(version) : path;
+  globalThis.COCAssetUrl = assetUrl;
+  const names = { gifts: '礼包性价比', wiki: '国服 Wiki', progress: '村庄进度' };
+  const sections = {
+    upgrade: { label: '升级图鉴', root: 'wiki-upgrade', summary: '建筑、兵种与装备的升级数据' },
+    appearance: { label: '外观图鉴', root: 'wiki-appearance', summary: '英雄皮肤、村庄场景与其他装扮' }
+  };
   const resources = new Map();
-  const initialized = new Set();
-  let current, turn = 0;
+  const initialization = new Map();
+  const ready = new Set();
+  const mountedSections = new Set();
+  let current;
+  let turn = 0;
 
   function load(path) {
     if (resources.has(path)) return resources.get(path);
     const pending = new Promise((resolve, reject) => {
       const style = path.endsWith('.css');
       const el = document.createElement(style ? 'link' : 'script');
-      if (style) { el.rel = 'stylesheet'; el.href = path; }
-      else el.src = path;
+      if (style) { el.rel = 'stylesheet'; el.href = assetUrl(path); }
+      else el.src = assetUrl(path);
       el.onload = resolve;
       el.onerror = () => {
         el.remove();
@@ -21,35 +32,76 @@
       };
       document.head.append(el);
     });
-    resources.set(path,pending);
+    resources.set(path, pending);
     return pending;
   }
 
-  async function init(module) {
-    if (initialized.has(module)) return;
-    if (module === 'gifts') {
-      await Promise.all(['detail.css','forms.css','data.js','engine.js'].map(file => load('src/gifts/' + file)));
-      await Promise.all(['detail.js','forms.js'].map(file => load('src/gifts/' + file)));
-      await load('src/gifts/app.js');
-      if (!window.App) throw new Error('礼包模块初始化失败');
-      if (!initialized.has(module)) $('trial').addEventListener('click', () => COCForms.openTrial());
-    } else {
-      await load('data/meta.js');
-      const view = module === 'wiki' ? 'src/wiki/wiki' : 'src/progress/progress-view';
-      await Promise.all(['data/buildings.js','data/lab.js','data/heroes.js','data/wiki-icons.js','src/progress/progress-engine.js',view+'.css'].map(load));
-      const catalog=window.COCCatalog;
-      if (!catalog?.meta?.buildId || !['meta','buildings','lab','heroes'].every(name=>catalog.loadedShards?.[name])) {
-        throw new Error('国服数据分片不完整或版本不一致。请确认 data 目录来自同一次构建后刷新。');
-      }
-      catalog.entities.sort((a,b)=>a.id-b.id);
-      await load(view+'.js');
-      if (!initialized.has(module)) {
-        const component = module === 'wiki' ? window.COCWiki : window.COCVillage;
-        if (!component?.mount || !window.COCCatalog?.meta) throw new Error('数据或视图未就绪');
-        component.mount($(module+'-page'),window.COCCatalog);
-      }
+  function readRoute() {
+    const hash = location.hash.slice(1);
+    const [sectionName, subpage, entry] = hash.split('/');
+    if (sectionName !== 'wiki') {
+      const module = Object.hasOwn(names, hash) ? hash : 'gifts';
+      return { hash, module, key: module };
     }
-    initialized.add(module);
+    const section = Object.hasOwn(sections, subpage) ? subpage : 'upgrade';
+    let id = '';
+    if (subpage === section && entry) {
+      try { id = decodeURIComponent(entry); }
+      catch { id = entry; }
+    }
+    return { hash, module: 'wiki', section, id, key: 'wiki/' + section };
+  }
+
+  async function loadUpgradeCatalog() {
+    await load('data/meta.js');
+    await Promise.all(['buildings.js', 'lab.js', 'heroes.js', 'wiki-icons.js'].map(file => load('data/' + file)));
+    const catalog = globalThis.COCCatalog;
+    if (!catalog?.meta?.buildId || !['meta', 'buildings', 'lab', 'heroes'].every(name => catalog.loadedShards?.[name])) {
+      throw new Error('国服数据分片不完整或版本不一致。请确认 data 目录来自同一次构建后刷新。');
+    }
+    catalog.entities.sort((a, b) => a.id - b.id);
+    return catalog;
+  }
+
+  async function initialize({ module, section }) {
+    if (module === 'gifts') {
+      await Promise.all(['detail.css', 'forms.css', 'data.js', 'engine.js'].map(file => load('src/gifts/' + file)));
+      await Promise.all(['detail.js', 'forms.js'].map(file => load('src/gifts/' + file)));
+      await load('src/gifts/app.js');
+      if (!globalThis.App) throw new Error('礼包模块初始化失败');
+      $('trial').addEventListener('click', () => globalThis.COCForms?.openTrial());
+      return;
+    }
+
+    if (section === 'appearance') {
+      await Promise.all([load('data/cosmetics.js'), load('src/wiki/cosmetics.css')]);
+      await load('src/wiki/cosmetics.js');
+      if (!globalThis.COCCosmetics?.mount || !Array.isArray(globalThis.COCCosmeticCatalog?.items)) {
+        throw new Error('外观图鉴数据未就绪');
+      }
+      return;
+    }
+
+    const view = module === 'wiki' ? 'src/wiki/wiki' : 'src/progress/progress-view';
+    const [catalog] = await Promise.all([
+      loadUpgradeCatalog(), load('src/progress/progress-engine.js'), load(view + '.css'),
+      ...(module === 'wiki' ? [load('src/wiki/cosmetics.css')] : [])
+    ]);
+    await load(view + '.js');
+    const component = module === 'wiki' ? globalThis.COCWiki : globalThis.COCVillage;
+    if (!component?.mount) throw new Error('数据或视图未就绪');
+    if (module === 'progress') component.mount($('progress-page'), catalog);
+  }
+
+  function init(route) {
+    if (!initialization.has(route.key)) {
+      const pending = initialize(route).then(() => ready.add(route.key)).catch(error => {
+        initialization.delete(route.key);
+        throw error;
+      });
+      initialization.set(route.key, pending);
+    }
+    return initialization.get(route.key);
   }
 
   function showStatus(message, failed) {
@@ -67,71 +119,99 @@
     }
   }
 
+  function showWiki({ section, id }) {
+    const upgrade = section === 'upgrade';
+    for (const [name, config] of Object.entries(sections)) $(config.root).hidden = name !== section;
+    for (const link of document.querySelectorAll('[data-wiki-section]')) {
+      if (link.dataset.wikiSection === section) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    const component = upgrade ? globalThis.COCWiki : globalThis.COCCosmetics;
+    const root = $(sections[section].root);
+    if (mountedSections.has(section)) component.navigate(id);
+    else {
+      if (upgrade) component.mount(root, globalThis.COCCatalog, id);
+      else component.mount(root, id);
+      mountedSections.add(section);
+    }
+    const count = upgrade ? globalThis.COCWiki.directoryEntries(globalThis.COCCatalog).length : globalThis.COCCosmeticCatalog.items.length;
+    $('crest-sub').textContent = count + (upgrade ? ' 个升级条目' : ' 个外观条目');
+  }
+
   async function renderRoute() {
-    const hash = location.hash.slice(1);
-    const module = Object.hasOwn(names,hash) ? hash : 'gifts';
+    const route = readRoute();
+    const { hash, module, key, section } = route;
     const ticket = ++turn;
-    const different = module !== current;
-    current = module;
+    const different = current?.key !== key;
+    current = route;
+    const wikiSection = sections[section];
     if (different && module !== 'gifts') {
       for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     }
     if (module !== 'gifts' && $('side').classList.contains('open')) $('close-side').click();
     document.documentElement.dataset.module = module;
-    document.title = names[module] + ' · 部落冲突国服工具站';
+    document.title = (wikiSection?.label || names[module]) + ' · 部落冲突国服工具站';
     $('page-title').textContent = module === 'gifts' ? '部落冲突国服礼包性价比' : '部落冲突国服工具站';
     $('summary').hidden = module !== 'gifts';
     $('module-summary').hidden = module === 'gifts';
-    $('module-summary').textContent = module === 'wiki' ? '国服升级数据与属性查询' : '村庄导出数据 · 本机计算';
+    $('module-summary').textContent = wikiSection?.summary || '村庄导出数据 · 本机计算';
     $('gift-actions').hidden = module !== 'gifts';
+    const passBar = $('site-pass-bar');
+    if (passBar) passBar.hidden = !(module === 'progress' || section === 'upgrade');
     const crest = $('module-crest');
     if (crest) {
       crest.hidden = module === 'gifts';
-      if (module === 'wiki') {
-        $('crest-icon').src = 'assets/wiki/1000001.webp';
-        $('crest-title').textContent = '国服 19.100.1';
-        $('crest-sub').textContent = '257 条目 · 实机图标';
+      if (wikiSection) {
+        $('crest-icon').src = assetUrl(wikiSection === sections.upgrade ? 'assets/wiki/1000001.webp' : 'assets/wiki/28000001.webp');
+        $('crest-title').textContent = wikiSection.label;
+        $('crest-sub').textContent = wikiSection === sections.upgrade ? '国服 19.100.1' : '国服与国际服';
       } else if (module === 'progress') {
-        $('crest-icon').src = 'assets/wiki/res-CommonOre.webp';
+        $('crest-icon').src = assetUrl('assets/wiki/res-CommonOre.webp');
         $('crest-title').textContent = '纯本机测算';
         $('crest-sub').textContent = '账号数据零上传';
       }
     }
+
     globalThis.COCSelect?.close?.();
     document.querySelectorAll('.module-nav a').forEach(link => {
-      if (link.dataset.route === module) link.setAttribute('aria-current','page');
+      if (link.dataset.route === module) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
-    const page = $(module+'-page');
-    for (const id of Object.keys(names)) $(id+'-page').hidden = (module !== id || !initialized.has(id));
+    const page = $(module + '-page');
+    for (const name of Object.keys(names)) $(name + '-page').hidden = name !== module || !ready.has(key);
     const skip = document.querySelector('.skip-link');
-    skip.href = module === 'gifts' ? '#workspace' : '#'+module;
-    if (!initialized.has(module)) showStatus('正在加载'+names[module]+'…');
+    skip.href = module === 'gifts' ? '#workspace' : '#' + module;
+    showStatus(ready.has(key) ? '' : '正在加载' + (wikiSection?.label || names[module]) + '…');
+
     try {
-      await init(module);
+      await init(route);
       if (turn !== ticket) return;
       page.hidden = false;
+      if (module === 'wiki') showWiki(route);
       showStatus('');
-      if (different) window.scrollTo(0,0);
+      if (different) window.scrollTo(0, 0);
       if (module === 'gifts' && (hash === 'rules' || hash === 'workspace')) {
         if (hash === 'rules') $('rules').open = true;
         requestAnimationFrame(() => $(hash).scrollIntoView());
       }
     } catch (error) {
-      if (turn === ticket) showStatus(error.message || '模块加载失败', true);
+      if (turn !== ticket) return;
+      page.hidden = true;
+      showStatus(error.message || '模块加载失败', true);
     }
   }
+
   document.querySelector('.skip-link').addEventListener('click', e => {
-    if (current !== 'gifts') { e.preventDefault(); $(current+'-page').focus(); }
+    if (current?.module && current.module !== 'gifts') {
+      e.preventDefault();
+      $(current.module + '-page').focus();
+    }
   });
 
-  async function goModule(mod) {
-    if (current !== mod) {
-      location.hash = '#' + mod;
-      await renderRoute();
-    } else if (!initialized.has(mod)) {
-      await renderRoute();
-    }
+  async function goModule(mod, subpage) {
+    const hash = '#' + mod + (subpage ? '/' + subpage : '');
+    if (location.hash !== hash) history.pushState(null, '', hash);
+    await renderRoute();
   }
 
   document.querySelector('.coc-wing-right')?.addEventListener('click', async e => {
@@ -146,17 +226,20 @@
       await goModule('gifts');
       globalThis.COCForms?.openTrial?.();
     } else if (action === 'wiki-search') {
-      await goModule('wiki');
-      const input = document.querySelector('#wiki-page [data-wiki="search"]');
-      if (input) { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); input.focus({ preventScroll: true }); }
+      await goModule('wiki', 'upgrade');
+      const input = document.querySelector('#wiki-upgrade [data-wiki="search"]');
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus({ preventScroll: true });
+      }
     } else if (action === 'ores') {
       await goModule('progress');
-      const res = document.getElementById('pv-results');
-      const target = res && !res.hidden ? document.getElementById('pv-costs-section') : document.getElementById('pv-json');
+      const res = $('pv-results');
+      const target = res && !res.hidden ? $('pv-costs-section') : $('pv-json');
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   });
 
-  addEventListener('hashchange',renderRoute);
+  addEventListener('hashchange', renderRoute);
   renderRoute();
 })();
