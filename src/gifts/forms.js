@@ -6,7 +6,8 @@
   const html = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
   const icon = (key, size = 18) => app().icon(key, size);
   const uid = prefix => `${prefix}-${globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2))}`;
-  const categories = ['月度尊享礼包', '双周狂欢礼包', '黑商礼包', '每日特惠礼包'];
+  const categoryColors = COCEngine.categoryColors;
+  const categories = Object.keys(categoryColors);
   const runes = {goldRune:'金币符石', elixirRune:'圣水符石', darkElixirRune:'黑油符石'};
   const watchNames = {timeWatch:'时光怀表', heroWatch:'英雄怀表'};
   const potions = {builderPotion:'普通工人药水',strongBuilderPotion:'强力工人药水',resourcePotion:'资源药水'};
@@ -52,14 +53,15 @@
   }
   function extraHTML(item, index, suggested = false) {
     const isBook = Object.hasOwn(books,item.type);
-    return `<div class="cf-extra" data-index="${index}" ${suggested ? 'data-suggested-duration' : ''} data-extra="${isBook?'book':'other'}">
-      <div class="cf-linehead"><b>${isBook?'魔法书':'其他道具'}</b><button class="cf-text" type="button" data-action="remove-extra">移除</button></div>
+    const isSkin = item.type === 'skin';
+    return `<div class="cf-extra" data-index="${index}" ${suggested ? 'data-suggested-duration' : ''} data-extra="${isBook?'book':isSkin?'skin':'other'}">
+      <div class="cf-linehead"><b>${isBook?'魔法书':isSkin?'皮肤':'其他道具'}</b><button class="cf-text" type="button" data-action="remove-extra">移除</button></div>
       <div class="cf-grid">${isBook?`<label>书的类型<select data-field="book-type">${selectOptions(books,item.type)}</select></label>`:
-        `<label>道具名称<input data-field="item-name" value="${html(item.name || '')}" placeholder="未知道具"></label>`}
+        `<label>${isSkin?'皮肤名称':'道具名称'}<input data-field="item-name" value="${html(item.name || '')}" placeholder="${isSkin?'皮肤':'未知道具'}"></label>`}
         <label>数量<input type="number" data-field="quantity" step="1" min="0" required value="${html(item.quantity ?? 1)}"></label></div>
       ${isBook?`<label class="cf-target" ${item.type==='universalBook'?'':'hidden'}>实际用途<select data-field="target">${selectOptions(bookTargets,item.target || '')}</select></label>
           ${durationInputs('saved','每本实际节省时间',item.savedMinutesPerBook,true)}
-          <div data-village-advice>${villageButton(item.type)}</div><small>按令牌减免后的剩余时间填写，留空即待估价。</small>`:'<small>保留道具数量，不参与评分。</small>'}
+          <div data-village-advice>${villageButton(item.type)}</div><small>按令牌减免后的剩余时间填写，留空即待估价。</small>`:isSkin?`<small>每件按 ${COCEngine.SKIN_COUPONS} 点券计入综合分。</small>`:'<small>保留道具数量，不参与评分。</small>'}
     </div>`;
   }
   function labelFor(items) {
@@ -224,7 +226,7 @@
     <div class="cf-preview"><div><small>综合评分预估</small><strong data-preview="combinedScore">—</strong></div><div><small>纯加速评分预估</small><strong data-preview="speedScore">—</strong></div><div><small>${trial?(app().mode==='speedScore'?'纯加速预计排名':'综合预计排名'):'预计最佳排名'}</small><strong data-preview="rank">—</strong></div></div>
     <div class="cf-editor-scroll"><section class="cf-section"><h3>${trial?'试算价格':'基础信息'}</h3><div data-identity>
       <label>礼包名称<input data-pkg="name" autocomplete="off" required value="${html(draft.name ?? draft.category)}"></label>
-      <fieldset class="cf-category"><legend>所属类别</legend>${categories.map((cat,i)=>`<label><input type="radio" name="cf-cat" value="${cat}" ${cat===draft.category?'checked':''}><span style="--dot:${['#d98a00','#c026a0','#634a85','#0d9488'][i]}">${cat.replace('礼包','')}</span></label>`).join('')}</fieldset>
+      <fieldset class="cf-category"><legend>所属类别</legend>${categories.map(cat=>`<label><input type="radio" name="cf-cat" value="${cat}" ${cat===draft.category?'checked':''}><span style="--dot:${categoryColors[cat]}">${cat.replace('礼包','')}</span></label>`).join('')}</fieldset>
       </div><div class="cf-grid" data-price><label>点券价格<input type="number" data-pkg="priceCoupons" min="0" step="any" required inputmode="decimal" placeholder="输入点券数" value="${html(draft.priceCoupons)}"></label>
       <label>实付人民币（元）<input type="number" min="0" step="any" data-pkg="priceYuanOverride" inputmode="decimal" value="${html(draft.priceYuanOverride)}"></label></div>
       <small>实付金额留空时，按当前点券比例换算。</small></section>
@@ -260,7 +262,7 @@
       <details class="cf-option-fold" ${Object.keys(potions).some(k=>sum(k,'quantity')>0)?'open':''}><summary>药水数量</summary>
         <div class="cf-steppers">${Object.entries(potions).map(([k,n])=>stepper(k,n,sum(k,'quantity'))).join('')}</div><small>资源药水保留数量，不计价。</small></details>
       <div data-extras>${extra.map(({it,index})=>extraHTML(it,index,suggestedBooks.has(it))).join('')}</div>
-      <div class="cf-extra-actions"><button type="button" class="cf-text" data-action="add-book">＋ 魔法书</button><button type="button" class="cf-text" data-action="add-other">＋ 其他道具</button></div>
+      <div class="cf-extra-actions"><button type="button" class="cf-text" data-action="add-book">＋ 魔法书</button><button type="button" class="cf-text" data-action="add-skin">＋ 皮肤</button><button type="button" class="cf-text" data-action="add-other">＋ 其他道具</button></div>
       ${draft.options.length>1?'<button type="button" class="cf-text cf-remove-option" data-action="remove-option">移除此方案</button>':''}</div></details>`;
   };
   function paintOptions(openIndex=0){
@@ -292,7 +294,8 @@
         items.push(book);
       } else {
         const name=find(node,'[data-field=item-name]').value.trim();
-        items.push({...orig,type:orig.type||'unknownItem',name:name||'未知道具',quantity});
+        const isSkin = node.dataset.extra === 'skin';
+        items.push({...orig,type:isSkin?'skin':orig.type||'unknownItem',name:name||(isSkin?'皮肤':'未知道具'),quantity});
       }
     }
     const normalOrder=a=>[...a].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
@@ -409,8 +412,9 @@
       }
       return;
     }
-    if(action==='add-book'||action==='add-other'){
-      const item=action==='add-book'?{type:'unknownBook',quantity:1,savedMinutesPerBook:null}:{type:'unknownItem',quantity:1};
+    if(action==='add-book'||action==='add-other'||action==='add-skin'){
+      const item=action==='add-book'?{type:'unknownBook',quantity:1,savedMinutesPerBook:null}:
+        {type:action==='add-skin'?'skin':'unknownItem',quantity:1};
       const extras=find(card,'[data-extras]');extras.insertAdjacentHTML('beforeend',extraHTML(item,-1));
       find(extras.lastElementChild,'select,input').focus();preview();return;
     }

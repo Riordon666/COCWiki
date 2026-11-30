@@ -1,8 +1,8 @@
 // 用户提供的商城快照。所有分数均由 engine.js 计算。
 globalThis.COC_DEFAULT = {
   "schemaVersion": 1,
-  "catalogRevision": 4,
-  "dataAsOf": "2026-11-28",
+  "catalogRevision": 6,
+  "dataAsOf": "2026-11-30",
   "settings": {
     "couponsPerYuan": 10,
     "normalWatchYuanPerDay": 0.5,
@@ -191,6 +191,76 @@ globalThis.COC_DEFAULT = {
         }
       ],
       "source": "用户文字提供"
+    },
+    {
+      "id": "merchant-220",
+      "category": "黑商礼包",
+      "priceCoupons": 220,
+      "sharedItems": {
+        "goldRune": 0,
+        "elixirRune": 2,
+        "darkElixirRune": 1
+      },
+      "options": [
+        {
+          "id": "fixed",
+          "label": "3本万能之书",
+          "items": [
+            {
+              "type": "universalBook",
+              "quantity": 3,
+              "target": null,
+              "savedMinutesPerBook": null
+            }
+          ]
+        }
+      ],
+      "source": "用户文字提供"
+    },
+    {
+      "id": "titan-1280",
+      "name": "泰坦战神尊享礼包",
+      "category": "主题礼包",
+      "priceCoupons": 1280,
+      "sharedItems": {
+        "goldRune": 6,
+        "elixirRune": 0,
+        "darkElixirRune": 4
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "192天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 276480
+            },
+            {
+              "type": "skin",
+              "name": "泰坦战神皮肤（飞盾战神）",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "96天英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 138240
+            },
+            {
+              "type": "skin",
+              "name": "泰坦战神皮肤（飞盾战神）",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "source": "用户文字提供",
+      "notes": "两种怀表任选其一。两种方案均附赠1件泰坦战神皮肤（飞盾战神）。每件皮肤按300点券计入综合分，纯加速分仅计算怀表。"
     },
     {
       "id": "daily-1680",

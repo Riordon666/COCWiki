@@ -5,12 +5,7 @@
   const tierFor = COCTiers.tierFor;
   const KEY = 'coc-ledger.v1';
   const $ = id => document.getElementById(id);
-  const categories = {
-    '月度尊享礼包': '#d98a00',
-    '双周狂欢礼包': '#c026a0',
-    '黑商礼包': '#634a85',
-    '每日特惠礼包': '#0d9488'
-  };
+  const categories = E.categoryColors;
   const modes = {combinedScore: '综合评分', speedScore: '纯加速评分'};
   const shortModes = {combinedScore: '综合', speedScore: '纯加速'};
   const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -63,11 +58,12 @@
     }
   }
 
-  // Upgrade only the original built-in book entries while preserving user customizations.
+  // Upgrade older built-in entries while preserving user customizations.
   function readSnapshot(raw) {
     const data = E.validateData(JSON.parse(raw));
     const revision = data.catalogRevision ?? 1;
-    if (revision >= 4) return {data, upgraded: false};
+    const latestRevision = COC_DEFAULT.catalogRevision;
+    if (revision >= latestRevision) return {data, upgraded: false};
     const changes = [
       {
         id: 'biweekly-450', option: 'hero-book', kind: 'heroBook', since: 2,
@@ -107,7 +103,27 @@
         }
       }
     }
-    data.catalogRevision = 4;
+    const previousPackageCount = data.packages.length;
+    const merchantOffer = COC_DEFAULT.packages.find(pkg => pkg.id === 'merchant-220');
+    if (revision < 5 && merchantOffer) {
+      const book = merchantOffer.options[0].items[0];
+      const matchesOffer = pkg => pkg.id === merchantOffer.id || (
+        pkg.category === merchantOffer.category && pkg.priceCoupons === merchantOffer.priceCoupons &&
+        Object.keys(merchantOffer.sharedItems).every(type => pkg.sharedItems[type] === merchantOffer.sharedItems[type]) &&
+        pkg.options.every(({items}) => items.every(item => item.type === book.type) &&
+          items.reduce((quantity, item) => quantity + item.quantity, 0) === book.quantity)
+      );
+      if (!data.packages.some(matchesOffer)) data.packages.push(copy(merchantOffer));
+    }
+    const titanOffer = COC_DEFAULT.packages.find(pkg => pkg.id === 'titan-1280');
+    if (revision < 6 && titanOffer && !data.packages.some(pkg => pkg.id === titanOffer.id ||
+      (pkg.name?.trim() === titanOffer.name && pkg.priceCoupons === titanOffer.priceCoupons))) {
+      data.packages.push(copy(titanOffer));
+    }
+    if (data.packages.length > previousPackageCount && data.dataAsOf < COC_DEFAULT.dataAsOf) {
+      data.dataAsOf = COC_DEFAULT.dataAsOf;
+    }
+    data.catalogRevision = latestRevision;
     return {data: E.validateData(data), upgraded: true};
   }
 
@@ -268,7 +284,8 @@
     return nameOf(r.pkg) + ' · ' + r.pkg.priceCoupons + ' 点券（¥' + score(r.priceYuan) + '） · ' + allLabels(r) +
       '；金/圣/黑符石 ' + [u.goldRune, u.elixirRune, u.darkElixirRune].join('/') +
       '；综合 ' + score(r.combinedScore) + '，纯加速 ' + score(r.speedScore) + '（' + tier.label + '）' +
-      '；加速 ¥' + score(r.accelValue) + '，符石 ¥' + score(r.runeValue);
+      '；加速 ¥' + score(r.accelValue) + '，符石 ¥' + score(r.runeValue) +
+      (r.skinValue ? '，皮肤 ¥' + score(r.skinValue) : '');
   }
 
   function animateNumber(el, target, animate) {
@@ -382,7 +399,8 @@
       chip.innerHTML = chipIcon + '<span>' + esc(compactOption(r)) + '</span>';
 
       b.querySelector('.val-meta').innerHTML =
-        '<span>加速 <b>¥' + score(r.accelValue) + '</b></span><span>符石 <b>¥' + score(r.runeValue) + '</b></span>';
+        '<span>加速 <b>¥' + score(r.accelValue) + '</b></span><span>符石 <b>¥' + score(r.runeValue) + '</b></span>' +
+        (r.skinValue ? '<span class="skin-value">皮肤 <b>¥' + score(r.skinValue) + '</b></span>' : '');
 
       animateNumber(b.querySelector('.reading-top b'), value, reason === 'mode');
       const tag = b.querySelector('.tier-tag');
@@ -410,9 +428,10 @@
 
   function renderTable() {
     const box = $('table-view');
+    const showSkin = visible.rows.some(row => row.skinValue > 0);
     box.innerHTML =
       '<table class="data-table"><thead><tr><th>名次</th><th class="identity">礼包 / 方案</th><th>点券</th><th>实付 ¥</th>' +
-      '<th>综合分</th><th>纯加速分</th><th>评价</th><th>金</th><th>圣</th><th>黑</th><th>加速 ¥</th><th>符石 ¥</th><th>合计 ¥</th></tr></thead><tbody></tbody></table>';
+      '<th>综合分</th><th>纯加速分</th><th>评价</th><th>金</th><th>圣</th><th>黑</th><th>加速 ¥</th><th>符石 ¥</th>' + (showSkin ? '<th>皮肤 ¥</th>' : '') + '<th>合计 ¥</th></tr></thead><tbody></tbody></table>';
     const tbody = box.querySelector('tbody');
     visible.rows.forEach((r, i) => {
       const tr = document.createElement('tr'), u = r.pkg.sharedItems, tier = tierFor(r[mode]);
@@ -425,7 +444,7 @@
         '<td>' + r.pkg.priceCoupons + '</td><td>' + score(r.priceYuan) + '</td>' +
         ['combinedScore', 'speedScore'].map(k => '<td class="' + (k === mode ? 'active-score t-' + tierFor(r[k]).id : '') + '">' + score(r[k]) + '</td>').join('') +
         '<td class="tier-cell"><span class="tier-tag t-' + tier.id + '">' + tier.label + '</span></td>' +
-        [u.goldRune, u.elixirRune, u.darkElixirRune, score(r.accelValue), score(r.runeValue), score(r.totalValue)].map(n => '<td>' + n + '</td>').join('');
+        [u.goldRune, u.elixirRune, u.darkElixirRune, score(r.accelValue), score(r.runeValue), ...(showSkin ? [score(r.skinValue)] : []), score(r.totalValue)].map(n => '<td>' + n + '</td>').join('');
       tr.addEventListener('click', () => choose(r.pkg.id, r.option.id));
       tr.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(r.pkg.id, r.option.id); }
@@ -484,6 +503,7 @@
       (!b.heroEquivalent ? '<p class="rule-warn">时光与英雄怀表基准已不等价，纯加速分以时光怀表基准归一化。</p>' : '') + '</section>' +
       '<section><h3>个人道具估值</h3>' +
       '<p>时光怀表 <code>¥' + compact(s.normalWatchYuanPerDay) + '/天</code>，英雄怀表 <code>¥' + compact(s.heroWatchYuanPerDay) + '/天</code>。金 / 圣 / 黑符石分别折合 <code>¥' + compact(s.goldRuneYuan) + '</code> / <code>¥' + compact(s.elixirRuneYuan) + '</code> / <code>¥' + compact(s.darkElixirRuneYuan) + '</code>，仅计入综合分。</p>' +
+      '<p>礼包附带的皮肤每件按 <code>' + E.SKIN_COUPONS + ' 点券</code> 折算，只计入综合分。</p>' +
       '<p>默认 1 元 = ' + compact(s.couponsPerYuan) + ' 点券。以上为个人发育估值，非官方售价，不可兑换现金。</p></section>' +
       '<section><h3>工人药水净收益</h3>' +
       '<p>单瓶净节省分钟 =（倍速 − 1）× 持续分钟 × 活跃工人数（当前 ' + s.activeBuilders + ' 名），按合计工时计算且假设无提前完工浪费。</p>' +
@@ -611,7 +631,7 @@
         const snapshot = readSnapshot((await file.text()).replace(/^\uFEFF/, ''));
         importDraft = snapshot.data;
         $('import-desc').textContent = '将使用文件中的 ' + importDraft.packages.length + ' 个礼包及估值设置覆盖当前数据。' +
-          (snapshot.upgraded ? '旧版内置书方案将采用本次更新的估算。' : '');
+          (snapshot.upgraded ? '已将旧版礼包快照升级到当前目录版本。' : '');
         $('import-dialog').showModal();
       } catch (err) {
         importDraft = null;

@@ -3,8 +3,15 @@
   'use strict';
 
   const DAY = 1440;
+  const SKIN_COUPONS = 300;
   const EPSILON = 1e-8;
-  const categories = ['月度尊享礼包', '双周狂欢礼包', '黑商礼包', '每日特惠礼包'];
+  const categoryColors = Object.freeze({
+    '月度尊享礼包': '#d98a00',
+    '双周狂欢礼包': '#c026a0',
+    '黑商礼包': '#634a85',
+    '每日特惠礼包': '#0d9488',
+    '主题礼包': '#4566a6'
+  });
   const runeTypes = ['goldRune', 'elixirRune', 'darkElixirRune'];
   const bookTypes = new Set(['heroBook', 'buildingBook', 'fightingBook', 'spellBook', 'universalBook', 'unknownBook']);
   const names = Object.freeze({
@@ -65,7 +72,7 @@
 
   function optionLine(item, s) {
     const type = item.type;
-    const name = Object.hasOwn(names, type) && type !== 'unknownItem' ? names[type] : item.name || '未知道具';
+    const name = Object.hasOwn(names, type) && type !== 'unknownItem' ? names[type] : item.name || (type === 'skin' ? '皮肤' : '未知道具');
     const line = {item, type, name, quantityText: '', formula: '', value: null, minutes: 0, pending: false};
     if (type === 'timeWatch' || type === 'heroWatch') {
       const rate = type === 'heroWatch' ? s.heroWatchYuanPerDay : s.normalWatchYuanPerDay;
@@ -79,6 +86,10 @@
       line.formula = unitPrice(unit.value) + '/瓶';
       line.minutes = unit.minutes * item.quantity;
       line.value = unit.value * item.quantity;
+    } else if (type === 'skin') {
+      line.quantityText = item.quantity + ' 件';
+      line.formula = SKIN_COUPONS + ' 点券/件';
+      line.value = item.quantity * (SKIN_COUPONS / s.couponsPerYuan);
     } else if (bookTypes.has(type)) {
       line.quantityText = item.quantity + ' 本';
       const target = bookTarget(item);
@@ -103,7 +114,8 @@
     const benchmark = getBenchmark(s);
     const lines = option.items.map(item => optionLine(item, s));
     const pending = lines.some(line => line.pending);
-    const accelValue = pending ? null : lines.reduce((sum, line) => sum + (line.value ?? 0), 0);
+    const accelValue = pending ? null : lines.reduce((sum, line) => sum + (line.type === 'skin' ? 0 : (line.value ?? 0)), 0);
+    const skinValue = lines.reduce((sum, line) => sum + (line.type === 'skin' ? line.value : 0), 0);
     let runeValue = 0;
     for (const type of runeTypes) {
       const quantity = pkg.sharedItems[type];
@@ -117,10 +129,10 @@
         });
       }
     }
-    const totalValue = pending ? null : accelValue + runeValue;
+    const totalValue = pending ? null : accelValue + runeValue + skinValue;
     return {
       key: encodeURIComponent(pkg.id) + '/' + encodeURIComponent(option.id), pkg, option, options: [option],
-      priceYuan, accelValue, runeValue, totalValue,
+      priceYuan, accelValue, runeValue, skinValue, totalValue,
       speedScore: pending ? null : (accelValue / priceYuan) / benchmark.speedRatio * 100,
       combinedScore: pending ? null : (totalValue / priceYuan) / benchmark.combinedRatio * 100,
       lines, pending
@@ -258,7 +270,7 @@
     for (const pkg of data.packages) {
       object(pkg, '礼包');
       uniqueId(pkg.id, ids, '礼包 ID');
-      if (!categories.includes(pkg.category)) throw new Error('请选择有效的礼包类别');
+      if (!Object.hasOwn(categoryColors, pkg.category)) throw new Error('请选择有效的礼包类别');
       for (const field of ['name', 'source', 'notes']) {
         if (pkg[field] !== undefined && typeof pkg[field] !== 'string') throw new Error('礼包文字字段格式错误');
       }
@@ -277,6 +289,7 @@
         const row = calculateOption(pkg, option, data.settings);
         number(row.priceYuan, '实际售价', {positive: true});
         number(row.runeValue, '符石总值');
+        number(row.skinValue, '皮肤总值');
         for (const line of row.lines) {
           number(line.minutes, '道具折算时间');
           if (line.value !== null) number(line.value, '道具折算价值');
@@ -292,6 +305,6 @@
   }
 
   globalThis.COCEngine = Object.freeze({
-    calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
+    SKIN_COUPONS, categoryColors, calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
   });
 })();

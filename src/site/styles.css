@@ -563,6 +563,8 @@ i[data-icon] { display: inline-flex; align-items: center; font-style: normal; }
   white-space: nowrap;
   flex-shrink: 0;
 }
+.plot-meta:has(.skin-value) { flex-wrap: wrap; row-gap: 3px; }
+.val-meta:has(.skin-value) { max-width: 100%; flex-wrap: wrap; }
 .val-meta b { font-family: var(--mono); font-weight: 650; color: #334155; }
 
 .plot {

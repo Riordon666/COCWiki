@@ -65,7 +65,7 @@
     checkmark: 'check', status: 'checkCircle', x: 'close', detail: 'ledger', receipt: 'ledger',
     watch: 'timeWatch', normalWatch: 'timeWatch', hero: 'heroWatch', gold: 'goldRune',
     elixir: 'elixirRune', dark: 'darkElixirRune', potion: 'builderPotion', coupon: 'ticket',
-    reference: 'target'
+    reference: 'target', skin: 'crown'
   }));
 
   function icon(key, size = 18) {
@@ -111,17 +111,14 @@
       '黑商礼包': 'assets/icons/chest-merchant.png',
       '每日特惠礼包': 'assets/icons/chest-daily.png'
     };
-    const src = files[category] || files['月度尊享礼包'];
-    return '<img class="dt-chest" src="' + src + '" alt="" aria-hidden="true" decoding="async">';
+    const src = files[category];
+    return src
+      ? '<img class="dt-chest" src="' + src + '" alt="" aria-hidden="true" decoding="async">'
+      : '<span class="dt-chest" aria-hidden="true">' + icon('box', 44) + '</span>';
   }
 
   const metricNames = {combinedScore: '综合评分', speedScore: '纯加速评分'};
-  const catColors = {
-    '月度尊享礼包': '#d98a00',
-    '双周狂欢礼包': '#c026a0',
-    '黑商礼包': '#634a85',
-    '每日特惠礼包': '#0d9488'
-  };
+  const catColors = COCEngine.categoryColors;
 
   function scoreBox(result, metric, mode) {
     const value = result[metric];
@@ -152,27 +149,32 @@
 
   function compositionBar(result) {
     if (result.pending || !result.totalValue) return '';
-    const accelPct = result.accelValue / result.totalValue * 100;
-    const runePct = 100 - accelPct;
+    const components = [
+      ['accel', '加速价值', result.accelValue],
+      ['rune', '符石价值', result.runeValue]
+    ];
+    if (result.skinValue > 0) components.push(['skin', '皮肤价值', result.skinValue]);
+    const breakdown = components.map(([kind, label, value]) => ({
+      kind, label, value, percent: value / result.totalValue * 100
+    }));
     return '<div class="dt-mix">' +
-      '<div class="dt-mix-head">' +
-        '<span><i class="mix-dot accel"></i>加速价值 <b>' + money(result.accelValue) + '</b> <small>(' + accelPct.toFixed(1) + '%)</small></span>' +
-        '<span><i class="mix-dot rune"></i>符石价值 <b>' + money(result.runeValue) + '</b> <small>(' + runePct.toFixed(1) + '%)</small></span>' +
-      '</div>' +
-      '<div class="dt-mix-track" aria-hidden="true">' +
-        '<span class="dt-mix-accel" style="width:' + accelPct.toFixed(2) + '%"></span>' +
-        '<span class="dt-mix-rune" style="width:' + runePct.toFixed(2) + '%"></span>' +
-      '</div></div>';
+      '<div class="dt-mix-head">' + breakdown.map(({kind, label, value, percent}) =>
+        '<span><i class="mix-dot ' + kind + '"></i>' + label + ' <b>' + money(value) + '</b> <small>(' + percent.toFixed(1) + '%)</small></span>'
+      ).join('') + '</div>' +
+      '<div class="dt-mix-track" aria-hidden="true">' + breakdown.map(({kind, percent}) =>
+        '<span class="dt-mix-' + kind + '" style="width:' + percent.toFixed(2) + '%"></span>'
+      ).join('') + '</div></div>';
   }
 
-  function bookThreshold(results, settings) {
+  function bookThreshold(results, settings, mode) {
+    const valueKey = mode === 'combinedScore' ? 'totalValue' : 'accelValue';
     const notes = [];
     for (const row of results) {
       const books = row.lines.filter(line =>
         line.type.endsWith('Book') && line.item.quantity > 0 && (line.pending || line.value != null));
       if (!books.length) continue;
       const reference = results.reduce((best, option) =>
-        option !== row && !option.pending && (!best || option.accelValue > best.accelValue) ? option : best, null);
+        option !== row && !option.pending && (!best || option[valueKey] > best[valueKey]) ? option : best, null);
       for (const line of books) {
         const item = line.item;
         const assumed = item.savedMinutesPerBook == null ? '实际节省时间待填'
@@ -185,7 +187,7 @@
         if (!reference || base.pending) {
           if (results.length > 1) comparison.push('补全其他道具与对照方案的估值后，可比较持平所需的天数。');
         } else {
-          const margin = reference.accelValue - base.accelValue;
+          const margin = reference[valueKey] - base[valueKey];
           const unknownTarget = item.type === 'unknownBook' || (item.type === 'universalBook' && !item.target);
           const hero = item.type === 'heroBook' || (item.type === 'universalBook' && item.target === 'hero');
           const targets = unknownTarget ? ['normal', 'hero'] : [hero ? 'hero' : 'normal'];
@@ -229,7 +231,7 @@
   }
 
   function choices(results, chosen, mode, settings) {
-    if (results.length < 2) return bookThreshold(results, settings);
+    if (results.length < 2) return bookThreshold(results, settings, mode);
     const buttons = results.map((r, i) => {
       const active = r.option.id === chosen.option.id;
       const check = active ? icon('check', 11) : '';
@@ -244,7 +246,7 @@
       verdict = diff < 1e-8 ? '两种方案在当前估值下同分' : escape(optionLabel(a[mode] > b[mode] ? a : b)) + '领先 ' + scoreText(diff) + ' 分';
     }
     return '<section class="dt-section dt-options"><h3>互斥方案<span>点击切换拆解</span></h3><div class="dt-choices">' + buttons + '</div>' +
-      (verdict ? '<p class="dt-verdict">' + icon('scale', 13) + verdict + '</p>' : '') + bookThreshold(results, settings) + '</section>';
+      (verdict ? '<p class="dt-verdict">' + icon('scale', 13) + verdict + '</p>' : '') + bookThreshold(results, settings, mode) + '</section>';
   }
 
   function bill(result, settings) {
@@ -420,6 +422,8 @@
     };
 
     const optText = r => r.options.map(optionWithBookTime).join(' / ');
+    const skinA = a.skinValue ?? 0;
+    const skinB = b.skinValue ?? 0;
     const netA = a.totalValue - a.priceYuan;
     const netB = b.totalValue - b.priceYuan;
 
@@ -450,6 +454,7 @@
         cmpRow('实付金额', money(a.priceYuan), money(b.priceYuan), a.priceYuan, b.priceYuan, false) +
         cmpRow('加速价值', money(a.accelValue), money(b.accelValue), a.accelValue, b.accelValue, true) +
         cmpRow('符石价值', money(a.runeValue), money(b.runeValue), a.runeValue, b.runeValue, true) +
+        (skinA || skinB ? cmpRow('皮肤价值', money(skinA), money(skinB), skinA, skinB) : '') +
         cmpRow('折算总值', money(a.totalValue), money(b.totalValue), a.totalValue, b.totalValue, true) +
         cmpRow('估值差额', signedMoney(netA), signedMoney(netB), netA, netB, true) +
         '<tr><th scope="row">附赠符石</th><td>' + runeStr(a) + '</td><td>' + runeStr(b) + '</td></tr>' +

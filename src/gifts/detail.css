@@ -147,6 +147,7 @@
 .mix-dot { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
 .mix-dot.accel { background: #3b82f6; }
 .mix-dot.rune { background: #eab308; }
+.mix-dot.skin { background: #a855f7; }
 .dt-mix-track {
   display: flex;
   height: 7px;
@@ -156,7 +157,9 @@
   gap: 2px;
 }
 .dt-mix-accel { background: linear-gradient(90deg, #2563eb, #38bdf8); border-radius: 999px 0 0 999px; }
-.dt-mix-rune { background: linear-gradient(90deg, #f59e0b, #ec4899); border-radius: 0 999px 999px 0; }
+.dt-mix-rune { background: linear-gradient(90deg, #f59e0b, #ec4899); }
+.dt-mix-skin { background: linear-gradient(90deg, #a855f7, #7c3aed); }
+.dt-mix-track > :last-child { border-radius: 0 999px 999px 0; }
 
 .dt-section { padding: 14px 18px 0; min-width: 0; }
 .dt-section h3 {
