@@ -58,7 +58,7 @@
     trigger.disabled = isDisabled;
     trigger.classList.toggle('is-disabled', isDisabled);
     trigger.classList.toggle('is-placeholder', Boolean(opt && opt.value === ''));
-    trigger.classList.toggle('is-dark', Boolean(select.closest('.pv-banner')));
+    trigger.classList.toggle('is-dark', Boolean(select.closest('.pv-banner, .pv-setup-head')));
     trigger.hidden = select.hidden;
     if (isDisabled && active?.select === select) closeMenu(false);
     if (active?.select === select) renderMenuOptions();
@@ -178,9 +178,9 @@
     if (!opt || opt.disabled) return;
     const locator = captureLocator(select);
     const changed = select.selectedIndex !== index || select.value !== opt.value;
+    closeMenu(false);
     select.selectedIndex = index;
     select.value = opt.value;
-    closeMenu(false);
     syncTrigger(select);
     if (changed) {
       select.dispatchEvent(new Event('input', { bubbles: true }));

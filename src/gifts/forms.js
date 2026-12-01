@@ -247,7 +247,7 @@
   dialog.setAttribute('aria-labelledby','cf-editor-heading');
   const title=trial?'礼包临时试算':existing?'编辑礼包':'新增礼包';
   dialog.innerHTML=`<form class="cf-form" novalidate>
-    <header class="cf-editor-head"><h2 id="cf-editor-heading">${title}</h2><button type="button" class="cf-close" data-action="close" aria-label="关闭礼包编辑">×</button></header>
+    <header class="cf-editor-head"><h2 id="cf-editor-heading">${title}</h2><button type="button" class="cf-close" data-action="close" aria-label="关闭礼包编辑"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></button></header>
     <div class="cf-preview"><div><small>综合评分预估</small><strong data-preview="combinedScore">—</strong></div><div><small>纯加速评分预估</small><strong data-preview="speedScore">—</strong></div><div><small>${trial?(app().mode==='speedScore'?'纯加速预计排名':'综合预计排名'):'预计最佳排名'}</small><strong data-preview="rank">—</strong></div></div>
     <div class="cf-editor-scroll"><section class="cf-section"><h3>${trial?'试算价格':'基础信息'}</h3><div data-identity>
       <label>礼包名称<input data-pkg="name" autocomplete="off" required value="${html(draft.name ?? draft.category)}"></label>

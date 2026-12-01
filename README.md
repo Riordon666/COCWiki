@@ -12,13 +12,9 @@
 
 ## 图鉴
 
-- **升级图鉴 `#wiki/upgrade`** · 按村庄、类别和大本等级筛选建筑、兵种、英雄及装备。点开详情可查逐级数值、前置、工时与费用，也可选起止等级试算。「精工防御」收录精制台及各防御类型，类型详情并排列出所属模块，可按同一区间合计或单独试算。
-- **外观图鉴 `#wiki/appearance`** · 按英雄、战宠、场景及其他装扮分类，支持按默认推荐（有图优先）、推出时间（新→旧 / 旧→新）、品质档位（高→低）或名称首字母排序。点击卡片在站内弹出灯箱展台，支持键盘 `← / →` 连翻、`Esc` 关闭，并自动聚合「同系列 / 同期外观」一键互切；展示已核实的档位、两服归属、记录月份、发行信息与来源，暂时缺图的条目使用村姑占位。
+- **升级图鉴 `#wiki/upgrade`** · 按村庄、类别和大本等级筛选建筑、兵种、英雄及装备，支持按游戏 ID（新→旧 / 旧→新）、解锁大本等级或名称排序。点开详情可查逐级数值、前置、工时与费用，也可选起止等级试算。「精工防御」收录精制台及各防御类型，类型详情并排列出所属模块，可按同一区间合计或单独试算。
+- **外观图鉴 `#wiki/appearance`** · 按英雄、战宠、场景及其他装扮分类，默认按推出时间从新到旧排列，也支持切换旧→新、品质档位（高→低）、按分类分组或名称首字母排序。点击卡片在站内弹出灯箱展台，支持键盘 `← / →` 连翻、`Esc` 关闭，并自动聚合「同系列 / 同期外观」一键互切；缺图条目使用村姑占位。排序优先取发行日期，只有客户端记录月份时用该月排序，详情会标明日期类型。「国服已收录」表示已在国服查到该外观，其是否为国服独占仍待核实。
 - 每个条目都有独立的 URL（`#wiki/upgrade/:id` 与 `#wiki/appearance/:id`），可直接复制或分享链接直达。外观目录与图片随站点本地发布，打开外观图鉴时再载入目录。
-
-9 级建筑工人小屋图标使用 [ClashKingAssets 的对应等级素材](https://github.com/ClashKingInc/ClashKingAssets/blob/996a639ec887560bead815f76bc3942d1c931930/assets/buildings/home-village/builder%27s_hut/level_9.webp)。夜世界的[战争机器](https://github.com/ClashKingInc/ClashKingAssets/blob/996a639ec887560bead815f76bc3942d1c931930/assets/heroes/battle_machine/icon.webp)和[战斗直升机](https://github.com/ClashKingInc/ClashKingAssets/blob/996a639ec887560bead815f76bc3942d1c931930/assets/heroes/battle_copter/icon.webp)使用同一版本的独立英雄图标。
-
-公开外观图标与缩略图来自 [ClashKingAssets](https://github.com/ClashKingInc/ClashKingAssets)，部分展示图来自国服游戏内活动，村姑占位图来自 [Supercell 支持站](https://ingame.support.supercell.com/clash-of-clans/en/articles/chest-drop-chances.html)。
 
 ## 如何看礼包分数
 

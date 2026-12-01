@@ -161,3 +161,116 @@ test('精工合计逐模块应用令牌再相加，保留不同资源和源表�
   assert.equal(last.seconds, null);
   assert.equal(last.costs, null);
 });
+
+function mountWikiFixture(data, id = '') {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const nodes = new Map();
+  const makeNode = () => Object.assign(new EventTarget(), {
+    value: '', innerHTML: '', textContent: '', hidden: false, disabled: false, scrollTop: 0,
+    closest() { return null; }, contains() { return false; }, querySelector() { return null; }, querySelectorAll() { return []; },
+    prepend() {}, append() {}, replaceChildren() {}, getClientRects() { return []; }, scrollIntoView() {}, focus() {}
+  });
+  const container = Object.assign(makeNode(), {
+    querySelector(sel) {
+      if (!nodes.has(sel)) nodes.set(sel, makeNode());
+      return nodes.get(sel);
+    }
+  });
+  const ctx = {
+    document: Object.assign(new EventTarget(), { activeElement: null }),
+    location: { hash: id ? '#wiki/upgrade/' + id : '#wiki/upgrade' },
+    history: { replaceState(state, _, url) { this.state = state; if (url) ctx.location.hash = url; } },
+    addEventListener() {},
+    COCProgress: { priceLevel },
+    COCGoldPass: { get: () => 0 }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/wiki/wiki.js'), 'utf8'), ctx);
+  ctx.COCWiki.mount(container, data, id);
+  return { ctx, container, nodes };
+}
+
+test('升级图鉴默认按 ID 新→旧排序，并支持按 ID 正反序、解锁大本与名称切换', () => {
+  const miniCatalog = {
+    meta: { version: '19.100.1', categories: { hero: '英雄' }, quotas: { home: { 7: { 28000000: 1 }, 9: { 28000001: 1 }, 17: { 28000007: 1 } } } },
+    entities: [
+      { id: 28000000, village: 'home', category: 'hero', name: '野蛮人之王', levels: [{ level: 1, th: 7, seconds: 0, costs: {} }] },
+      { id: 28000001, village: 'home', category: 'hero', name: '弓箭女皇', levels: [{ level: 1, th: 9, seconds: 0, costs: {} }] },
+      { id: 28000007, village: 'home', category: 'hero', name: '飞龙公爵', levels: [{ level: 1, th: 17, seconds: 0, costs: {} }] }
+    ]
+  };
+  const { ctx, container, nodes } = mountWikiFixture(miniCatalog);
+  const results = nodes.get('[data-wiki="results"]');
+  const ids = () => Array.from(results.innerHTML.matchAll(/data-entity="([^"]+)"/g), m => m[1]);
+  assert.deepEqual(ids(), ['28000007', '28000001', '28000000']);
+  assert.match(results.innerHTML, /ID 28000007/);
+
+  const changeSort = mode => {
+    const ev = new Event('change');
+    Object.defineProperty(ev, 'target', { value: { dataset: { wiki: 'sort' }, value: mode } });
+    container.dispatchEvent(ev);
+  };
+  changeSort('id-asc');
+  assert.deepEqual(ids(), ['28000000', '28000001', '28000007']);
+  changeSort('th-desc');
+  assert.deepEqual(ids(), ['28000007', '28000001', '28000000']);
+  assert.match(results.innerHTML, /大本 17/);
+  changeSort('th-asc');
+  assert.deepEqual(ids(), ['28000000', '28000001', '28000007']);
+  changeSort('name-asc');
+  assert.deepEqual(ids(), ['28000007', '28000001', '28000000']);
+  assert.doesNotMatch(results.innerHTML, /ID 28000007/);
+
+  // Verify empty-state reset-filters and detail prev/next navigation
+  const searchEv = new Event('input');
+  Object.defineProperty(searchEv, 'target', { value: { dataset: { wiki: 'search' }, value: '不存在的条目' } });
+  container.dispatchEvent(searchEv);
+  assert.equal(ids().length, 0);
+  assert.match(results.innerHTML, /data-wiki="reset-filters"/);
+  const resetEv = new Event('click');
+  Object.defineProperty(resetEv, 'target', { value: { closest: sel => sel === '[data-wiki="reset-filters"]' ? {} : null } });
+  container.dispatchEvent(resetEv);
+  assert.equal(ids().length, 3);
+
+  // Verify detail prev/next navigation bar renders neighbors + copy button
+  ctx.COCWiki.navigate('28000001');
+  const detailNav = nodes.get('[data-wiki="detail-nav"]');
+  assert.match(detailNav.innerHTML, /data-step-entity="28000007"/);
+  assert.match(detailNav.innerHTML, /data-step-entity="28000000"/);
+  assert.match(detailNav.innerHTML, /data-wiki="copy-link"/);
+});
+
+
+test('分享链接沿用升级目录分组顺序，方向键只在当前可见详情翻页', () => {
+  const id = '1000102';
+  const list = mountWikiFixture(catalog);
+  const cards = Array.from(list.nodes.get('[data-wiki="results"]').innerHTML.matchAll(/data-entity="(\d+)"/g), m => m[1]);
+  const index = cards.indexOf(id);
+  assert.ok(index > 0 && index < cards.length - 1);
+
+  const { ctx, nodes } = mountWikiFixture(catalog, id);
+  const detail = nodes.get('[data-wiki="detail"]');
+  const nav = nodes.get('[data-wiki="detail-nav"]');
+  const neighbors = Array.from(nav.innerHTML.matchAll(/data-step-entity="(\d+)"/g), m => m[1]);
+  assert.deepEqual(neighbors, [cards[index - 1], cards[index + 1]]);
+
+  const pressRight = () => {
+    const event = new Event('keydown', { cancelable: true });
+    Object.defineProperty(event, 'key', { value: 'ArrowRight' });
+    ctx.document.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  for (const hash of ['#progress', '#gifts', '#wiki/appearance']) {
+    ctx.location.hash = hash;
+    assert.equal(pressRight(), false);
+    assert.equal(ctx.location.hash, hash);
+  }
+  ctx.location.hash = '#wiki/upgrade/' + id;
+  detail.closest = () => ({ hidden: true });
+  assert.equal(pressRight(), false);
+  assert.equal(ctx.location.hash, '#wiki/upgrade/' + id);
+  detail.closest = () => null;
+  assert.equal(pressRight(), true);
+  assert.equal(ctx.location.hash, '#wiki/upgrade/' + cards[index + 1]);
+});

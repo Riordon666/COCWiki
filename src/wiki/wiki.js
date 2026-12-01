@@ -23,6 +23,15 @@
     BuilderGold: { text: '夜金', cls: 'r-bb-gold' },
     BuilderElixir: { text: '夜水', cls: 'r-bb-elixir' }
   };
+  const sortOptions = [
+    ['id-desc', '按 ID · 新→旧'],
+    ['id-asc', '按 ID · 旧→新'],
+    ['th-desc', '解锁大本 · 高→低'],
+    ['th-asc', '解锁大本 · 低→高'],
+    ['name-asc', '名称首字母 · A→Z']
+  ];
+  const prevChevronSVG = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const nextChevronSVG = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const collator = new Intl.Collator('zh-CN', { numeric: true });
   const integer = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
   const mounted = new WeakMap();
@@ -316,15 +325,34 @@
       catRank(directoryCategory(a)) - catRank(directoryCategory(b)) ||
       catRank(a.category) - catRank(b.category) ||
       collator.compare(a.name, b.name) ||
-      a.id - b.id
+      Number(a.id) - Number(b.id)
     );
+    const unlockThMap = new Map(sorted.map(entity => [entity.id, unlockHall(catalog, entity)]));
+    const compareWithinGroup = (a, b, mode) => {
+      if (mode === 'id-desc') return (Number(b.id) - Number(a.id)) || collator.compare(a.name, b.name);
+      if (mode === 'id-asc') return (Number(a.id) - Number(b.id)) || collator.compare(a.name, b.name);
+      if (mode === 'th-desc' || mode === 'th-asc') {
+        const ta = unlockThMap.get(a.id);
+        const tb = unlockThMap.get(b.id);
+        const ha = Number.isFinite(ta);
+        const hb = Number.isFinite(tb);
+        if (ha !== hb) return ha ? -1 : 1;
+        if (ha && ta !== tb) return mode === 'th-desc' ? tb - ta : ta - tb;
+        return mode === 'th-desc'
+          ? (Number(b.id) - Number(a.id)) || collator.compare(a.name, b.name)
+          : (Number(a.id) - Number(b.id)) || collator.compare(a.name, b.name);
+      }
+      return (catRank(a.category) - catRank(b.category)) || collator.compare(a.name, b.name) || (Number(a.id) - Number(b.id));
+    };
     const tokens = new Map(sorted.map(entity => {
       const names = [entity, ...modulesOf(entity)].flatMap(item => [item.name, item.key, item.id, meta.categories?.[item.category]]);
       return [entity.id, searchable([...names, title(categories, directoryCategory(entity))].join(' '))];
     }));
     let lastDirectory = null;
     let pendingReturn = null;
-    const s = { moduleId: '', entity: null, detailId: null, detailHall: '', village: '', category: '', th: '', discount: (globalThis.COCGoldPass?.get() ?? 0), query: '', from: 0, to: 0, stat: '', alt: false, charge: false, instance: 1 };
+    let visibleOrdered;
+    const s = { moduleId: '', entity: null, detailId: null, detailHall: '', village: '', category: '', th: '', sort: 'id-desc', discount: (globalThis.COCGoldPass?.get() ?? 0), query: '', from: 0, to: 0, stat: '', alt: false, charge: false, instance: 1 };
+    const sortOptionsHtml = sortOptions.map(([val, label]) => option(val, label, s.sort)).join('');
     container.innerHTML =
       '<section class="cw-wiki cc-look">' +
         '<div data-wiki="directory">' +
@@ -333,26 +361,32 @@
             '<div class="cc-look-searcher" role="search">' +
               '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
               '<input data-wiki="search" type="search" aria-label="查找升级条目" placeholder="搜索中文名、英文名或 ID…" autocomplete="off">' +
-              '<button type="button" data-wiki="clear" aria-label="清空搜索" hidden>×</button>' +
+              '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>' +
+              '<button type="button" data-wiki="clear" aria-label="清空搜索" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></button>' +
             '</div>' +
             '<div class="cw-village-switch" role="group" aria-label="村庄筛选">' +
               '<button type="button" data-village="" aria-pressed="true"><img src="assets/icons/clash-shield.png" width="18" height="19" alt="" aria-hidden="true"><span>全部</span></button>' +
               '<button type="button" data-village="home" aria-pressed="false">' + entityImg('1000001', 20) + '<span>家乡</span></button>' +
               '<button type="button" data-village="builder" aria-pressed="false">' + entityImg('1000034', 20) + '<span>夜世界</span></button>' +
             '</div>' +
+            '<select class="cc-look-sort" data-wiki="sort" aria-label="升级条目排序方式">' + sortOptionsHtml + '</select>' +
             '<label class="cw-inline-select" data-wiki="hall-control"><span>大本筛选</span><select data-wiki="th" aria-label="按大本等级筛选"></select></label>' +
           '</div>' +
           '<div class="cc-look-layout">' +
             '<nav class="cc-look-nav" data-wiki="cats" aria-label="条目分类"></nav>' +
             '<section class="cc-look-content" aria-label="升级图鉴目录">' +
               '<header class="cc-look-results-header"><h3 tabindex="-1" data-wiki="category-title">全部条目</h3>' +
-              '<p data-wiki="count" aria-live="polite"></p></header>' +
+              '<div class="cc-look-results-meta"><button type="button" class="cc-look-reset-chip" data-wiki="reset-filters" hidden>重置筛选</button>' +
+              '<p data-wiki="count" aria-live="polite"></p></div></header>' +
               '<div data-wiki="results" aria-label="匹配条目"></div>' +
             '</section>' +
           '</div>' +
         '</div>' +
         '<article class="cw-detail" data-wiki="detail" aria-label="升级明细" hidden>' +
-          '<a class="cc-look-back" href="' + catalogRoute + '" data-wiki="back"><span aria-hidden="true">‹</span> 返回升级图鉴</a>' +
+          '<div class="cw-detail-topbar">' +
+            '<a class="cc-look-back" href="' + catalogRoute + '" data-wiki="back">' + prevChevronSVG + '<span>返回升级图鉴</span></a>' +
+            '<div class="cw-detail-nav" data-wiki="detail-nav"></div>' +
+          '</div>' +
           '<div data-wiki="detail-head"></div>' +
           '<div class="cw-workspace" data-wiki="workspace">' +
             '<div class="cw-workspace-controls" data-wiki="workspace-controls"></div>' +
@@ -484,6 +518,16 @@
       return typeof value === 'object' ? Object.values(value).join(' / ') : String(value);
     }
 
+    function orderedGroups(matches) {
+      const groups = new Map();
+      for (const entity of matches) {
+        const key = entity.village + '/' + directoryCategory(entity);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(entity);
+      }
+      return Array.from(groups.values(), group => group.sort((a, b) => compareWithinGroup(a, b, s.sort)));
+    }
+
     function paintMatches() {
       const terms = searchable(s.query).split(/\s+/).filter(Boolean);
       const candidates = sorted.filter(e => (!s.village || e.village === s.village) && availableAtHall(e));
@@ -493,38 +537,68 @@
       node('category-title').textContent = s.category ? title(categories,s.category) : '全部条目';
       node('count').textContent = '共 ' + matches.length + ' 项';
       node('clear').hidden = !s.query;
+      const resetInline = node('reset-filters');
+      if (resetInline) resetInline.hidden = !(s.query || s.village || s.category || s.th);
       if (!matches.length) {
-        resultBox.innerHTML = '<div class="cc-look-empty"><p>未找到匹配条目，可调整关键词或筛选条件。</p></div>';
+        visibleOrdered = [];
+        resultBox.innerHTML = '<div class="cc-look-empty"><p>未找到匹配条目，可调整关键词或筛选条件。</p>' +
+          '<button type="button" data-wiki="reset-filters">清除筛选</button></div>';
         return;
       }
-      const groups = new Map();
-      for (const entity of matches) {
-        const key = entity.village + '/' + directoryCategory(entity);
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(entity);
-      }
-      resultBox.innerHTML = Array.from(groups.values(), group => {
-        const first = group[0];
+      const groups = orderedGroups(matches);
+      visibleOrdered = groups.flat();
+      resultBox.innerHTML = groups.map(orderedGroup => {
+        const first = orderedGroup[0];
         const heading = (villages[first.village] || first.village) + ' · ' + title(categories,directoryCategory(first));
         return '<section class="cc-look-section" aria-label="' + escape(heading) + '">' +
-          (groups.size > 1 ? '<h4>' + escape(heading) + '<span>' + group.length + '</span></h4>' : '') +
-          '<div class="cc-look-grid">' + group.map(e => {
+          (groups.length > 1 ? '<h4>' + escape(heading) + '<span>' + orderedGroup.length + '</span></h4>' : '') +
+          '<div class="cc-look-grid">' + orderedGroup.map(e => {
             const fullMax = e.levels?.at(-1)?.level;
             const shown = s.th ? e.levels?.filter(l => levelAllowedAtHall(catalog,e,l,s.th)).at(-1)?.level : fullMax;
             const sub = shown == null ? (e.modules?.length ? e.modules.length + ' 个模块' : '查看详情') : 'Lv.' + shown;
             const badge = rarityBadge(e);
+            const sortMeta = (s.sort === 'id-desc' || s.sort === 'id-asc')
+              ? 'ID ' + e.id
+              : (s.sort === 'th-desc' || s.sort === 'th-asc') && Number.isFinite(unlockThMap.get(e.id))
+                ? (e.village === 'builder' ? '夜本 ' : '大本 ') + unlockThMap.get(e.id)
+                : '';
             const label = [e.name, heading, shown != null ? '当前等级上限 ' + shown : sub].join('，');
             return '<a class="cc-look-card cw-entry" href="' + entryRoute(e.id) + '" data-entity="' + escape(e.id) + '" aria-label="' + escape(label) + '">' +
               '<span class="cc-look-media cw-card-media">' + entityImg(e.id, 92) + (badge ? '<span class="cw-card-badge">' + badge + '</span>' : '') + '</span>' +
               '<span class="cc-look-name">' + escape(e.name) + '</span>' +
-              (shown == null && !e.modules?.length ? '' : '<small class="cw-card-level">' + escape(sub) + '</small>') + '</a>';
+              (shown == null && !e.modules?.length ? '' : '<small class="cw-card-level">' + escape(sub) + '</small>') +
+              (sortMeta ? '<small class="cw-card-meta">' + escape(sortMeta) + '</small>' : '') + '</a>';
           }).join('') + '</div></section>';
       }).join('');
+    }
+
+    function getDetailNeighbors(entity) {
+      if (!entity) return { prev: null, next: null };
+      // A direct link can open the details before the directory is rendered.
+      const pool = visibleOrdered ??= orderedGroups(sorted).flat();
+      const idx = pool.findIndex(item => String(item.id) === String(entity.id));
+      if (idx === -1 || pool.length <= 1) return { prev: null, next: null };
+      return {
+        prev: pool[(idx - 1 + pool.length) % pool.length],
+        next: pool[(idx + 1) % pool.length]
+      };
     }
 
     function paintDetail() {
       const entity = s.entity;
       node('workspace').hidden = !entity;
+      const detailNav = node('detail-nav');
+      if (detailNav) {
+        if (!entity) {
+          detailNav.replaceChildren();
+        } else {
+          const { prev, next } = getDetailNeighbors(entity);
+          detailNav.innerHTML =
+            (prev ? '<button type="button" class="cw-step-btn" data-step-entity="' + escape(prev.id) + '" title="上一项：' + escape(prev.name) + ' (←)">' + prevChevronSVG + '<span>' + escape(prev.name) + '</span></button>' : '') +
+            (next ? '<button type="button" class="cw-step-btn" data-step-entity="' + escape(next.id) + '" title="下一项：' + escape(next.name) + ' (→)"><span>' + escape(next.name) + '</span>' + nextChevronSVG + '</button>' : '') +
+            '<button type="button" class="cw-step-btn is-copy" data-wiki="copy-link">复制链接</button>';
+        }
+      }
       if (!entity) {
         detailHead.innerHTML = '<div class="cc-look-empty"><h3 tabindex="-1">未找到该升级条目</h3><p>条目编号 ' + escape(s.detailId) + ' 未收录在当前国服数据中。</p></div>';
         detailBody.replaceChildren();
@@ -670,8 +744,11 @@
       }
       const merges = (entity.merge || []).map(input => {
         const source = byId.get(String(input.id));
-        return '<span class="cw-merge-chip">' + entityImg(input.id, 20) +
-          '<span>' + escape(source?.name || input.key || '前置建筑') + ' Lv.' + input.level + (input.gear ? '（已改装）' : '') + '</span></span>';
+        const inner = entityImg(input.id, 20) +
+          '<span>' + escape(source?.name || input.key || '前置建筑') + ' Lv.' + input.level + (input.gear ? '（已改装）' : '') + '</span>';
+        return source
+          ? '<a class="cw-merge-chip is-link" data-entity="' + escape(source.id) + '" href="' + entryRoute(source.id) + '">' + inner + '</a>'
+          : '<span class="cw-merge-chip">' + inner + '</span>';
       });
 
       const resourceTable = rows.map((l, i) => {
@@ -727,7 +804,10 @@
 
     container.addEventListener('change', e => {
       const role = e.target.dataset.wiki;
-      if (role === 'th') {
+      if (role === 'sort') {
+        s.sort = e.target.value || 'id-desc';
+        paintMatches();
+      } else if (role === 'th') {
         if (s.detailId && s.entity) {
           s.detailHall = e.target.value;
           resetRange();
@@ -750,12 +830,59 @@
       }
     });
 
+    function stepDetail(targetId) {
+      if (!targetId || String(targetId) === String(s.detailId)) return;
+      const origin = history.state?.wikiUpgradeReturn;
+      const nextState = origin?.id === s.detailId
+        ? { ...history.state, wikiUpgradeReturn: { id: String(targetId), steps: origin.steps } }
+        : history.state;
+      history.replaceState(nextState, '', entryRoute(targetId));
+      showRoute(String(targetId));
+    }
+
     container.addEventListener('click', e => {
       if (e.target.closest('[data-wiki="clear"]')) {
         s.query = '';
         node('search').value = '';
         paintMatches();
         node('search').focus();
+        return;
+      }
+      if (e.target.closest('[data-wiki="reset-filters"]')) {
+        s.query = '';
+        s.village = '';
+        s.category = '';
+        s.th = '';
+        node('search').value = '';
+        container.querySelectorAll('button[data-village]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.village === '')));
+        configureHallSelect();
+        globalThis.COCSelect?.sync?.(thField);
+        paintMatches();
+        node('search').focus();
+        return;
+      }
+      const stepBtn = e.target.closest('[data-step-entity]');
+      if (stepBtn) {
+        stepDetail(stepBtn.dataset.stepEntity);
+        return;
+      }
+      const copyBtn = e.target.closest('[data-wiki="copy-link"]');
+      if (copyBtn) {
+        if (!navigator.clipboard?.writeText) {
+          copyBtn.textContent = '请从地址栏复制';
+          return;
+        }
+        navigator.clipboard.writeText(location.href).then(() => {
+          copyBtn.textContent = '已复制 ✓';
+          copyBtn.classList.add('is-copied');
+          setTimeout(() => {
+            if (!copyBtn.isConnected) return;
+            copyBtn.textContent = '复制链接';
+            copyBtn.classList.remove('is-copied');
+          }, 1600);
+        }).catch(() => {
+          copyBtn.textContent = '请从地址栏复制';
+        });
         return;
       }
       const plainClick = e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
@@ -848,6 +975,20 @@
     addEventListener('coc:gold-pass-change', () => {
       s.discount = (globalThis.COCGoldPass?.get() ?? 0);
       if (s.entity) paintDetail();
+    });
+    document.addEventListener?.('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (!s.entity || !location.hash.startsWith(catalogRoute + '/') || detail.closest('[hidden], [inert]')) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      if (document.querySelector?.('dialog[open]')) return;
+      const { prev, next } = getDetailNeighbors(s.entity);
+      const target = event.key === 'ArrowLeft' ? prev : next;
+      if (target) {
+        event.preventDefault();
+        stepDetail(target.id);
+      }
     });
     currentView = showRoute;
     mounted.set(container, showRoute);

@@ -425,6 +425,55 @@
 .coc-wing-top {
   padding-block: 6px;
   color: #fde68a;
+  opacity: .52;
+  transition: opacity .18s, transform .16s cubic-bezier(.22, 1.3, .36, 1), background .16s, border-color .16s, color .16s;
+}
+.coc-wing-top.is-scrolled,
+.coc-wing-top:hover {
+  opacity: 1;
+}
+.coc-wing-top.is-scrolled {
+  border-color: rgba(251, 191, 36, .48);
+  background: linear-gradient(180deg, rgba(251, 191, 36, .2) 0%, rgba(168, 97, 12, .22) 100%);
+}
+
+/* Floating Back-to-Top FAB on <1400px viewports where right tactical wing is hidden */
+.coc-scroll-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 92px;
+  z-index: 48;
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: #fde68a;
+  background: linear-gradient(180deg, #273850 0%, #162132 100%);
+  border: 2px solid #dfa025;
+  box-shadow: 0 3px 0 #5b3305, 0 10px 24px rgba(15, 23, 42, .34);
+  opacity: 0;
+  transform: translateY(12px) scale(.92);
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s cubic-bezier(.22, 1.2, .36, 1), background .15s;
+}
+.coc-scroll-fab.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.coc-scroll-fab:hover {
+  background: linear-gradient(180deg, #324867 0%, #1d2c42 100%);
+  transform: translateY(-2px);
+}
+@media (min-width: 1400px) {
+  .coc-scroll-fab { display: none; }
+}
+@media (min-width: 1240px) and (max-width: 1399px) {
+  .coc-scroll-fab { bottom: 24px; right: 20px; }
+}
+@media (max-width: 767px) {
+  .coc-scroll-fab { right: 12px; bottom: 84px; width: 40px; height: 40px; }
 }
 
 @media (max-width: 1399px) {
@@ -718,6 +767,8 @@ select.coc-native-select {
 /* ==========================================================================
    6. Shared Shell Helpers, Clearances, & Mobile HUD Breakpoint
    ========================================================================== */
+.route-status-shell:empty { display: none; }
+.route-status[hidden] { display: none; }
 .route-status {
   margin-top: 16px;
   padding: 18px 20px;
@@ -857,12 +908,12 @@ select.coc-native-select {
 .wiki-library-nav {
   display: inline-flex;
   align-items: stretch;
-  gap: 6px;
-  padding: 5px;
-  margin: 0 0 14px;
+  gap: 5px;
+  padding: 4px;
+  margin: 0 0 10px;
   background: #e5dac5;
   border: 1.5px solid #d1c1a3;
-  border-radius: 15px;
+  border-radius: 14px;
   box-shadow: inset 0 1.5px 3px rgba(68, 49, 20, .12);
   max-width: 100%;
 }
@@ -870,20 +921,20 @@ select.coc-native-select {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 6px 18px 6px 10px;
+  gap: 9px;
+  min-height: 40px;
+  padding: 4px 15px 4px 7px;
   border: 1.5px solid transparent;
-  border-radius: 11px;
+  border-radius: 10px;
   color: #534736;
   text-decoration: none;
   white-space: nowrap;
   transition: background .15s, border-color .15s, color .15s, transform .12s, box-shadow .15s;
 }
 .wiki-lib-ico {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   background: rgba(255, 253, 248, .8);
   border: 1px solid #d9cbb2;
   display: inline-flex;
@@ -893,8 +944,8 @@ select.coc-native-select {
   padding: 2px;
 }
 .wiki-lib-ico img {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25));
 }

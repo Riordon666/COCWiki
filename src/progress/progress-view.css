@@ -61,33 +61,39 @@
 }
 .pv-res-img { filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, .15)); }
 
-/* Top Setup & Account Card */
-.pv-setup { overflow: hidden; }
+/* Top Setup & Account Card — Forged Clash Fortress Header */
+.pv-setup { overflow: hidden; border-color: #d6c096; }
 .pv-setup-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px 20px;
   flex-wrap: wrap;
-  padding: 16px 20px;
-  background: linear-gradient(180deg, #fcf6e8 0%, #fffdf8 100%);
-  border-bottom: 1px solid var(--pv-line);
+  padding: 15px 20px;
+  color: #f8fafc;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 213, 128, .025) 0 2px, transparent 2px 11px),
+    radial-gradient(circle at 90% 18%, rgba(251, 191, 36, .22), transparent 44%),
+    linear-gradient(122deg, #1a273a 0%, #141f30 60%, #1b3138 100%);
+  border-top: 2px solid #dfa025;
+  border-bottom: 3px solid #b27814;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 179, .26);
 }
 .pv-setup-title { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .pv-setup-badge {
-  width: 54px;
-  height: 54px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #fef5d6 0%, #e7f8eb 100%);
-  border: 1.5px solid #e2c074;
-  box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(145, 114, 67, .16);
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 240, 182, .25) 0%, rgba(12, 19, 32, .68) 100%);
+  border: 1.5px solid rgba(251, 191, 36, .58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 4px 12px rgba(0, 0, 0, .35);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
-.pv-setup-title h2 { font-size: 1.375rem; font-weight: 800; line-height: 1.25; color: #0f172a; }
-.pv-setup-title p { margin-top: 3px; font-size: .875rem; color: var(--pv-muted); }
+.pv-setup-title h2 { font-size: 1.32rem; font-weight: 850; line-height: 1.25; color: #fffbeb; text-shadow: 0 2px 5px rgba(0, 0, 0, .4); }
+.pv-setup-title p { margin-top: 3px; font-size: .85rem; color: #cbd8e6; }
 
 .pv-account-bar {
   display: flex;
@@ -101,8 +107,23 @@
   gap: 6px;
   flex-wrap: wrap;
 }
-.pv-account-pick label { font-size: .8125rem; font-weight: 700; color: var(--pv-muted); white-space: nowrap; }
+.pv-account-pick label { font-size: .8125rem; font-weight: 700; color: #fde68a; white-space: nowrap; }
 .pv-account-pick select { min-width: 150px; }
+.pv-setup-head .pv-btn {
+  background: rgba(255, 255, 255, .09);
+  border-color: rgba(255, 255, 255, .2);
+  color: #e8eff8;
+}
+.pv-setup-head .pv-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .17);
+  border-color: rgba(251, 191, 36, .52);
+  color: #ffffff;
+}
+.pv-setup-head .pv-btn-danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, .28);
+  border-color: rgba(252, 165, 165, .65);
+  color: #fecaca;
+}
 
 .pv-import summary {
   display: flex;
@@ -118,7 +139,7 @@
   list-style: none;
 }
 .pv-import summary::-webkit-details-marker { display: none; }
-.pv-import summary small { font-size: .8125rem; font-weight: 500; color: #64748b; }
+.pv-import summary small { font-size: .8125rem; font-weight: 500; color: #766750; }
 .pv-import[open] summary { border-bottom: 1px solid var(--pv-line); }
 .pv-entry { padding: 14px 20px 18px; display: grid; gap: 12px; }
 .pv textarea {
@@ -128,9 +149,9 @@
   line-height: 1.5;
   font-family: var(--pv-mono);
   font-size: .875rem;
-  background: #f8fafc;
+  background: #fcf8ef;
 }
-.pv textarea:focus { background: #ffffff; border-color: #2563eb; }
+.pv textarea:focus { background: #ffffff; border-color: #d9971d; }
 .pv-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pv-privacy-note { margin-left: auto; font-size: .8125rem; color: #64748b; }
 
@@ -308,7 +329,8 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: #f4f7fb;
+  background: #f6efe0;
+  border: 1px solid #e4d6bb;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -484,17 +506,17 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: 11px;
-  background: #fafbfe;
+  background: #fcf8ef;
   border: 1px solid var(--pv-line);
   border-left: 3.5px solid #2563eb;
 }
-.pv-q-card.is-charge { border-left-color: #0ea5e9; background: #f8fcff; }
+.pv-q-card.is-charge { border-left-color: #0ea5e9; background: #f5fbff; }
 .pv-q-ico {
   width: 48px;
   height: 48px;
   border-radius: 11px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: #fffdf8;
+  border: 1px solid #e2d5bc;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -564,7 +586,7 @@
   gap: 8px;
   padding: 13px 14px;
   border-radius: 11px;
-  background: #fafbfe;
+  background: #fcf8ef;
   border: 1px solid var(--pv-line);
   border-left: 3.5px solid var(--res-c, #64748b);
 }
@@ -657,10 +679,10 @@
 }
 .pv tbody th, .pv tbody td {
   padding: 9px 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #efe6d6;
   vertical-align: middle;
 }
-.pv tbody tr:hover { background: #fafbfe; }
+.pv tbody tr:hover { background: #fdf9ef; }
 .pv tbody tr:last-child th, .pv tbody tr:last-child td { border-bottom: 0; }
 .pv-row-active { background: #eff6ff !important; }
 .pv-row-done { opacity: .72; }
@@ -669,8 +691,8 @@
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  background: #f4f7fb;
-  border: 1px solid #e6ebf2;
+  background: #f6efe0;
+  border: 1px solid #e2d5bc;
   display: inline-flex;
   align-items: center;
   justify-content: center;

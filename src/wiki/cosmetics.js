@@ -17,15 +17,18 @@
   ]);
   const tierSectionOrder = ["传奇档", "黄金档", "普通档", "未分档"];
   const sortOptions = [
-    ["default", "默认推荐"],
     ["time-desc", "推出时间 · 新→旧"],
     ["time-asc", "推出时间 · 旧→新"],
     ["tier-desc", "品质档位 · 高→低"],
+    ["category", "按分类分组"],
     ["name-asc", "名称首字母 · A→Z"]
   ];
   const regionalLabels = new Map([
     ["cn", "国服专属"], ["exclusive", "国服专属"], ["cn-only", "国服专属"],
-    ["shared", "国服与国际服共有"], ["global", "国服与国际服共有"]
+    ["shared", "两服共有"], ["global", "两服共有"],
+    ["两服均有记录", "两服共有"], ["国服与国际服共有", "两服共有"],
+    ["国服专属·活动佐证", "国服专属"], ["国服专属候选", "国服已收录"],
+    ["跨服版本待核", "跨服待核"], ["仅核到国际服", "国际服"]
   ]);
   const genericTokens = new Set([
     "hero", "scenery", "pet", "building", "deco", "decoration", "superdeco", "obstacle", "tid",
@@ -44,6 +47,12 @@
   const searchIconSVG = '<svg class="cc-search-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">'
     + '<circle cx="8.8" cy="8.8" r="5.6" stroke="currentColor" stroke-width="2"/>'
     + '<path d="m13.2 13.2 3.8 3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const closeIconSVG = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">'
+    + '<path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+  const prevIconSVG = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true">'
+    + '<path d="M12.25 4.75 7 10l5.25 5.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const nextIconSVG = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true">'
+    + '<path d="M7.75 4.75 13 10l-5.25 5.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const collator = new Intl.Collator("zh-CN", { numeric: true });
   const mounted = new WeakMap();
   let current;
@@ -74,19 +83,6 @@
     const normalized = value.replace(/^\.\//, "");
     if (normalized.split("/").some(part => !part || part === "." || part === "..")) return "";
     return globalThis.COCAssetUrl?.(normalized) ?? normalized;
-  }
-
-  function sourceMarkup(value, label) {
-    try {
-      const url = new URL(value);
-      if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) {
-        return '<a class="cc-look-source-link" href="' + escape(url.href) + '" target="_blank" rel="noopener noreferrer" aria-label="查看'
-          + escape(label) + '">查看' + escape(label) + ' <span aria-hidden="true">↗</span></a>';
-      }
-    } catch {
-      // Catalog entries can also provide a source description.
-    }
-    return '<span class="cc-look-source-text">' + escape(value) + "</span>";
   }
 
   function itemHash(id) {
@@ -143,8 +139,8 @@
       return collator.compare(a.name, b.name) || imgDiff;
     }
     if (mode === "time-desc" || mode === "time-asc") {
-      const da = a.releaseDate;
-      const db = b.releaseDate;
+      const da = a.dateKey;
+      const db = b.dateKey;
       if (da !== db) {
         if (!da) return 1;
         if (!db) return -1;
@@ -164,7 +160,7 @@
       }
       return groupRank(a) - groupRank(b) || collator.compare(a.name, b.name);
     }
-    // default: real image first -> hero/scene priority -> newest date -> Chinese collator
+    // category / fallback: real image first -> hero/scene priority -> newest date -> Chinese collator
     if (imgDiff) return imgDiff;
     const rankDiff = groupRank(a) - groupRank(b);
     if (rankDiff) return rankDiff;
@@ -177,12 +173,12 @@
   }
 
   function isCnExclusive(region) {
-    return typeof region === "string" && region.startsWith("国服专属");
+    return region === "国服专属";
   }
 
   function regionBadgeClass(region) {
     if (isCnExclusive(region)) return "is-cn";
-    if (region === "两服均有记录" || region === "国服与国际服共有") return "is-shared";
+    if (region === "两服共有") return "is-shared";
     return "is-other";
   }
 
@@ -221,6 +217,7 @@
 
   function findRelatedItems(item, state) {
     const tokens = item.themeTokens;
+    const itemMonth = item.dateKey.slice(0, 7);
     const scored = [];
     for (const other of state.list) {
       if (other.id === item.id) continue;
@@ -235,7 +232,7 @@
           }
         }
       }
-      if (item.recorded && other.recorded === item.recorded) {
+      if (itemMonth && other.dateKey.slice(0, 7) === itemMonth) {
         score += 2;
         sharedMonth = true;
       }
@@ -256,14 +253,14 @@
         ? "同系列 / 同期外观"
         : hasThemeMatch
           ? "同系列套装外观"
-          : "同期上线外观（" + item.recorded + "）";
+          : "同期上线外观（" + itemMonth + "）";
       return { title: label, total: scored.length, items: scored.slice(0, 8).map(x => x.item) };
     }
     // Clean fallback: peer items in the same hero/scenery/category
     const peers = state.list.filter(other =>
       other.id !== item.id
       && (item.sectionGroup ? other.sectionGroup === item.sectionGroup : other.section === item.section)
-    ).sort((a, b) => compareItems(a, b, state, "default"));
+    ).sort((a, b) => compareItems(a, b, state, "category"));
     if (!peers.length) return null;
     const scopeName = item.sectionGroup || item.section;
     return { title: "更多" + scopeName, total: peers.length, items: peers.slice(0, 8) };
@@ -289,26 +286,29 @@
     const source = image || state.placeholder;
     const className = "cc-look-media" + (large ? " cc-look-media-large" : "");
     const kindAttr = large ? ' data-kind="' + mediaKind(item) + '"' : "";
+    const tier = tierMeta.get(item.note);
+    const aura = large && image
+      ? (tier?.cls === "is-legend" ? "legend" : isCnExclusive(item.region) ? "cn" : tier?.cls === "is-gold" ? "gold" : "")
+      : "";
+    const auraAttr = aura ? ' data-aura="' + aura + '"' : "";
     const img = source ? '<img src="' + escape(source) + '" alt="' + (large && image ? escape(item.name) : "") + '"'
       + (large ? ' decoding="async"' : ' loading="lazy" decoding="async"')
       + ' data-alternate="' + escape(alternate) + '"' + (image ? "" : ' data-placeholder="true"') + ">" : "";
-    return '<div class="' + className + '"' + kindAttr + (image ? "" : ' data-missing="true"') + ">"
+    return '<div class="' + className + '"' + kindAttr + auraAttr + (image ? "" : ' data-missing="true"') + ">"
       + (large ? "" : cardBadgesMarkup(item))
       + img
       + '<span class="cc-look-missing"' + (image ? " hidden" : "") + ">暂时缺图</span></div>";
   }
 
-  function cardMetaText(item, state) {
-    if (item.released) return "发行 " + item.released;
-    if (state.sort === "time-desc" || state.sort === "time-asc") return "发行日期待核";
-    if (item.recorded) return "记录 " + item.recorded;
+  function cardMetaText(item) {
+    if (item.dateKey) return item.dateKey;
     if (item.internationalId) return "ID " + item.internationalId;
     return "";
   }
 
   function renderCard(item, state) {
     const missing = !hasUsableImage(item, state);
-    const meta = cardMetaText(item, state);
+    const meta = cardMetaText(item);
     return '<a class="cc-look-card" href="' + escape(itemHash(item.id)) + '" data-item="' + escape(item.id)
       + '"' + (missing ? ' data-missing-card="true"' : "") + ' title="' + escape(item.name) + '">'
       + renderMedia(item, state)
@@ -382,6 +382,8 @@
     state.galleryTitle.textContent = title;
     state.summary.textContent = "共 " + visible.length + " 款" + (withImgCount < visible.length ? " · 有图 " + withImgCount : "");
     state.clear.hidden = !state.search.value;
+    const hasFilter = Boolean(state.queryTokens.length || state.region || state.withImage || state.category !== all || state.group);
+    if (state.resetInline) state.resetInline.hidden = !hasFilter;
 
     if (!visible.length) {
       state.visibleOrdered = [];
@@ -420,7 +422,7 @@
       return;
     }
 
-    // Default sort: section by category (in 全部外观) or sub-group (in 英雄皮肤 / 场景)
+    // Category sort: section by category (in 全部外观) or sub-group (in 英雄皮肤 / 场景)
     const by = state.category === all ? "section" : state.groups.has(state.category) && !state.group ? "sectionGroup" : "";
     if (!by) {
       const sorted = visible.slice().sort((a, b) => compareItems(a, b, state));
@@ -450,12 +452,12 @@
     state.category = all;
     state.group = "";
     state.region = "";
-    state.sort = "default";
+    state.sort = "time-desc";
     state.withImage = false;
     state.queryTokens = [];
     state.search.value = "";
     state.regionControl.value = "";
-    state.sortControl.value = "default";
+    state.sortControl.value = "time-desc";
     globalThis.COCSelect?.sync?.(state.regionControl);
     globalThis.COCSelect?.sync?.(state.sortControl);
     state.hasImage.checked = false;
@@ -499,7 +501,7 @@
     if (!item) {
       return '<div class="cc-modal-dialog is-empty">'
         + '<div class="cc-modal-topbar"><span class="cc-modal-pos">未找到条目</span>'
-        + '<button type="button" class="cc-modal-close" data-modal-close aria-label="关闭展台">×</button></div>'
+        + '<button type="button" class="cc-modal-close" data-modal-close aria-label="关闭展台">' + closeIconSVG + '</button></div>'
         + '<div class="cc-look-empty"><h3 id="cc-modal-title" tabindex="-1">找不到此外观</h3><p>该条目可能不存在，可关闭返回图鉴浏览。</p>'
         + '<button type="button" data-modal-close>返回外观图鉴</button></div></div>';
     }
@@ -521,30 +523,15 @@
 
     const populatedFacts = [
       ["国际目录 ID", item.internationalId],
-      ["客户端记录月份", item.recorded],
-      ["发行日期", item.released],
+      item.released ? ["上线时间", item.released] : ["客户端记录月份", item.recorded],
       ["获取方式", item.availability],
-      ["参考价格", item.price],
-      ["素材收录状态", item.imageStatus]
+      ["参考价格", item.price]
     ].filter(([, value]) => value);
-
-    const missingLabels = [
-      ["发行日期", item.released],
-      ["获取方式", item.availability],
-      ["价格", item.price]
-    ].filter(([, value]) => !value).map(([label]) => label);
 
     const details = populatedFacts.map(([label, value]) =>
       "<div><dt>" + label + "</dt><dd>" + escape(value) + "</dd></div>").join("");
 
     const proseNote = item.note && !tier ? item.note : "";
-    const missingNote = missingLabels.length
-      ? '<p class="cc-look-unverified">' + escape(missingLabels.join("、")) + "暂无公开可核实记录</p>"
-      : "";
-
-    const sources = [
-      ["资料来源", item.source], ["图片来源", item.imageSource]
-    ].filter(([, value]) => value).map(([label, value]) => sourceMarkup(value, label)).join("");
 
     const posLabel = nav.index >= 0
       ? "第 " + (nav.index + 1) + " / " + nav.total + " 款 · " + escape(state.group || state.category)
@@ -552,17 +539,17 @@
 
     const stageNav = nav.prev && nav.next
       ? '<button type="button" class="cc-modal-arrow is-prev" data-modal-jump="' + escape(nav.prev.id)
-        + '" aria-label="上一款：' + escape(nav.prev.name) + '" title="上一款：' + escape(nav.prev.name) + ' (←)">‹</button>'
+        + '" aria-label="上一款：' + escape(nav.prev.name) + '" title="上一款：' + escape(nav.prev.name) + ' (←)">' + prevIconSVG + '</button>'
         + '<button type="button" class="cc-modal-arrow is-next" data-modal-jump="' + escape(nav.next.id)
-        + '" aria-label="下一款：' + escape(nav.next.name) + '" title="下一款：' + escape(nav.next.name) + ' (→)">›</button>'
+        + '" aria-label="下一款：' + escape(nav.next.name) + '" title="下一款：' + escape(nav.next.name) + ' (→)">' + nextIconSVG + '</button>'
       : "";
 
     const footerNav = nav.prev && nav.next
       ? '<div class="cc-modal-stepbar">'
         + '<button type="button" class="cc-modal-step" data-modal-jump="' + escape(nav.prev.id) + '">'
-        + '<span aria-hidden="true">‹</span><span><small>上一款</small><b>' + escape(nav.prev.name) + "</b></span></button>"
+        + '<span class="cc-step-ico" aria-hidden="true">' + prevIconSVG + '</span><span><small>上一款</small><b>' + escape(nav.prev.name) + "</b></span></button>"
         + '<button type="button" class="cc-modal-step is-next" data-modal-jump="' + escape(nav.next.id) + '">'
-        + '<span><small>下一款</small><b>' + escape(nav.next.name) + '</b></span><span aria-hidden="true">›</span></button>'
+        + '<span><small>下一款</small><b>' + escape(nav.next.name) + '</b></span><span class="cc-step-ico" aria-hidden="true">' + nextIconSVG + '</span></button>'
         + "</div>"
       : "";
 
@@ -572,7 +559,7 @@
       + '<div class="cc-modal-actions">'
       + '<span class="cc-modal-kbd-hint" aria-hidden="true">← / → 切换 · Esc 关闭</span>'
       + '<button type="button" class="cc-modal-copy" data-copy-link>复制链接</button>'
-      + '<button type="button" class="cc-modal-close" data-modal-close aria-label="关闭展台">×</button>'
+      + '<button type="button" class="cc-modal-close" data-modal-close aria-label="关闭展台">' + closeIconSVG + '</button>'
       + "</div></div>"
       + '<div class="cc-modal-body">'
       + '<article class="cc-look-detail-card">'
@@ -583,10 +570,7 @@
       + '<div class="cc-look-badges">' + badges.join("") + "</div></div>"
       + (details ? '<dl class="cc-look-facts">' + details + "</dl>" : "")
       + (proseNote ? '<p class="cc-look-note">' + escape(proseNote) + "</p>" : "")
-      + missingNote
-      + '<div class="cc-look-sources-bar">'
-      + (sources ? '<span class="cc-look-sources-label">核验来源</span><div class="cc-look-sources-links">' + sources + "</div>" : "")
-      + "</div></div></article>"
+      + "</div></article>"
       + renderRelatedStrip(item, state)
       + footerNav
       + "</div></div>";
@@ -723,7 +707,7 @@
       [hero, ordered(data.list.filter(item => item.section === hero).map(item => item.sectionGroup), heroGroups)],
       [scenery, ordered(data.list.filter(item => item.section === scenery).map(item => item.sectionGroup), sceneGroups)]
     ]);
-    const regions = ordered(data.list.map(item => item.region), ["两服均有记录", "国服专属·活动佐证", "国服专属候选"]);
+    const regions = ordered(data.list.map(item => item.region), ["两服共有", "国服专属", "国服已收录", "国际服", "跨服待核", "国服隐藏配置"]);
     const withImageTotal = data.list.filter(item => Boolean(item.image)).length;
     const regionOptions = regions.map(region => '<option value="' + escape(region) + '">' + escape(region) + "</option>").join("");
     const sortOptionsHtml = sortOptions.map(([val, label]) => '<option value="' + val + '">' + label + "</option>").join("");
@@ -733,7 +717,8 @@
       + (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : "") + "</p></header>"
       + '<div class="cc-look-controls"><div class="cc-look-searcher" role="search">' + searchIconSVG
       + '<input type="search" aria-label="搜索外观" placeholder="搜索皮肤、场景或英雄名称..." data-search>'
-      + '<button type="button" aria-label="清空搜索" data-clear hidden>×</button></div>'
+      + '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>'
+      + '<button type="button" aria-label="清空搜索" data-clear hidden>' + closeIconSVG + '</button></div>'
       + '<select id="appearance-sort" class="cc-look-sort" aria-label="外观排序方式" data-sort>' + sortOptionsHtml + "</select>"
       + (regions.length > 1 ? '<select id="appearance-region" class="cc-look-region" aria-label="外观适用版本" data-region><option value="">全部版本</option>'
         + regionOptions + "</select>" : '<select data-region data-native-select="true" hidden aria-label="外观适用版本"><option value="">全部版本</option></select>')
@@ -741,17 +726,19 @@
       + '<div class="cc-look-layout"><nav class="cc-look-nav" aria-label="外观分类" data-nav></nav>'
       + '<div class="cc-look-content"><nav class="cc-look-subbar" aria-label="外观子分类" data-subnav hidden></nav>'
       + '<header class="cc-look-results-header"><h3 tabindex="-1" data-title></h3>'
-      + '<p aria-live="polite" data-count></p></header><div data-results></div></div></div></div>'
+      + '<div class="cc-look-results-meta"><button type="button" class="cc-look-reset-chip" data-reset-inline hidden>重置筛选</button>'
+      + '<p aria-live="polite" data-count></p></div></header><div data-results></div></div></div></div>'
       + '<dialog class="cc-look-modal" data-detail aria-labelledby="cc-modal-title"></dialog></section>';
 
     const search = root.querySelector("[data-search]");
     const state = {
       ...data, root, categories, groups, placeholder: assetPath(catalog.placeholder), activeId: null, pendingCard: "",
-      category: all, group: "", region: "", sort: "default", withImage: false, queryTokens: [], clicked: "",
+      category: all, group: "", region: "", sort: "time-desc", withImage: false, queryTokens: [], clicked: "",
       visibleOrdered: [], brokenImages: new Set(), search,
       gallery: root.querySelector("[data-gallery]"), nav: root.querySelector("[data-nav]"),
       subnav: root.querySelector("[data-subnav]"),
       galleryTitle: root.querySelector("[data-title]"), summary: root.querySelector("[data-count]"),
+      resetInline: root.querySelector("[data-reset-inline]"),
       detail: root.querySelector("[data-detail]"), results: root.querySelector("[data-results]"),
       sortControl: root.querySelector("[data-sort]"),
       regionControl: root.querySelector("[data-region]"), hasImage: root.querySelector("[data-has-image]"),
@@ -770,8 +757,9 @@
       updateSearch();
       search.focus();
     });
+    state.resetInline?.addEventListener("click", () => resetFilters(state));
     state.sortControl.addEventListener("change", () => {
-      state.sort = state.sortControl.value || "default";
+      state.sort = state.sortControl.value || "time-desc";
       updateGallery(state);
     });
     state.regionControl.addEventListener("change", () => {

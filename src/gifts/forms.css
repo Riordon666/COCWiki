@@ -1,10 +1,10 @@
 /* Package Editor Drawer & Valuation Calibration — Modern Clash Style */
 .cf-form, .cf-settings {
-  --cf-rule: #e4e8f0;
-  --cf-ink: #172030;
-  --cf-soft: #5c667a;
-  --cf-paper: #ffffff;
-  --cf-tint: #f8fafc;
+  --cf-rule: #e2d7c2;
+  --cf-ink: #1a2130;
+  --cf-soft: #615849;
+  --cf-paper: #fffdf8;
+  --cf-tint: #f7f0e2;
   --cf-green: #16a34a;
   --cf-mono: "JetBrains Mono", "DIN Alternate", Consolas, ui-monospace, monospace;
   color: var(--cf-ink);
@@ -56,19 +56,19 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-left: 1px solid #cbd5e1;
+  border-left: 1.5px solid #d4c4a8;
   border-radius: 0;
   width: min(35rem, 100%);
   max-width: 100%;
   max-height: none;
   height: 100%;
   height: 100dvh;
-  background: #ffffff;
-  box-shadow: -12px 0 40px rgba(15, 23, 42, .18);
+  background: #fffdf8;
+  box-shadow: -12px 0 40px rgba(15, 23, 42, .22);
   overscroll-behavior: contain;
 }
 .cf-editor[open] { animation: cf-arrive .2s cubic-bezier(.2, .8, .2, 1); }
-.cf-editor::backdrop { background: rgba(15, 23, 42, .42); backdrop-filter: blur(2px); }
+.cf-editor::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px); }
 
 .cf-form { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .cf-editor-head {
@@ -76,23 +76,27 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 22px;
+  background: #f6efe0;
   border-bottom: 1px solid var(--cf-rule);
   flex: none;
 }
 .cf-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid var(--cf-rule);
-  border-radius: 8px;
-  background: var(--cf-tint);
-  color: #475569;
-  font-size: 1.375rem !important;
-  line-height: 1 !important;
-  font-weight: 400;
+  padding: 0;
+  border: 1px solid #d4c4a8;
+  border-radius: 9px;
+  background: #fffdf8;
+  color: #5b4d39;
+  transition: background .14s, border-color .14s, color .14s;
 }
 .cf-close:hover, .cf-plain:hover, .cf-add:hover, .cf-presets button:hover, .cf-resetbar button:hover {
-  border-color: #b8c4d6;
-  background: #f1f5f9;
+  border-color: #d9971d;
+  background: #fff7df;
+  color: #1a2130;
 }
 
 /* Clash Fortress Live Preview Banner */
@@ -171,8 +175,8 @@
   background: #ffffff;
   overflow: hidden;
 }
-.cf-stepper button { border: 0; background: transparent; padding: 0; width: 28px; height: 30px; font-weight: 700; color: #475569; }
-.cf-stepper button:hover { background: #eef2f7; color: #0f172a; }
+.cf-stepper button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; width: 28px; height: 30px; font-weight: 700; color: #5b4d39; }
+.cf-stepper button:hover { background: #f3ead8; color: #1a2130; }
 .cf-form .cf-stepper input[type="number"] {
   min-width: 0;
   flex: 1;
@@ -243,7 +247,7 @@
 
 .cf-editor-foot {
   border-top: 1px solid var(--cf-rule);
-  background: #f8fafc;
+  background: #f6efe0;
   padding: 12px 22px max(12px, env(safe-area-inset-bottom));
   flex: none;
 }
@@ -284,11 +288,11 @@
 .cf-settings-list { border-top: 1px solid var(--cf-rule); margin-top: 8px; }
 .cf-setting {
   display: grid;
-  grid-template-columns: minmax(126px, auto) minmax(24px, 1fr) 104px 20px;
+  grid-template-columns: minmax(126px, auto) minmax(24px, 1fr) 104px 22px;
   align-items: center;
   gap: 6px;
   min-height: 46px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #efe6d6;
 }
 .cf-setting-label { display: flex; align-items: center; gap: 6px; font-size: .9375rem; font-weight: 550; color: #1e293b; position: relative; white-space: nowrap; }
 .cf-setting.cf-changed .cf-setting-label::before {
@@ -306,7 +310,7 @@
 .cf-setting > label { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .cf-setting input[type="number"] { width: 58px; height: 34px; padding: 3px 6px; text-align: right; font-size: .9375rem; }
 .cf-setting small { font-size: .8125rem; white-space: nowrap; }
-.cf-single-reset { background: transparent; border: 0; border-radius: 5px; font-size: 1.125rem !important; padding: 0; color: #d97706 !important; }
+.cf-single-reset { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: transparent; border: 0; border-radius: 5px; font-size: 1.05rem !important; line-height: 1; padding: 0; color: #d97706 !important; }
 .cf-single-reset:disabled { visibility: hidden; }
 
 .cf-fold { border-bottom: 1px solid var(--cf-rule); }

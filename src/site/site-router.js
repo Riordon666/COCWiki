@@ -134,8 +134,6 @@
       else component.mount(root, id);
       mountedSections.add(section);
     }
-    const count = upgrade ? globalThis.COCWiki.directoryEntries(globalThis.COCCatalog).length : globalThis.COCCosmeticCatalog.items.length;
-    $('crest-sub').textContent = count + (upgrade ? ' 个升级条目' : ' 个外观条目');
   }
 
   async function renderRoute() {
@@ -163,8 +161,8 @@
       crest.hidden = module === 'gifts';
       if (wikiSection) {
         $('crest-icon').src = assetUrl(wikiSection === sections.upgrade ? 'assets/wiki/1000001.webp' : 'assets/wiki/28000001.webp');
-        $('crest-title').textContent = wikiSection.label;
-        $('crest-sub').textContent = wikiSection === sections.upgrade ? '国服 19.100.1' : '国服与国际服';
+        $('crest-title').textContent = '国服 19.100.1';
+        $('crest-sub').textContent = wikiSection === sections.upgrade ? '本地离线升级库' : '全站本地图鉴';
       } else if (module === 'progress') {
         $('crest-icon').src = assetUrl('assets/wiki/res-CommonOre.webp');
         $('crest-title').textContent = '纯本机测算';
@@ -214,6 +212,26 @@
     await renderRoute();
   }
 
+  function focusActiveSearch() {
+    let input = null;
+    if (current?.module === 'wiki') {
+      input = current.section === 'appearance'
+        ? document.querySelector('#wiki-appearance [data-search]')
+        : document.querySelector('#wiki-upgrade [data-wiki="search"]');
+    } else if (current?.module === 'progress') {
+      const res = $('pv-results');
+      if (res && !res.hidden) input = $('pv-search');
+    }
+    if (!input) return false;
+    const rect = input.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) {
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    input.focus({ preventScroll: true });
+    input.select?.();
+    return true;
+  }
+
   document.querySelector('.coc-wing-right')?.addEventListener('click', async e => {
     const btn = e.target.closest('[data-quick]');
     if (!btn) return;
@@ -226,18 +244,37 @@
       await goModule('gifts');
       globalThis.COCForms?.openTrial?.();
     } else if (action === 'wiki-search') {
-      await goModule('wiki', 'upgrade');
-      const input = document.querySelector('#wiki-upgrade [data-wiki="search"]');
-      if (input) {
-        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        input.focus({ preventScroll: true });
+      if (current?.module === 'wiki' && current.section === 'appearance') {
+        focusActiveSearch();
+        return;
       }
+      await goModule('wiki', 'upgrade');
+      focusActiveSearch();
     } else if (action === 'ores') {
       await goModule('progress');
       const res = $('pv-results');
       const target = res && !res.hidden ? $('pv-costs-section') : $('pv-json');
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  });
+
+  const scrollFab = $('coc-scroll-top');
+  const wingTopBtn = document.querySelector('.coc-wing-top');
+  scrollFab?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  const syncScrollIndicators = () => {
+    const y = window.scrollY || 0;
+    scrollFab?.classList.toggle('is-visible', y > 440);
+    wingTopBtn?.classList.toggle('is-scrolled', y > 220);
+  };
+  addEventListener('scroll', syncScrollIndicators, { passive: true });
+  syncScrollIndicators();
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (focusActiveSearch()) e.preventDefault();
   });
 
   addEventListener('hashchange', renderRoute);

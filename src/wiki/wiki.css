@@ -82,6 +82,11 @@
   color: #5b4827;
   font: 700 .75rem/1.25 var(--cw-mono);
 }
+.cw-card-meta {
+  text-align: center;
+  color: var(--cw-muted);
+  font: 600 .72rem/1.2 var(--cw-mono);
+}
 .cw-item-img, .cw-res-img { object-fit: contain; flex: none; }
 .cw-res-img { display: inline-block; vertical-align: middle; filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, .16)); }
 .cw-icon-fallback { display: inline-grid; place-items: center; max-width: 100%; color: #85714d; font-weight: 700; }
@@ -100,6 +105,77 @@
 .cw-rarity.r-legendary { background: #fef3c7; color: #9a4a03; border: 1px solid #f5b82e; }
 .cw-rarity.r-epic { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
 .cw-rarity.r-common { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+
+/* Detail Top Navigation Bar (Back + Prev/Next + Copy Link) */
+.cw-detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.cw-detail-topbar .cc-look-back {
+  margin-bottom: 0;
+}
+.cw-detail-nav {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cw-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  max-width: 185px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  border: 1.5px solid #d4b882;
+  background: linear-gradient(180deg, #fffdf8 0%, #f5ead3 100%);
+  color: #4c330d;
+  font-size: .82rem;
+  font-weight: 760;
+  box-shadow: 0 2px 0 #d8c295;
+  transition: border-color .14s, background .14s, transform .12s, color .14s;
+}
+.cw-step-btn span:not([aria-hidden]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-step-btn:hover {
+  border-color: #c88d1a;
+  background: linear-gradient(180deg, #fffdf8 0%, #fce8b6 100%);
+  transform: translateY(-1px);
+}
+.cw-step-btn.is-copy {
+  background: linear-gradient(180deg, #273850 0%, #172334 100%);
+  border-color: #dfa025;
+  color: #fef3c7;
+  box-shadow: 0 2px 0 #5b3305;
+}
+.cw-step-btn.is-copy:hover {
+  background: linear-gradient(180deg, #324867 0%, #1d2c42 100%);
+  border-color: #fbbf24;
+}
+.cw-step-btn.is-copy.is-copied {
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  border-color: #15803d;
+  color: #052e16;
+  box-shadow: 0 2px 0 #0a4c14;
+}
+
+.cw-merge-chip.is-link {
+  text-decoration: none;
+  transition: border-color .14s, background .14s, transform .12s;
+}
+.cw-merge-chip.is-link:hover {
+  border-color: #c88d1a;
+  background: #fff7df;
+  transform: translateY(-1px);
+}
 
 /* Razor-Sharp Dark Clash Fortress Spotlight Showcase Banner (Zero upscaled blur!) */
 .cw-entity-hero {
@@ -522,6 +598,9 @@
 .cw-cost-cell { white-space: nowrap; }
 
 @media (max-width: 767px) {
+  .cw-detail-topbar { flex-direction: column; align-items: stretch; }
+  .cw-detail-nav { justify-content: space-between; }
+  .cw-step-btn { flex: 1 1 auto; max-width: none; justify-content: center; }
   .cw-entity-hero { flex-direction: column; align-items: flex-start; gap: 12px; padding: 15px; }
   .cw-hero-icon { width: 76px; height: 76px; }
   .cw-hero-icon img { width: 64px; height: 64px; }
