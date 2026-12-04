@@ -202,6 +202,222 @@ body.cc-modal-open {
   cursor: pointer;
 }
 
+/* ─── Owned Cosmetics Lighting Strip ─── */
+.cc-own-bar {
+  margin-top: 12px;
+  border-radius: 14px;
+  border: 1.5px solid #dec9a0;
+  background: linear-gradient(125deg, #fffdf7 0%, #f8eed9 100%);
+  box-shadow: 0 2px 0 #e3d3b4, 0 6px 16px rgba(45, 34, 18, 0.05);
+  overflow: hidden;
+}
+.cc-own-bar[data-active="true"] {
+  border-color: #2e8b57;
+  background:
+    radial-gradient(circle at 92% 20%, rgba(251, 191, 36, 0.18), transparent 44%),
+    linear-gradient(120deg, #122826 0%, #17342f 56%, #1d2d3d 100%);
+  box-shadow: 0 3px 0 #0b1c19, 0 8px 20px rgba(10, 28, 22, 0.16);
+  color: #f0fdf4;
+}
+.cc-own-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+}
+.cc-own-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cc-own-copy strong {
+  font-size: 0.92rem;
+  font-weight: 820;
+  color: #2c200e;
+}
+.cc-own-copy span {
+  font-size: 0.79rem;
+  color: #6b583c;
+}
+.cc-own-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.cc-own-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cc-own-title-row strong {
+  font-size: 0.96rem;
+  font-weight: 840;
+  color: #fffbeb;
+}
+.cc-own-tag {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 0.74rem;
+  font-weight: 760;
+  padding: 1.5px 8px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+.cc-own-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cc-own-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1.5px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(134, 239, 172, 0.28);
+  font-size: 0.75rem;
+  color: #d1fae5;
+}
+.cc-own-chips b {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  color: #fde68a;
+  font-weight: 800;
+}
+.cc-own-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(9, 20, 18, 0.56);
+  border: 1px solid rgba(134, 239, 172, 0.32);
+}
+.cc-own-pill {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  font-weight: 720;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.cc-own-pill:hover { color: #ffffff; }
+.cc-own-pill[aria-pressed="true"] {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #052e16;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.cc-own-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.cc-own-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  border: 1.5px solid #d4b882;
+  background: #fffdf8;
+  color: #4c330d;
+  font-size: 0.82rem;
+  font-weight: 760;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+.cc-own-btn:hover { background: #fdf3dc; border-color: #c88d1a; }
+.cc-own-btn.is-primary {
+  border-color: #c68611;
+  background: linear-gradient(180deg, #ffe27a 0%, #df9d1b 100%);
+  color: #361d02;
+  box-shadow: 0 2px 0 #9a6209;
+}
+.cc-own-btn.is-primary:hover { filter: brightness(1.04); transform: translateY(-1px); }
+.cc-own-btn.is-gold {
+  background: rgba(251, 191, 36, 0.18);
+  border-color: rgba(251, 191, 36, 0.52);
+  color: #fef3c7;
+}
+.cc-own-btn.is-gold:hover { background: rgba(251, 191, 36, 0.3); color: #ffffff; }
+.cc-own-btn.is-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #e2e8f0;
+}
+.cc-own-btn.is-ghost:hover { background: rgba(239, 68, 68, 0.25); border-color: rgba(252, 165, 165, 0.55); color: #fecaca; }
+.cc-own-bar[data-active="true"] .cc-own-btn:not(.is-primary):not(.is-gold):not(.is-ghost) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(134, 239, 172, 0.34);
+  color: #e2f5ea;
+}
+.cc-own-bar[data-active="true"] .cc-own-btn:not(.is-primary):not(.is-gold):not(.is-ghost):hover {
+  background: rgba(134, 239, 172, 0.18);
+  border-color: rgba(134, 239, 172, 0.62);
+  color: #ffffff;
+}
+
+.cc-own-paste-box {
+  padding: 0 14px 12px;
+  display: grid;
+  gap: 8px;
+}
+.cc-own-paste-box[hidden] { display: none; }
+.cc-own-paste-box textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px solid #d4b882;
+  background: #ffffff;
+  color: #1c1917;
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 0.8rem;
+  resize: vertical;
+}
+.cc-own-paste-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cc-look .cc-own-status {
+  margin: 0;
+  padding: 7px 14px;
+  border-top: 1px solid rgba(180, 145, 80, 0.24);
+  background: rgba(22, 163, 74, 0.1);
+  color: #166534;
+  font-size: 0.8rem;
+  font-weight: 680;
+}
+.cc-own-bar[data-active="true"] .cc-own-status {
+  border-top-color: rgba(134, 239, 172, 0.22);
+  background: rgba(22, 163, 74, 0.22);
+  color: #bbf7d0;
+}
+.cc-look .cc-own-status.is-err {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.cc-own-bar[data-active="true"] .cc-own-status.is-err {
+  background: rgba(220, 38, 38, 0.26);
+  color: #fecaca;
+}
+
 /* ─── Two-Column Gallery Workspace (Desktop) ─── */
 .cc-look-layout {
   display: grid;
@@ -419,6 +635,72 @@ body.cc-modal-open {
 .cc-look-card[data-missing-card="true"]:focus-visible {
   opacity: 1;
   border-color: #c8a66a;
+}
+
+/* Lit Owned vs Unowned Card Contrast */
+.cc-look-card[data-owned="true"] {
+  border-color: #22c55e;
+  background: linear-gradient(180deg, #f3fff7 0%, #e7f9ec 100%);
+  box-shadow: 0 2px 0 #16a34a, 0 5px 14px rgba(22, 163, 74, 0.16);
+}
+.cc-look-card[data-owned="true"] .cc-look-media {
+  border-color: #86efac;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #ebfdf0 62%, #d1f4dc 100%);
+}
+.cc-look-card[data-owned="true"]:hover,
+.cc-look-card[data-owned="true"]:focus-visible {
+  border-color: #16a34a;
+  background: linear-gradient(180deg, #ffffff 0%, #dcfce7 100%);
+  box-shadow: 0 4px 0 #15803d, 0 10px 20px rgba(22, 163, 74, 0.22);
+}
+.cc-look-card[data-unowned="true"] {
+  border-color: #e6dcc8;
+  background: linear-gradient(180deg, #faf7f0 0%, #f1eadd 100%);
+}
+.cc-look-card[data-unowned="true"] .cc-look-media img {
+  filter: saturate(0.45) brightness(0.95) drop-shadow(0 3px 4px rgba(52, 33, 12, 0.14));
+  opacity: 0.82;
+}
+.cc-look-card[data-unowned="true"]:hover .cc-look-media img,
+.cc-look-card[data-unowned="true"]:focus-visible .cc-look-media img {
+  filter: saturate(1) brightness(1) drop-shadow(0 4px 5px rgba(52, 33, 12, 0.24));
+  opacity: 1;
+}
+.cc-owned-pill {
+  position: absolute;
+  inset-inline-end: 4px;
+  bottom: 4px;
+  z-index: 3;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  color: #ffffff;
+  font-size: 0.63rem;
+  font-weight: 820;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 5px rgba(5, 46, 22, 0.34);
+  pointer-events: none;
+}
+.cc-look-media[data-missing] .cc-owned-pill {
+  bottom: 24px;
+}
+.cc-look-badge.is-owned {
+  background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+  border-color: #4ade80;
+  color: #14532d;
+  font-weight: 820;
+}
+.cc-look-badge.is-unowned {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+.cc-look-badge.is-untrackable {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #64748b;
 }
 
 .cc-look-name {
@@ -1248,6 +1530,11 @@ body.cc-modal-open {
 
   .cc-look-results-header { padding-bottom: 8px; }
   .cc-look-results-header h3 { font-size: 1.12rem; }
+  .cc-own-bar-inner { padding: 10px 11px; gap: 9px; }
+  .cc-own-filter-group { width: 100%; justify-content: space-between; }
+  .cc-own-pill { flex: 1 1 auto; text-align: center; padding: 5px 6px; font-size: 0.76rem; }
+  .cc-own-actions { width: 100%; }
+  .cc-own-btn { flex: 1 1 auto; }
   .cc-look-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {calculate,parse,priceLevel} = require('../src/progress/progress-engine.js');
+const {calculate,parse,advanceSnapshot,priceLevel} = require('../src/progress/progress-engine.js');
 const D = 86400;
 const level = (level,seconds,costs={},th=1,stats={}) => ({level,seconds,costs,th,stats});
 const entity = (id,key,category,levels,more={}) => ({id,key,name:key,category,village:'home',levels,...more});
@@ -221,4 +221,72 @@ test('缺少导出列表只给已知小计，显式空列表才生成可用但�
   assert.ok(!empty.missingSections.includes('units'));assert.ok(!empty.missingSections.includes('heroes'));
   assert.equal(byGroup(empty,'unit').missingCount,1);assert.equal(byGroup(empty,'hero').missingCount,1);
   assert.equal(empty.researchSeconds,3*D);
+});
+
+test('实时推演 advanceSnapshot：递减在建倒计时、自动完工普通/超充/精工模块并保持原快照不可变', () => {
+  const charging = { ...cannon, supercharge: [
+    { ...level(1, 2 * D, { Gold: 300 }, 2), requiresLevel: 2 },
+    { ...level(2, 3 * D, { Gold: 600 }, 2), requiresLevel: 2 }
+  ]};
+  const seasonal = entity(1000097, '精工', 'seasonal', []);
+  const sType = entity(152000011, '类型', 'seasonalType', []);
+  const sMod = entity(151000033, '模块', 'seasonalModule', [level(1, 0), level(2, D, { Gold: 70 })]);
+  const c = fixture([charging, unit, seasonal, sType, sMod]);
+  const snap = base({
+    buildings: [
+      { data: home.id, lvl: 2 },
+      { data: 2, lvl: 1, timer: 100 },
+      { data: 2, lvl: 2, supercharge: 1, timer: 500 },
+      { data: 1000097, types: [{ data: sType.id, modules: [{ data: sMod.id, lvl: 1, timer: 200 }] }] }
+    ],
+    units: [{ data: 5, lvl: 1, timer: 1000 }]
+  });
+  const frozenBefore = JSON.stringify(snap);
+
+  // Clock skew / no elapsed time -> no-op
+  const noop = advanceSnapshot(snap, snap.timestamp - 50, c);
+  assert.equal(noop.elapsedSeconds, 0);
+  assert.deepEqual(noop.completed, []);
+
+  // After 300s: cannon lvl1->2 (100s) & seasonalModule lvl1->2 (200s) complete; supercharge (200s left) & unit (700s left) remain
+  const mid = advanceSnapshot(snap, snap.timestamp + 300, c);
+  assert.equal(JSON.stringify(snap), frozenBefore);
+  assert.equal(mid.elapsedSeconds, 300);
+  assert.equal(mid.completed.length, 2);
+  assert.equal(mid.completed[0].id, 2);
+  assert.equal(mid.completed[0].fromLevel, 1);
+  assert.equal(mid.completed[0].toLevel, 2);
+  assert.equal(mid.completed[1].id, sMod.id);
+  assert.equal(mid.completed[1].toLevel, 2);
+  assert.equal(mid.activeRemaining, 2);
+  const midRep = calculate(mid.data, c);
+  assert.equal(midRep.queue.length, 2);
+  // Wall-clock finishAt stays identical to export timestamp + original timer!
+  assert.equal(midRep.queue.find(q => q.id === 2).finishAt, snap.timestamp + 500);
+  assert.equal(midRep.queue.find(q => q.id === 5).finishAt, snap.timestamp + 1000);
+  assert.equal(midRep.queue.find(q => q.id === 5).seconds, 700);
+  assert.equal(byGroup(midRep, 'seasonalModule').seconds, 0);
+
+  // After 600s: supercharge also completes (1 -> 2, preserving base lvl=2)
+  const late = advanceSnapshot(snap, snap.timestamp + 600, c);
+  const scDone = late.completed.find(x => x.category === 'supercharge');
+  assert.ok(scDone);
+  assert.equal(scDone.fromLevel, 1);
+  assert.equal(scDone.toLevel, 2);
+  assert.equal(scDone.baseLevel, 2);
+  const lateRep = calculate(late.data, c);
+  // Second cannon finished supercharge 1->2 (0s left); first cannon leveled 1->2 and unlocked 5d of supercharge!
+  const scRows = lateRep.rows.filter(r => r.category === 'supercharge');
+  assert.equal(scRows.some(r => r.level === 2 && r.seconds === 0 && r.complete), true);
+  assert.equal(byGroup(lateRep, 'supercharge').seconds, 5 * D);
+  assert.equal(lateRep.queue.length, 1);
+  assert.equal(lateRep.queue[0].id, 5);
+  assert.equal(lateRep.queue[0].seconds, 400);
+
+  // Ambiguous pending timer clamps to 0 without fabricating level
+  const ambigSnap = base({ buildings: [{ data: home.id, lvl: 2 }, { data: 2, lvl: 2, timer: 50 }] });
+  const ambigAdv = advanceSnapshot(ambigSnap, ambigSnap.timestamp + 200, c);
+  assert.equal(ambigAdv.completed.length, 0);
+  assert.equal(ambigAdv.data.buildings[1].lvl, 2);
+  assert.equal(ambigAdv.data.buildings[1].timer, 0);
 });

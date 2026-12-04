@@ -8,7 +8,9 @@
   const names = { gifts: '礼包性价比', wiki: '国服 Wiki', progress: '村庄进度' };
   const sections = {
     upgrade: { label: '升级图鉴', root: 'wiki-upgrade', summary: '建筑、兵种与装备的升级数据' },
-    appearance: { label: '外观图鉴', root: 'wiki-appearance', summary: '英雄皮肤、村庄场景与其他装扮' }
+    appearance: { label: '外观图鉴', root: 'wiki-appearance', summary: '英雄皮肤、村庄场景与其他装扮' },
+    items: { label: '道具图鉴', root: 'wiki-items', summary: '魔法物品、零食、资源与机制速查' },
+    upcoming: { label: '未来前瞻', root: 'wiki-upcoming', summary: '未实装客户端索引、预埋配置与前瞻追踪' }
   };
   const resources = new Map();
   const initialization = new Map();
@@ -74,7 +76,10 @@
     }
 
     if (section === 'appearance') {
-      await Promise.all([load('data/cosmetics.js'), load('src/wiki/cosmetics.css')]);
+      await Promise.all([
+        load('data/cosmetics.js'), load('data/cosmetics-game-ids.js'), load('src/wiki/cosmetics.css'),
+        load('src/progress/progress-engine.js')
+      ]);
       await load('src/wiki/cosmetics.js');
       if (!globalThis.COCCosmetics?.mount || !Array.isArray(globalThis.COCCosmeticCatalog?.items)) {
         throw new Error('外观图鉴数据未就绪');
@@ -82,10 +87,28 @@
       return;
     }
 
+    if (section === 'items') {
+      await Promise.all([load('data/items.js'), load('src/wiki/cosmetics.css'), load('src/wiki/items.css')]);
+      await load('src/wiki/items.js');
+      if (!globalThis.COCItems?.mount || !Array.isArray(globalThis.COCItemsCatalog?.tables)) {
+        throw new Error('道具图鉴数据未就绪');
+      }
+      return;
+    }
+
+    if (section === 'upcoming') {
+      await Promise.all([load('data/upcoming.js'), load('src/wiki/cosmetics.css'), load('src/wiki/upcoming.css')]);
+      await load('src/wiki/upcoming.js');
+      if (!globalThis.COCUpcoming?.mount || !Array.isArray(globalThis.COCUpcomingCatalog?.items)) {
+        throw new Error('未来前瞻数据未就绪');
+      }
+      return;
+    }
+
     const view = module === 'wiki' ? 'src/wiki/wiki' : 'src/progress/progress-view';
     const [catalog] = await Promise.all([
       loadUpgradeCatalog(), load('src/progress/progress-engine.js'), load(view + '.css'),
-      ...(module === 'wiki' ? [load('src/wiki/cosmetics.css')] : [])
+      ...(module === 'wiki' ? [load('src/wiki/cosmetics.css'), load('data/temp-troops.js'), load('data/crafted-defenses.js'), load('data/super-troops.js'), load('data/temp-extras.js'), load('data/wiki-releases.js')] : [])
     ]);
     await load(view + '.js');
     const component = module === 'wiki' ? globalThis.COCWiki : globalThis.COCVillage;
@@ -120,17 +143,17 @@
   }
 
   function showWiki({ section, id }) {
-    const upgrade = section === 'upgrade';
     for (const [name, config] of Object.entries(sections)) $(config.root).hidden = name !== section;
     for (const link of document.querySelectorAll('[data-wiki-section]')) {
       if (link.dataset.wikiSection === section) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const component = upgrade ? globalThis.COCWiki : globalThis.COCCosmetics;
+    const components = { upgrade: globalThis.COCWiki, appearance: globalThis.COCCosmetics, items: globalThis.COCItems, upcoming: globalThis.COCUpcoming };
+    const component = components[section];
     const root = $(sections[section].root);
     if (mountedSections.has(section)) component.navigate(id);
     else {
-      if (upgrade) component.mount(root, globalThis.COCCatalog, id);
+      if (section === 'upgrade') component.mount(root, globalThis.COCCatalog, id);
       else component.mount(root, id);
       mountedSections.add(section);
     }
@@ -141,11 +164,13 @@
     const { hash, module, key, section } = route;
     const ticket = ++turn;
     const different = current?.key !== key;
-    current = route;
-    const wikiSection = sections[section];
-    if (different && module !== 'gifts') {
+    if (different) {
+      if (current?.section === 'items') globalThis.COCItems?.navigate('');
+      if (current?.section === 'appearance') globalThis.COCCosmetics?.navigate('');
       for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     }
+    current = route;
+    const wikiSection = sections[section];
     if (module !== 'gifts' && $('side').classList.contains('open')) $('close-side').click();
     document.documentElement.dataset.module = module;
     document.title = (wikiSection?.label || names[module]) + ' · 部落冲突国服工具站';
@@ -160,9 +185,15 @@
     if (crest) {
       crest.hidden = module === 'gifts';
       if (wikiSection) {
-        $('crest-icon').src = assetUrl(wikiSection === sections.upgrade ? 'assets/wiki/1000001.webp' : 'assets/wiki/28000001.webp');
-        $('crest-title').textContent = '国服 19.100.1';
-        $('crest-sub').textContent = wikiSection === sections.upgrade ? '本地离线升级库' : '全站本地图鉴';
+        const crestInfo = {
+          upgrade: ['assets/wiki/1000001.webp', '国服 19.100.1', '本地离线升级库'],
+          appearance: ['assets/wiki/28000001.webp', '国服 19.100.1', '全站本地图鉴'],
+          items: ['assets/icons/book-everything.png', '国际服 19.32.4', '含国服专属道具'],
+          upcoming: ['assets/wiki/106000063.webp', '国际服 19.32.4', '拆包与前瞻追踪']
+        }[section];
+        $('crest-icon').src = assetUrl(crestInfo[0]);
+        $('crest-title').textContent = crestInfo[1];
+        $('crest-sub').textContent = crestInfo[2];
       } else if (module === 'progress') {
         $('crest-icon').src = assetUrl('assets/wiki/res-CommonOre.webp');
         $('crest-title').textContent = '纯本机测算';
@@ -215,9 +246,8 @@
   function focusActiveSearch() {
     let input = null;
     if (current?.module === 'wiki') {
-      input = current.section === 'appearance'
-        ? document.querySelector('#wiki-appearance [data-search]')
-        : document.querySelector('#wiki-upgrade [data-wiki="search"]');
+      const search = { upgrade: '[data-wiki="search"]', appearance: '[data-search]', items: '[data-items="search"]', upcoming: '[data-upcoming="search"]' };
+      input = $(sections[current.section].root).querySelector(search[current.section]);
     } else if (current?.module === 'progress') {
       const res = $('pv-results');
       if (res && !res.hidden) input = $('pv-search');
@@ -244,7 +274,7 @@
       await goModule('gifts');
       globalThis.COCForms?.openTrial?.();
     } else if (action === 'wiki-search') {
-      if (current?.module === 'wiki' && current.section === 'appearance') {
+      if (current?.module === 'wiki' && current.section !== 'upgrade') {
         focusActiveSearch();
         return;
       }

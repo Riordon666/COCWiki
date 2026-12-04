@@ -274,3 +274,267 @@ test('分享链接沿用升级目录分组顺序，方向键只在当前可见�
   assert.equal(pressRight(), true);
   assert.equal(ctx.location.hash, '#wiki/upgrade/' + cards[index + 1]);
 });
+
+test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与村庄进度计算', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const site = path.join(__dirname, '..');
+  const beforeCount = catalog.entities.length;
+
+  const sandbox = {
+    document: Object.assign(new EventTarget(), { activeElement: null }),
+    window: { scrollTo() {} },
+    requestAnimationFrame() {},
+    location: { hash: '#wiki/upgrade' },
+    history: { replaceState(state, _, url) { this.state = state; if (url) sandbox.location.hash = url; } },
+    addEventListener() {},
+    COCProgress: { priceLevel },
+    COCGoldPass: { get: () => 0 },
+    COCCatalog: catalog
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/temp-troops.js'), 'utf8'), sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/wiki-releases.js'), 'utf8'), sandbox);
+  const bundle = sandbox.COCTempTroops;
+  assert.ok(bundle && Array.isArray(bundle.items) && bundle.items.length === 31);
+
+  const releases = sandbox.COCWikiReleases;
+  for (const entity of wiki.directoryEntries(catalog)) {
+    assert.match(releases[String(entity.id)] || '', /^\d{4}-\d{2}(?:-\d{2})?$/, '缺少实装日期: ' + entity.id + ' ' + entity.name);
+  }
+
+  const heroic = byId.get(26000153);
+  assert.ok(heroic && heroic.name === '英勇法术' && heroic.category === 'spell');
+  assert.equal(heroic.levels.length, 4);
+  assert.equal(heroic.levels[0].th, 17);
+  assert.equal(heroic.levels.at(-1).costs.Elixir, 32000000);
+  assert.equal(heroic.levels.at(-1).stats.ShieldProtectionPercent, 40);
+  const heroicImg = fs.readFileSync(path.join(site, 'assets/wiki/26000153.webp'));
+  assert.ok(heroicImg.length > 20 && heroicImg.toString('ascii', 0, 4) === 'RIFF' && heroicImg.toString('ascii', 8, 12) === 'WEBP');
+
+  const frostYeti = bundle.items.find(item => item.id === 'temp-frost-yeti');
+  assert.ok(frostYeti, '应收录冰霜大雪怪');
+  assert.equal(frostYeti.globalId, 4000208);
+  assert.equal(frostYeti.category, 'tempUnit');
+  assert.equal(frostYeti.levels.length, 19);
+  assert.equal(frostYeti.levels[0].stats.Hitpoints, 1800);
+  assert.equal(frostYeti.levels[0].stats.Speed, 15);
+  assert.equal(frostYeti.levels.at(-1).stats.Hitpoints, 8900);
+  assert.equal(frostYeti.levels.at(-1).stats.DPS, 355);
+  assert.equal(frostYeti.summon.levels.length, 19);
+  assert.equal(frostYeti.summon.levels.at(-1).damageDefense, 840);
+  assert.equal(frostYeti.summon.levels.at(-1).freezeTime, '6.5s');
+
+  const cookie = bundle.items.find(item => item.id === 'temp-cookie-pekka');
+  assert.ok(cookie && cookie.globalId === 4000118 && cookie.levels.length === 13);
+  assert.equal(cookie.levels.at(-1).stats.Hitpoints, 3200);
+  assert.equal(cookie.levels.at(-1).stats.DPS, 11600);
+
+  const bashBuck = bundle.items.find(item => item.id === 'temp-bash-buck');
+  assert.ok(bashBuck && bashBuck.globalId === 4000210 && bashBuck.levels.length === 19);
+  assert.equal(bashBuck.levels.at(-1).stats.Hitpoints, 9150);
+  assert.equal(bashBuck.summon.levels.at(-1).hp, 2680);
+
+  for (const item of bundle.items) {
+    assert.ok(item.icon && item.art, item.id + ' 应具备头像与立绘');
+    for (const rel of [item.icon, item.art]) {
+      assert.match(rel, /^assets\/wiki\/[\w/-]+\.webp$/);
+      const bytes = fs.readFileSync(path.join(site, rel));
+      assert.ok(bytes.length > 20 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP', rel);
+    }
+  }
+
+  const nodes = new Map();
+  const makeNode = () => Object.assign(new EventTarget(), {
+    value: '', innerHTML: '', textContent: '', hidden: false, disabled: false, scrollTop: 0,
+    closest() { return null; }, contains() { return false; }, querySelector() { return null; }, querySelectorAll() { return []; },
+    prepend() {}, append() {}, replaceChildren() {}, getClientRects() { return []; }, scrollIntoView() {}, focus() {}
+  });
+  const container = Object.assign(makeNode(), {
+    querySelector(sel) {
+      if (!nodes.has(sel)) nodes.set(sel, makeNode());
+      return nodes.get(sel);
+    }
+  });
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/wiki.js'), 'utf8'), sandbox);
+  sandbox.COCWiki.mount(container, catalog, '');
+
+  assert.equal(catalog.entities.length, beforeCount, '不应修改常驻 COCCatalog.entities');
+  assert.match(nodes.get('[data-wiki="cats"]').innerHTML, /data-cat="tempUnit"[\s\S]*?限时兵种/);
+  assert.match(nodes.get('[data-wiki="results"]').innerHTML, /data-entity="temp-frost-yeti"/);
+
+  const searchEv = new Event('input');
+  Object.defineProperty(searchEv, 'target', { value: { dataset: { wiki: 'search' }, value: '寒冰雪怪' } });
+  container.dispatchEvent(searchEv);
+  const foundIds = Array.from(nodes.get('[data-wiki="results"]').innerHTML.matchAll(/data-entity="([^"]+)"/g), m => m[1]);
+  assert.deepEqual(foundIds, ['temp-frost-yeti']);
+
+  sandbox.COCWiki.navigate('temp-frost-yeti');
+  const detailHead = nodes.get('[data-wiki="detail-head"]').innerHTML;
+  const detailBody = nodes.get('[data-wiki="detail-body"]').innerHTML;
+  assert.match(detailHead, /冰霜大雪怪/);
+  assert.match(detailHead, /随大本同步/);
+  assert.match(detailBody, /cw-temp-showcase/);
+  assert.match(detailBody, /cw-summon-section/);
+  assert.match(detailBody, /小冰怪/);
+  assert.doesNotMatch(detailBody, /cw-range-total/);
+
+  // Verify release-time sorting (time-desc puts 2027-02 Bash Buck & 2026-12-09 Blizzard Axe ahead of 2012 launch items)
+  sandbox.COCWiki.navigate('');
+  const clearEv = new Event('click');
+  Object.defineProperty(clearEv, 'target', { value: { closest: sel => sel === '[data-wiki="clear"]' ? {} : null } });
+  container.dispatchEvent(clearEv);
+  const sortDesc = new Event('change');
+  Object.defineProperty(sortDesc, 'target', { value: { dataset: { wiki: 'sort' }, value: 'time-desc' } });
+  container.dispatchEvent(sortDesc);
+  const descIds = Array.from(nodes.get('[data-wiki="results"]').innerHTML.matchAll(/data-entity="([^"]+)"/g), m => m[1]);
+  assert.equal(descIds[0], 'temp-bash-buck');
+  assert.equal(descIds[1], '106000063');
+  assert.equal(descIds[2], 'temp-frost-yeti');
+
+  const sortAsc = new Event('change');
+  Object.defineProperty(sortAsc, 'target', { value: { dataset: { wiki: 'sort' }, value: 'time-asc' } });
+  container.dispatchEvent(sortAsc);
+  const ascIds = Array.from(nodes.get('[data-wiki="results"]').innerHTML.matchAll(/data-entity="([^"]+)"/g), m => m[1]);
+  assert.equal(ascIds.at(-1), 'temp-bash-buck');
+  assert.match(releases[ascIds[0]] || '', /^2012-08-02$/);
+});
+
+test('未来前瞻独立模块收录第四种矿石索引与未实装情报，支持搜索与分类筛选', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const site = path.join(__dirname, '..');
+  const sandbox = { document: new EventTarget(), addEventListener() {} };
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/upcoming.js'), 'utf8'), sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/upcoming.js'), 'utf8'), sandbox);
+
+  const items = sandbox.COCUpcomingCatalog.items;
+  assert.ok(items.length >= 8);
+  const ore = items.find(i => i.id === 'upcoming-fourth-ore');
+  assert.ok(ore && ore.art === '' && /herogear_resource_special3/.test(ore.english));
+  for (const item of items) {
+    if (!item.art) continue;
+    assert.match(item.art, /^assets\/[\w/-]+\.webp$/);
+    const bytes = fs.readFileSync(path.join(site, item.art));
+    assert.ok(bytes.length > 20 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP', item.art);
+  }
+
+  const nodes = new Map();
+  const makeNode = () => Object.assign(new EventTarget(), {
+    value: '', innerHTML: '', textContent: '', hidden: false,
+    closest() { return null; }, focus() {}
+  });
+  const root = Object.assign(makeNode(), {
+    querySelector(sel) {
+      if (!nodes.has(sel)) nodes.set(sel, makeNode());
+      return nodes.get(sel);
+    }
+  });
+  sandbox.COCUpcoming.mount(root);
+  const listNode = nodes.get('[data-upcoming="list"]');
+  assert.equal(Array.from(listNode.innerHTML.matchAll(/data-upcoming-id="/g)).length, items.length);
+  assert.match(listNode.innerHTML, /第四种装备矿石/);
+
+  const searchEv = new Event('input');
+  Object.defineProperty(searchEv, 'target', { value: { dataset: { upcoming: 'search' }, value: '矿石' } });
+  root.dispatchEvent(searchEv);
+  assert.match(listNode.innerHTML, /upcoming-fourth-ore/);
+  assert.doesNotMatch(listNode.innerHTML, /upcoming-lny27-cosmetics/);
+});
+
+test('历期精工防御独立分片收录全部 5 期 15 座（每期 3 座为一套），且不污染常驻目录与村庄进度', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const site = path.join(__dirname, '..');
+  const beforeCount = catalog.entities.length;
+
+  const sandbox = {
+    document: Object.assign(new EventTarget(), { activeElement: null }),
+    window: { scrollTo() {} },
+    requestAnimationFrame() {},
+    location: { hash: '#wiki/upgrade' },
+    history: { replaceState(state, _, url) { this.state = state; if (url) sandbox.location.hash = url; } },
+    addEventListener() {},
+    COCProgress: { priceLevel },
+    COCGoldPass: { get: () => 0 },
+    COCCatalog: catalog
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/crafted-defenses.js'), 'utf8'), sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/wiki-icons.js'), 'utf8'), sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/wiki-releases.js'), 'utf8'), sandbox);
+
+  const bundle = sandbox.COCCraftedDefenses;
+  assert.ok(bundle && Array.isArray(bundle.phases) && bundle.phases.length === 5);
+  for (const ph of bundle.phases) {
+    assert.equal(ph.ids.length, 3, ph.title + ' 应正好包含 3 座精工防御');
+    for (const id of ph.ids) {
+      const iconRel = sandbox.COCWikiIcons.entities[String(id)];
+      assert.match(iconRel || '', /^assets\/wiki\/\d+\.webp$/, '缺少精工防御图标: ' + id);
+      const bytes = fs.readFileSync(path.join(site, iconRel));
+      assert.ok(bytes.length > 20 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP', iconRel);
+    }
+  }
+  const extraTypes = bundle.entities.filter(e => e.category === 'seasonalType');
+  const extraMods = bundle.entities.filter(e => e.category === 'seasonalModule');
+  assert.equal(extraTypes.length, 12);
+  assert.equal(extraMods.length, 36);
+  for (const mod of extraMods) assert.equal(mod.levels.length, 10, mod.name + ' 应有 10 级数据');
+
+  const nodes = new Map();
+  const makeNode = () => Object.assign(new EventTarget(), {
+    value: '', innerHTML: '', textContent: '', hidden: false, disabled: false, scrollTop: 0,
+    closest() { return null; }, contains() { return false; }, querySelector() { return null; }, querySelectorAll() { return []; },
+    prepend() {}, append() {}, replaceChildren() {}, getClientRects() { return []; }, scrollIntoView() {}, focus() {}
+  });
+  const container = Object.assign(makeNode(), {
+    querySelector(sel) {
+      if (!nodes.has(sel)) nodes.set(sel, makeNode());
+      return nodes.get(sel);
+    }
+  });
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/wiki.js'), 'utf8'), sandbox);
+  sandbox.COCWiki.mount(container, catalog, '');
+
+  assert.equal(catalog.entities.length, beforeCount, '不应修改常驻 COCCatalog.entities');
+  const results = nodes.get('[data-wiki="results"]');
+  for (const ph of [1, 2, 3, 4, 5]) {
+    assert.match(results.innerHTML, new RegExp('data-crafted-phase="' + ph + '"'), '目录应按期展示第 ' + ph + ' 期');
+  }
+
+  // Search by Phase 1 and Phase 5 returns exact 3-defense sets
+  const search = q => {
+    const ev = new Event('input');
+    Object.defineProperty(ev, 'target', { value: { dataset: { wiki: 'search' }, value: q } });
+    container.dispatchEvent(ev);
+    return Array.from(results.innerHTML.matchAll(/data-entity="([^"]+)"/g), m => m[1]);
+  };
+  assert.deepEqual(search('第1期'), ['152000000', '152000003', '152000004']);
+  assert.deepEqual(search('第5期'), ['152000014', '152000015', '152000016']);
+  search('');
+
+  // Crafting Station detail shows all 5 phases x 3 = 15 defense links
+  sandbox.COCWiki.navigate('1000097');
+  const stationBody = nodes.get('[data-wiki="detail-body"]').innerHTML;
+  const stationLinks = Array.from(stationBody.matchAll(/data-module-id="(\d+)"/g), m => m[1]);
+  assert.equal(stationLinks.length, 15);
+  assert.match(stationBody, /第 1 期/);
+  assert.match(stationBody, /第 5 期/);
+
+  // Phase 1 Hook Tower & Phase 5 Rocket Artillery render full 3-module x 10-level tables + same-phase partner bar
+  sandbox.COCWiki.navigate('152000000');
+  const hookBody = nodes.get('[data-wiki="detail-body"]').innerHTML;
+  assert.match(hookBody, /cw-crafted-banner/);
+  assert.match(hookBody, /旋转喷火器/);
+  assert.match(hookBody, /碎岩迫击炮/);
+  assert.match(hookBody, /击晕时间/);
+  assert.match(hookBody, /Lv\.10/);
+
+  sandbox.COCWiki.navigate('152000014');
+  const rocketBody = nodes.get('[data-wiki="detail-body"]').innerHTML;
+  assert.match(rocketBody, /迷你亡灵巢穴/);
+  assert.match(rocketBody, /哥布林发射器/);
+  assert.match(rocketBody, /cw-range-total/);
+  assert.match(rocketBody, /Lv\.10/);
+});

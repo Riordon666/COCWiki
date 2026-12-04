@@ -116,10 +116,17 @@
     if (pct >= 45) return 't-mid';
     return 't-low';
   }
+  const clipIconSVG = '<svg class="pv-clip-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">' +
+    '<rect x="5" y="4" width="10" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M7.5 4V3a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1" stroke="currentColor" stroke-width="1.8"/>' +
+    '<path d="M8 9.5h4M8 12.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+
+  const itemCount = rows => rows.reduce((sum, row) => sum + (row.count ?? 1), 0);
   function storageKey(tag) { return prefix + encodeURIComponent(tag.trim().toUpperCase()); }
-  let currentReport = null;
+  let currentReport = null, refreshAdvice;
 
   function getBookAdvice() {
+    refreshAdvice?.();
     const result = {};
     const keys = { building: 'buildingBook', hero: 'heroBook', fighting: 'fightingBook', spell: 'spellBook' };
     for (const [source, kind] of Object.entries(keys)) {
@@ -150,18 +157,20 @@
               '<button type="button" class="pv-btn" data-do="load">载入</button>' +
               '<button type="button" class="pv-btn pv-btn-danger" data-do="forget">删除</button>' +
             '</div>' +
+            '<button type="button" data-do="clipboard-top" class="pv-btn pv-btn-clip" title="一键读取剪贴板中的游戏导出 JSON">' + clipIconSVG + '<span>剪贴板更新</span></button>' +
             '<button type="button" data-do="save" class="pv-save clash-btn" disabled>保存当前村庄到本机</button>' +
           '</div>' +
         '</div>' +
         '<details class="pv-import" open>' +
-          '<summary><span>导入 / 更换村庄 JSON</span><small>支持直接粘贴或选取 .json / .txt 文件</small></summary>' +
+          '<summary><span>导入 / 更换村庄 JSON</span><small>支持一键读取剪贴板、直接粘贴或选取 .json / .txt 文件</small></summary>' +
           '<div class="pv-entry">' +
             '<label for="pv-json" class="pv-sr-only">村庄 JSON</label>' +
             '<textarea id="pv-json" rows="4" spellcheck="false" placeholder="在此粘贴从国服游戏「设置 → 更多设置 → 数据导出」复制的完整 JSON…"></textarea>' +
             '<div class="pv-actions">' +
-              '<button type="button" class="clash-btn" data-do="compute">立即计算进度</button>' +
+              '<button type="button" class="clash-btn pv-clip-primary" data-do="clipboard">' + clipIconSVG + '<span>一键从剪贴板导入</span></button>' +
+              '<button type="button" class="secondary-btn" data-do="compute">计算粘贴内容</button>' +
               '<button type="button" class="secondary-btn" data-do="file">从本地文件导入 (.json / .txt)</button>' +
-              '<span class="pv-privacy-note">所有解析完全在浏览器本地完成，不会上传任何账号数据</span>' +
+              '<span class="pv-privacy-note">本页临时使用 · 与外观图鉴联动 · 点保存才记在本机</span>' +
               '<input type="file" accept=".json,.txt,application/json,text/plain" id="pv-file" hidden>' +
             '</div>' +
           '</div>' +
@@ -178,6 +187,13 @@
             '</div>' +
           '</div>' +
           '<div class="pv-controls">' +
+            '<div class="pv-mode-wrap">' +
+              '<span class="pv-ctrl-label">统计基准</span>' +
+              '<div class="pv-mode-switch" role="group" aria-label="进度统计基准">' +
+                '<button type="button" data-time-mode="live" aria-pressed="true" title="按当前时间自动扣减在建倒计时并将已完工项目升 1 级">实时推演</button>' +
+                '<button type="button" data-time-mode="snapshot" aria-pressed="false" title="冻结在游戏导出时刻的原始状态">导出快照</button>' +
+              '</div>' +
+            '</div>' +
             '<label><span>计算目标</span><select id="pv-target"><option value="current">满当前大本</option><option value="max">满 19 本 / 最高夜本</option></select></label>' +
             '<label><span>家乡工人</span><select id="pv-builders">' + [1, 2, 3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + (n === 7 ? '7 工人（专属包月）' : n + ' 工人') + '</option>').join('') + '</select></label>' +
             '<label class="pv-check"><input type="checkbox" id="pv-helpers"><span>按帮手每日满额估算</span></label>' +
@@ -192,7 +208,8 @@
           '<div id="pv-groups"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-queue-section">' +
-          '<div class="pv-block-head"><h3>正在升级队列</h3><p>工期统计固定在导出时刻；预计完工时间由导出时间与剩余秒数推算</p></div>' +
+          '<div class="pv-block-head"><div><h3>正在升级队列</h3><p id="pv-queue-desc">按当前时间自动扣减在建倒计时，已完工项目自动计入升级完成</p></div></div>' +
+          '<div id="pv-completed"></div>' +
           '<div id="pv-queue"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-costs-section">' +
@@ -227,7 +244,9 @@
     const field = key => find('#pv-' + key);
     const btn = key => find('[data-do="' + key + '"]');
     const entry = find('.pv-import');
-    let snapshot = null, report = null, inventory = {}, page = 0, confirmDelete = null, clockTimer;
+    let snapshot = null, effectiveSnapshot = null, liveAdvance = null, report = null, inventory = {}, page = 0, confirmDelete = null, clockTimer;
+    let timeMode = 'live';
+    let lastComputeAt = 0, importSequence = 0;
 
     function message(text, error = false) {
       field('message').textContent = text;
@@ -260,35 +279,130 @@
         inventory
       };
     }
-    function accept(raw, collapse) {
+    function syncModeButtons() {
+      const hasTs = snapshot?.timestamp != null;
+      const activeMode = hasTs ? timeMode : 'snapshot';
+      for (const b of root.querySelectorAll('[data-time-mode]')) {
+        const mode = b.dataset.timeMode;
+        b.setAttribute('aria-pressed', String(mode === activeMode));
+        b.disabled = mode === 'live' && !hasTs;
+      }
+    }
+    function computeWithMode(baseSnap, opts) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      lastComputeAt = nowSec;
+      const canLive = timeMode === 'live' && baseSnap.timestamp != null && typeof COCProgress.advanceSnapshot === 'function';
+      if (canLive) {
+        const adv = COCProgress.advanceSnapshot(baseSnap, nowSec, catalog);
+        return {
+          effective: adv.data,
+          advance: adv,
+          computed: COCProgress.calculate(adv.data, catalog, opts)
+        };
+      }
+      return {
+        effective: baseSnap,
+        advance: null,
+        computed: COCProgress.calculate(baseSnap, catalog, opts)
+      };
+    }
+    function resetView(text, error = false) {
+      importSequence++;
+      snapshot = effectiveSnapshot = liveAdvance = report = currentReport = null;
+      inventory = {}; page = 0;
+      field('json').value = '';
+      field('results').hidden = true;
+      btn('save').disabled = true;
+      const pip = document.getElementById('dock-village-pip');
+      if (pip) { pip.hidden = true; pip.textContent = ''; }
+      entry.open = true;
+      accounts('', true);
+      syncModeButtons();
+      message(text, error);
+    }
+    function accept(raw, collapse, { syncStore = true, statusText = '' } = {}) {
+      importSequence++;
       const next = COCProgress.parse(raw);
-      const computed = COCProgress.calculate(next, catalog, { ...options(), inventory: {} });
-      snapshot = next; report = computed; currentReport = computed; inventory = {}; page = 0;
+      const { effective, advance, computed } = computeWithMode(next, { ...options(), inventory: {} });
+      snapshot = next; effectiveSnapshot = effective; liveAdvance = advance;
+      report = computed; currentReport = computed; inventory = {}; page = 0;
       field('group').value = ''; field('search').value = '';
       field('results').hidden = false;
       btn('save').disabled = !snapshot.tag;
       accounts(snapshot.tag ? storageKey(snapshot.tag) : '', true);
       if (collapse) entry.open = false;
+      if (syncStore) {
+        try { globalThis.COCVillageStore?.set(typeof raw === 'string' ? raw : next, { source: 'progress' }); }
+        catch { /* Storage may be restricted. */ }
+      }
       render();
-      message('村庄数据已载入 · 当前结果以导出时刻为准。');
+      if (statusText) {
+        message(statusText);
+      } else if (liveAdvance && liveAdvance.elapsedSeconds > 0) {
+        const completed = itemCount(liveAdvance.completed);
+        const doneNote = completed ? ' · 期间预计已完工 ' + completed + ' 项' : '';
+        message('村庄数据已载入 · 已按当前时间自动推演' + doneNote + '（并已同步点亮外观图鉴）。');
+      } else {
+        message('村庄数据已载入 · 已同步点亮外观图鉴。');
+      }
     }
     function applyInput(collapse = true) {
       try { accept(field('json').value, collapse); }
       catch (error) { message('无法导入：' + error.message + (snapshot ? '。下方仍显示上次成功导入的村庄。' : ''), true); }
     }
-    function refresh() {
+    async function importFromClipboard() {
+      const store = globalThis.COCVillageStore;
+      if (!store?.readClipboardText) {
+        entry.open = true;
+        field('json').focus();
+        message('请直接按 Ctrl+V 或长按粘贴游戏导出的村庄 JSON。', true);
+        return;
+      }
+      const sequence = ++importSequence;
+      const res = await store.readClipboardText();
+      if (sequence !== importSequence) return;
+      if (!res.ok) {
+        entry.open = true;
+        field('json').focus();
+        message(res.message, true);
+        return;
+      }
+      try {
+        field('json').value = res.text;
+        accept(res.text, true);
+      } catch (error) {
+        entry.open = true;
+        field('json').focus();
+        message('剪贴板内容无法导入：' + error.message, true);
+      }
+    }
+    function refresh(preserveUi = false) {
       if (!snapshot) return;
       try {
-        report = COCProgress.calculate(snapshot, catalog, options());
-        currentReport = report; page = 0; render();
+        const { effective, advance, computed } = computeWithMode(snapshot, options());
+        const costsUnchanged = preserveUi && JSON.stringify(report.costs) === JSON.stringify(computed.costs) &&
+          report.targetTownHall === computed.targetTownHall && report.targetBuilderHall === computed.targetBuilderHall;
+        effectiveSnapshot = effective; liveAdvance = advance;
+        report = computed; currentReport = computed;
+        if (!preserveUi) page = 0;
+        render(costsUnchanged, preserveUi);
       } catch (error) { message(error.message, true); }
     }
 
-    function render() {
+    function render(preserveCosts = false, preserveFocus = false) {
+      syncModeButtons();
+      const isLive = timeMode === 'live' && snapshot?.timestamp != null;
+      const exportTs = snapshot?.timestamp ?? report.timestamp;
+      const elapsedSec = isLive && liveAdvance ? liveAdvance.elapsedSeconds : 0;
+      const modePill = isLive
+        ? '<span class="pv-live-pill">● 实时推演' + (elapsedSec >= 60 ? ' · 已过 ' + esc(duration(elapsedSec)) : ' · 与导出同步') + '</span>'
+        : '<span class="pv-snap-pill">导出快照</span>';
+
       field('title').textContent = '家乡 ' + (report.townHall ?? '—') + ' 本' + (report.builderHall ? ' · 夜世界 ' + report.builderHall + ' 本' : '');
       field('date').innerHTML =
         (snapshot.tag ? '<span class="pv-tag-pill">' + esc(snapshot.tag) + '</span>' : '') +
-        '<span>导出时间 ' + esc(stamp(report.timestamp)) + '</span>' +
+        modePill +
+        '<span>导出时间 ' + esc(stamp(exportTs)) + '</span>' +
         '<span>国服 ' + esc(catalog.meta.version) + '</span>';
 
       const kpiCard = (tone, iconId, title, value, note) =>
@@ -321,7 +435,7 @@
         kpiCard('k-purple', '1000007', labsProvided > 0 && labsProvided < labFields.length ? '实验室已知工期' : '实验室剩余工期', labsProvided ? number(report.researchDays) + ' 天' : '未提供', labsProvided === labFields.length ? '含兵种、19本小队、攻城与法术' : '部分或全部实验室分组缺失') +
         kpiCard('k-cyan', '1000068', '战宠剩余时间', Array.isArray(snapshot.pets) ? days(petGroup?.seconds ?? 0) : '未提供', '战宠小屋独立升级队列');
 
-      const queueCount = (report.queue || []).length;
+      const queueCount = itemCount(report.queue || []);
       const dockPip = document.getElementById('dock-village-pip');
       if (dockPip) {
         dockPip.hidden = false;
@@ -333,11 +447,13 @@
         '</button>' +
         '<button type="button" class="pv-jump-btn" data-jump="pv-costs-section">' + resImg('CommonOre', 15) + '<span>常驻成本与矿石</span></button>' +
         '<button type="button" class="pv-jump-btn" data-jump="pv-books-section"><span>魔法书建议</span></button>' +
-        '<button type="button" class="pv-jump-btn" data-jump="pv-detail"><span>逐项明细</span></button>';
+        '<button type="button" class="pv-jump-btn" data-jump="pv-detail"><span>逐项明细</span></button>' +
+        '<a class="pv-jump-btn pv-jump-appearance" href="#wiki/appearance"><span>✨ 查看已点亮外观图鉴 →</span></a>';
 
       const warnings = report.warnings || [];
+      const warningsOpen = field('warnings').querySelector('details')?.open;
       field('warnings').innerHTML = warnings.length
-        ? '<details class="pv-card pv-warning"><summary>数据核对说明（' + warnings.length + ' 条）</summary><ul>' + warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></details>'
+        ? '<details class="pv-card pv-warning"' + (warningsOpen ? ' open' : '') + '><summary>数据核对说明（' + warnings.length + ' 条）</summary><ul>' + warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></details>'
         : '';
 
       const typeSelect = field('group'), previous = typeSelect.value;
@@ -382,13 +498,15 @@
         '</div>'
       ).join('');
 
-      renderCosts();
+      if (!preserveCosts) renderCosts(preserveFocus);
       renderQueue();
       renderBooks();
       renderRows();
     }
 
-    function renderCosts() {
+    function renderCosts(preserveFocus) {
+      const focusedStock = preserveFocus && field('costs').contains(document.activeElement) ? document.activeElement?.dataset.stock : null;
+      const previousStock = focusedStock ? document.activeElement.value : '';
       const remaining = report.costs || {};
       const keys = new Set([...Object.keys(remaining), ...Object.keys(inventory)]);
       const equipment = report.groups.find(g => g.village === 'home' && g.category === 'equipment');
@@ -414,18 +532,60 @@
           '<div class="pv-gap-row" data-gap>' + (gapVal == null ? '还需筹集 <b>—</b>' : gapVal === 0 ? '<span class="pv-gap-ok">库存已足够</span>' : '还需筹集 <b>' + intFmt(gapVal) + '</b>') + '</div>' +
         '</div>';
       }).join('') || '<p class="pv-empty-note">当前范围内没有待支付的升级费用。</p>';
+      if (focusedStock) {
+        const input = Array.from(field('costs').querySelectorAll('[data-stock]')).find(el => el.dataset.stock === focusedStock);
+        if (input) {
+          input.value = previousStock;
+          input.focus({ preventScroll: true });
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
     }
 
     function renderQueue() {
+      const isLive = timeMode === 'live' && snapshot?.timestamp != null;
+      const doneList = isLive && liveAdvance?.completed ? liveAdvance.completed : [];
+      const descEl = field('queue-desc');
+      if (descEl) {
+        descEl.textContent = isLive
+          ? '已按当前时间自动扣减在建倒计时，预计已完工项目自动升级并扣减剩余工期（不含导出后新开升级）'
+          : '当前为导出快照模式，工期与队列固定在导出时刻；切换「实时推演」可自动推算已过工时';
+      }
+      const compEl = field('completed');
+      if (compEl) {
+        const completedOpen = compEl.querySelector('details')?.open;
+        compEl.innerHTML = doneList.length
+          ? '<details class="pv-completed-box"' + (completedOpen ? ' open' : '') + '>' +
+              '<summary><span>✓ 自导出以来预计已自动完工 <b>' + itemCount(doneList) + '</b> 项（已自动计入等级与剩余工期）</span><small class="pv-comp-toggle"></small></summary>' +
+              '<ul class="pv-completed-list">' + doneList.map(item => {
+                const isCharge = item.category === 'supercharge';
+                const title = isCharge && item.baseLevel != null ? esc(item.baseLevel) + ' 级' + esc(item.name) : esc(item.name);
+                const badge = isCharge
+                  ? '<span class="pv-lv-pill pv-lv-charge">⚡ 超充 ' + esc(item.fromLevel) + ' → ' + esc(item.toLevel) + ' 阶</span>'
+                  : '<span class="pv-lv-pill pv-lv-done">Lv.' + esc(item.fromLevel) + ' → Lv.' + esc(item.toLevel) + '</span>';
+                return '<li>' +
+                  '<span class="pv-comp-ico">' + entityImg(item.id, 28) + '</span>' +
+                  '<strong>' + title + (item.count > 1 ? ' ×' + intFmt(item.count) : '') + '</strong>' +
+                  badge +
+                  '<small>预计完工于 ' + esc(stamp(item.finishedAt)) + '</small>' +
+                '</li>';
+              }).join('') + '</ul>' +
+            '</details>'
+          : '';
+      }
+
       const q = report.queue || [];
       if (!q.length) {
-        field('queue').innerHTML = '<p class="pv-empty-note">本次导出没有正在升级的项目。</p>';
+        field('queue').innerHTML = doneList.length
+          ? '<p class="pv-empty-note pv-empty-done">本次导出时正在升级的项目已全部预计完工（详见上方自动完工列表）；如需同步游戏内新开升级，点右上角「剪贴板更新」即可。</p>'
+          : '<p class="pv-empty-note">本次导出没有正在升级的项目。</p>';
         return;
       }
+      const remainPrefix = isLive ? '当前约剩' : '导出时剩';
       field('queue').innerHTML = '<div class="pv-queue-grid">' + q.map(x => {
         const isCharge = x.category === 'supercharge';
         const baseLv = isCharge
-          ? (x.baseLevel ?? (snapshot?.buildings || []).find(b => b.data === x.id && b.timer === x.seconds)?.lvl ?? null)
+          ? (x.baseLevel ?? ((effectiveSnapshot || snapshot)?.buildings || []).find(b => b.data === x.id && b.timer === x.seconds)?.lvl ?? null)
           : null;
         const heading = isCharge && baseLv != null
           ? esc(baseLv) + ' 级' + esc(x.name)
@@ -439,28 +599,36 @@
           '<span class="pv-q-ico">' + entityImg(x.id, 42) + '</span>' +
           '<div class="pv-q-main">' +
             '<div class="pv-q-top">' +
-              '<strong>' + heading + '</strong>' +
+              '<strong>' + heading + (x.count > 1 ? ' ×' + intFmt(x.count) : '') + '</strong>' +
               pill +
               (x.helperRecurrent ? '<span class="pv-helper-pill">⚡ 帮手绑定</span>' : '') +
             '</div>' +
             '<div class="pv-q-meta">' +
-              '<span>导出时剩 <b>' + esc(duration(x.seconds)) + '</b></span>' +
+              '<span>' + remainPrefix + ' <b>' + esc(duration(x.seconds)) + '</b></span>' +
               '<span>预计完工 ' + esc(stamp(x.finishAt)) + '</span>' +
             '</div>' +
           '</div>' +
-          '<div class="pv-q-clock">' +
-            '<small>当前推算</small>' +
-            '<b data-finish="' + esc(x.finishAt ?? '') + '"></b>' +
-          '</div>' +
+          (isLive ? '<div class="pv-q-clock"><small>当前推算</small>' +
+            '<b data-finish="' + esc(x.finishAt ?? '') + '"></b></div>' : '') +
         '</div>';
       }).join('') + '</div>';
       updateClock();
     }
 
+    function updateLiveReport(nowSec) {
+      if (!snapshot || timeMode !== 'live' || snapshot.timestamp == null) return false;
+      const crossed = (report.queue || []).some(item => item.finishAt > lastComputeAt && item.finishAt <= nowSec);
+      if (!crossed && nowSec - lastComputeAt < 60) return false;
+      refresh(true);
+      return true;
+    }
+
     function updateClock() {
-      if (root.hidden) return;
+      if (root.hidden || document.hidden || !snapshot || timeMode !== 'live' || snapshot.timestamp == null) return;
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (updateLiveReport(nowSec)) return;
       for (const cell of root.querySelectorAll('[data-finish]')) {
-        const end = Number(cell.dataset.finish), left = end - Math.floor(Date.now() / 1000);
+        const end = Number(cell.dataset.finish), left = end - nowSec;
         cell.textContent = !end ? '—' : left <= 0 ? '预计已完工' : duration(left);
         cell.classList.toggle('pv-done-clock', Boolean(end && left <= 0));
       }
@@ -527,47 +695,75 @@
       btn('next').disabled = page === maxPage;
     }
 
+    btn('clipboard').addEventListener('click', importFromClipboard);
+    btn('clipboard-top').addEventListener('click', importFromClipboard);
     btn('compute').addEventListener('click', () => applyInput());
     field('json').addEventListener('paste', () => setTimeout(() => applyInput(true), 0));
     btn('file').addEventListener('click', () => field('file').click());
     field('file').addEventListener('change', async e => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-      try { const text = await file.text(); field('json').value = text; accept(text, true); }
-      catch (error) { message('文件读取失败：' + error.message, true); }
+      const sequence = ++importSequence;
+      try {
+        const text = await file.text();
+        if (sequence !== importSequence) return;
+        field('json').value = text; accept(text, true);
+      } catch (error) { if (sequence === importSequence) message('文件读取失败：' + error.message, true); }
     });
+    for (const modeBtn of root.querySelectorAll('[data-time-mode]')) {
+      modeBtn.addEventListener('click', () => {
+        const nextMode = modeBtn.dataset.timeMode;
+        if (!nextMode || nextMode === timeMode) return;
+        timeMode = nextMode;
+        syncModeButtons();
+        refresh();
+      });
+    }
     field('accounts').addEventListener('change', () => { resetDelete(); btn('load').disabled = btn('forget').disabled = !field('accounts').value; });
     btn('save').addEventListener('click', () => {
       if (!snapshot?.tag) return;
       try {
-        const key = storageKey(snapshot.tag), raw = localStorage.getItem(key);
-        if (raw) {
-          let old;
-          try { old = COCProgress.parse(raw); } catch { /* Saving explicitly can replace a damaged account entry. */ }
-          if (old && Number(old.timestamp) > Number(snapshot.timestamp)) {
-            message('本机已保留该账号更新的快照。当前导入仍可用于计算。'); return;
-          }
+        if (!globalThis.COCVillageStore.save(snapshot, { source: 'progress' })) {
+          message('本机已保留该账号更新的快照。当前导入仍可用于计算。'); return;
         }
-        localStorage.setItem(key, JSON.stringify(snapshot));
-        accounts(key);
+        accounts(storageKey(snapshot.tag));
         message('当前快照已保存到本机。每个账号保留最新一次主动保存的导出。');
       } catch (error) { message('保存失败：' + error.message, true); }
     });
     btn('load').addEventListener('click', () => {
       try {
-        const raw = localStorage.getItem(field('accounts').value);
+        const key = field('accounts').value, raw = localStorage.getItem(key);
         if (!raw) throw new Error('找不到所选存档');
-        accept(raw, true); field('json').value = raw;
+        accept(raw, true, { syncStore: false });
+        globalThis.COCVillageStore.selectSaved(key, { source: 'progress' });
+        field('json').value = raw;
       } catch (error) { message('载入失败：' + error.message, true); }
     });
     btn('forget').addEventListener('click', () => {
       const key = field('accounts').value;
       if (!key?.startsWith(prefix)) return;
       if (confirmDelete !== key) { confirmDelete = key; btn('forget').textContent = '确认删除'; return; }
-      try { localStorage.removeItem(key); accounts(); message('已删除所选本机存档。'); }
+      try {
+        globalThis.COCVillageStore.forget(key);
+        accounts(snapshot?.tag ? storageKey(snapshot.tag) : '', true);
+        message('已删除所选本机存档。');
+      }
       catch (error) { message(error.message, true); }
     });
-    addEventListener('coc:gold-pass-change', refresh);
-    for (const id of ['target', 'builders', 'helpers']) field(id).addEventListener('change', refresh);
+    addEventListener('coc:gold-pass-change', () => refresh());
+    addEventListener('coc:village-change', e => {
+      if (e.detail?.source === 'progress') return;
+      const incoming = e.detail?.village;
+      if (!incoming) { resetView('已清除当前村庄。'); return; }
+      const raw = globalThis.COCVillageStore.getRaw();
+      try {
+        accept(raw, true, { syncStore: false, statusText: '已同步当前村庄，进度按所选统计基准计算。' });
+        field('json').value = raw;
+      } catch (error) {
+        resetView('当前村庄无法计算进度：' + error.message, true);
+        field('json').value = raw;
+      }
+    });
+    for (const id of ['target', 'builders', 'helpers']) field(id).addEventListener('change', () => refresh());
     field('costs').addEventListener('input', e => {
       const input = e.target; if (!input.matches('[data-stock]')) return;
       const k = input.dataset.stock;
@@ -600,11 +796,21 @@
     btn('prev').addEventListener('click', () => { page--; renderRows(); });
     btn('next').addEventListener('click', () => { page++; renderRows(); });
     addEventListener('storage', e => { if (e.key === null || e.key.startsWith(prefix)) accounts(field('accounts').value, true); });
-    function resumeClock() { clearInterval(clockTimer); clockTimer = setInterval(updateClock, 60000); updateClock(); }
+    refreshAdvice = () => updateLiveReport(Math.floor(Date.now() / 1000));
+    function resumeClock() { clearInterval(clockTimer); clockTimer = setInterval(updateClock, 1000); updateClock(); }
+    document.addEventListener('visibilitychange', updateClock);
+    new MutationObserver(updateClock).observe(root, { attributes: true, attributeFilter: ['hidden'] });
     addEventListener('pagehide', () => clearInterval(clockTimer));
     addEventListener('pageshow', resumeClock);
     resumeClock();
     accounts();
+    const initialRaw = globalThis.COCVillageStore?.getRaw?.();
+    if (initialRaw) {
+      try {
+        field('json').value = initialRaw;
+        accept(initialRaw, true, { syncStore: false });
+      } catch (error) { message('当前村庄无法计算进度：' + error.message, true); }
+    }
   }
 
   globalThis.COCVillage = Object.freeze({ mount, getBookAdvice });

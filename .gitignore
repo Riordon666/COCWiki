@@ -23,6 +23,14 @@
 !/data/lab.json
 !/data/wiki-icons.js
 !/data/cosmetics.js
+!/data/cosmetics-game-ids.js
+!/data/temp-troops.js
+!/data/crafted-defenses.js
+!/data/wiki-releases.js
+!/data/upcoming.js
+!/data/items.js
+!/data/super-troops.js
+!/data/temp-extras.js
 
 !/assets/
 !/assets/icons/
@@ -30,6 +38,9 @@
 !/assets/wiki/
 !/assets/wiki/[0-9]*.webp
 !/assets/wiki/res-*.webp
+!/assets/wiki/temp-*.webp
+!/assets/wiki/items/
+!/assets/wiki/items/*.webp
 !/assets/cosmetics/
 !/assets/cosmetics/**/
 !/assets/cosmetics/**/*.webp
@@ -40,6 +51,11 @@
 !/tests/test-wiki.cjs
 !/tests/test-cosmetics.cjs
 !/tests/test-gold-pass.cjs
+!/tests/test-items-data.cjs
+!/tests/test-wiki-expansion.cjs
+!/tests/test-projection-fixes.cjs
+!/tests/test-ownership-fixes.cjs
+!/tests/test-village-store-fixes.cjs
 !/tests/fixtures/
 !/tests/fixtures/synthetic-*.json
 

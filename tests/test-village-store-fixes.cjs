@@ -1,0 +1,124 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const COCProgress = require('../src/progress/progress-engine.js');
+const source = fs.readFileSync(path.join(__dirname, '../src/site/village-store.js'), 'utf8');
+const latest = 'coc-village.latest.v1';
+const key = tag => 'coc-village.v1:' + encodeURIComponent(tag.toUpperCase());
+const village = (tag, timestamp) => ({ tag, timestamp, buildings: [{ data: 1000001, lvl: 11 }] });
+function testStorage() {
+  const entries = new Map();
+  return {
+    get length() { return entries.size; },
+    key(i) { return [...entries.keys()][i] ?? null; },
+    getItem(k) { return entries.get(k) ?? null; },
+    setItem(k, v) { entries.set(k, String(v)); },
+    removeItem(k) { entries.delete(k); }
+  };
+}
+function newTab(storage) {
+  const listeners = new Map();
+  const tab = {
+    localStorage: storage, COCProgress,
+    CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
+    addEventListener(type, fn) { listeners.set(type, [...(listeners.get(type) || []), fn]); },
+    dispatchEvent(evt) { for (const fn of listeners.get(evt.type) || []) fn(evt); }
+  };
+  vm.runInNewContext(source, tab);
+  return {
+    store: tab.COCVillageStore,
+    onChange(fn) { tab.addEventListener('coc:village-change', e => fn(e.detail.village)); },
+    storageEvent(key, oldValue = null) {
+      tab.dispatchEvent({ type: 'storage', key, oldValue, newValue: storage.getItem(key), storageArea: storage });
+    }
+  };
+}
+test('粘贴/剪贴板导入只在当前标签联动，显式保存才写入账号快照', () => {
+  const db = testStorage(), here = newTab(db), other = newTab(db);
+  const draft = village('#A', 20);
+  const seen = [];
+  here.onChange(v => seen.push(v?.tag));
+  here.store.set(draft, { source: 'appearance' });
+  assert.equal(here.store.get().tag, '#A');
+  assert.deepEqual(seen, ['#A']);
+  assert.equal(db.length, 0);
+  assert.equal(other.store.get(), null);
+  assert.equal(newTab(db).store.get(), null);
+  assert.equal(here.store.save(draft), true);
+  assert.deepEqual(JSON.parse(db.getItem(key('#A'))), draft);
+  assert.equal(db.getItem(latest), key('#A'));
+  assert.equal(other.store.get().tag, '#A');
+  here.store.set(village('#A', 10));
+  assert.equal(here.store.save(here.store.get()), false);
+  assert.equal(here.store.get().timestamp, 10);
+  assert.equal(newTab(db).store.get().timestamp, 20);
+  const bad = { ...draft, buildings: [{ data: 'unknown' }] };
+  assert.throws(() => here.store.set(bad), /实体 ID/);
+  assert.equal(here.store.get().timestamp, 10);
+});
+test('迁移旧版 latest 时只保留一次临时预览，旧副本不会在刷新后复活', () => {
+  const db = testStorage();
+  const old = village('#OLD', 12), saved = village('#OLD', 11);
+  db.setItem(latest, JSON.stringify(old));
+  const a = newTab(db);
+  assert.equal(a.store.get().timestamp, 12);
+  assert.equal(db.getItem(latest), null);
+  assert.equal(a.store.get().timestamp, 12);
+  assert.equal(newTab(db).store.get(), null);
+  db.setItem(latest, JSON.stringify(old));
+  db.setItem(key('#OLD'), JSON.stringify(saved));
+  const b = newTab(db);
+  assert.equal(b.store.get().timestamp, 11);
+  assert.equal(db.getItem(latest), key('#OLD'));
+  b.store.forget(key('#OLD'));
+  assert.equal(b.store.get(), null);
+  assert.equal(newTab(db).store.get(), null);
+});
+test('载入、清除点亮与删除存档区分，删除当前账号后两个标签均清除', () => {
+  const db = testStorage(), a = newTab(db), b = newTab(db);
+  a.store.save(village('#A', 10));
+  a.store.save(village('#B', 30));
+  assert.equal(b.store.get().tag, '#B');
+  a.store.selectSaved(key('#A'));
+  b.storageEvent(latest);
+  assert.equal(b.store.get().tag, '#A');
+  a.store.clear();
+  assert.ok(db.getItem(key('#A')) && db.getItem(key('#B')));
+  b.storageEvent(latest);
+  assert.equal(b.store.get(), null);
+  assert.equal(newTab(db).store.get(), null);
+  a.store.selectSaved(key('#B'));
+  b.storageEvent(latest);
+  assert.equal(b.store.get().tag, '#B');
+  const oldRaw = db.getItem(key('#B'));
+  a.store.forget(key('#B'));
+  b.storageEvent(key('#B'), oldRaw);
+  assert.equal(a.store.get(), null);
+  assert.equal(b.store.get(), null);
+  assert.equal(newTab(db).store.get(), null);
+  assert.ok(db.getItem(key('#A')));
+});
+test('其他标签存档或删除与当前账号无关时，保留本页临时草稿', () => {
+  const db = testStorage(), a = newTab(db), b = newTab(db);
+  a.store.save(village('#A', 10));
+  assert.equal(b.store.get().tag, '#A');
+  b.store.set(village('#B', 12));
+  a.store.save(village('#A', 20));
+  b.storageEvent(key('#A'));
+  assert.equal(b.store.get().tag, '#B');
+  b.store.forget(key('#A'));
+  assert.equal(b.store.get().tag, '#B');
+  assert.equal(db.getItem(key('#B')), null);
+  assert.equal(newTab(db).store.get(), null);
+});
+test('本机限制持久化时可预览与清除，保存错误会明确返回', () => {
+  const tab = newTab(null);
+  tab.store.set(village('#TEMP', 4));
+  assert.equal(tab.store.get().tag, '#TEMP');
+  assert.throws(() => tab.store.save(tab.store.get()), /限制/);
+  tab.store.clear();
+  assert.equal(tab.store.get(), null);
+});

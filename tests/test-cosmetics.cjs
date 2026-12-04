@@ -148,11 +148,91 @@ test('有国服售价和国际服发行记录的泰坦皮肤进入两服共有�
 
   for (const [id, region] of [
     ['hero-tid-xinghai-minion-3ffaa485c7', '国服已收录'],
-    ['hero-tid-goblinmachine-41597db2dd', '跨服待核'],
-    ['hero-tid-hotrod-battle-copter-1ada5ffae1', '跨服待核'],
-    ['home-tid-scenery-worldcup2024-k2-9f99ea0c6b', '跨服待核'],
+    ['hero-tid-goblinmachine-41597db2dd', '两服共有'],
+    ['hero-tid-hotrod-battle-copter-1ada5ffae1', '两服共有'],
+    ['home-tid-scenery-worldcup2024-k2-9f99ea0c6b', '两服共有'],
     ['chat-paopao-fireworks-a9cd0841ba', '国服隐藏配置']
   ]) {
     assert.equal(byId.get(id).region, region, id);
   }
+});
+
+test('外观 GlobalID 映射表与村庄 JSON 点亮/筛选逻辑完整准确', () => {
+  require('../data/cosmetics-game-ids.js');
+  const villageStore = require('../src/site/village-store.js');
+  const gameIds = globalThis.COCCosmeticGameIds;
+  assert.ok(gameIds && gameIds.byGameId && Array.isArray(gameIds.trackableCategories));
+  const idSet = new Set(items.map(row => row.id));
+  const entries = Object.entries(gameIds.byGameId);
+  assert.ok(entries.length >= 700, 'Expected >=700 GlobalID mappings');
+  for (const [gid, cosmeticId] of entries) {
+    assert.match(gid, /^\d+$/, gid);
+    assert.ok(idSet.has(cosmeticId), 'Mapped cosmetic ID must exist in catalog: ' + cosmeticId);
+  }
+
+  // Extract owned cosmetics from synthetic village JSON
+  const sampleSkinEntry = entries.find(([k]) => k.startsWith('52000'));
+  const otherSkin = entries.find(([key, id]) => key.startsWith('52000') && !gameIds.builderBaseIds.includes(Number(key)) && id !== sampleSkinEntry[1]);
+  const sampleSceneEntry = entries.find(([k]) => k.startsWith('60000'));
+  const sampleDecoEntry = entries.find(([k]) => k.startsWith('18000'));
+  const sampleEmoteEntry = entries.find(([k]) => k.startsWith('240000'));
+  const village = {
+    tag: '#TEST123',
+    timestamp: 1700000000,
+    buildings: [{ data: 1000001, lvl: 19 }],
+    skins: [Number(sampleSkinEntry[0])],
+    sceneries: [Number(sampleSceneEntry[0])],
+    decos: [{ data: Number(sampleDecoEntry[0]), cnt: 1 }],
+    emotes: [Number(sampleEmoteEntry[0])]
+  };
+  const extracted = villageStore.extractOwnedCosmetics(village, gameIds);
+  assert.equal(extracted.tag, '#TEST123');
+  assert.equal(extracted.ownedIds.has(sampleSkinEntry[1]), true);
+  assert.equal(extracted.ownedIds.has(sampleSceneEntry[1]), true);
+  assert.equal(extracted.ownedIds.has(sampleDecoEntry[1]), true);
+  assert.equal(extracted.ownedIds.has(sampleEmoteEntry[1]), true);
+
+  // Mount gallery with village loaded and verify lighting + owned/unowned filtering + modal badge
+  const root = new EventTarget();
+  const controls = new Map();
+  root.querySelector = selector => {
+    if (!controls.has(selector)) {
+      controls.set(selector, Object.assign(new EventTarget(), { value: '', dataset: {}, replaceChildren() {} }));
+    }
+    return controls.get(selector);
+  };
+  const doc = Object.assign(new EventTarget(), { body: { classList: { toggle() {} } } });
+  root.querySelector('[data-detail]').showModal = function () { this.open = true; };
+  const fakeStore = {
+    get: () => village,
+    extractOwnedCosmetics: (v, m) => villageStore.extractOwnedCosmetics(v, m)
+  };
+  const testCatalog = {
+    items: [
+      { id: sampleSkinEntry[1], name: '已拥有皮肤', category: '英雄皮肤', group: '蛮王' },
+      { id: otherSkin[1], name: '未拥有皮肤', category: '英雄皮肤', group: '蛮王' },
+      { id: 'chat-bubble-untrackable', name: '未导出气泡', category: '聊天气泡' }
+    ]
+  };
+  const context = {
+    document: doc,
+    window: new EventTarget(),
+    COCCosmeticCatalog: testCatalog,
+    COCCosmeticGameIds: gameIds,
+    COCVillageStore: fakeStore,
+    requestAnimationFrame() {}
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/cosmetics.js'), 'utf8'), context);
+  context.COCCosmetics.mount(root);
+  const results = controls.get('[data-results]');
+  assert.match(results.innerHTML, /data-owned="true"/);
+  assert.match(results.innerHTML, /已拥有 ✓/);
+  assert.match(results.innerHTML, /data-unowned="true"/);
+
+  // Open detail modal on owned item -> owned badge present
+  const dialog = controls.get('[data-detail]');
+  context.COCCosmetics.navigate(sampleSkinEntry[1]);
+  assert.match(dialog.innerHTML, /当前村庄已拥有/);
+  context.COCCosmetics.navigate('chat-bubble-untrackable');
+  assert.match(dialog.innerHTML, /导出 JSON 未包含此类/);
 });

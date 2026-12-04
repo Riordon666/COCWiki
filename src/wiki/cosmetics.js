@@ -21,7 +21,8 @@
     ["time-asc", "推出时间 · 旧→新"],
     ["tier-desc", "品质档位 · 高→低"],
     ["category", "按分类分组"],
-    ["name-asc", "名称首字母 · A→Z"]
+    ["name-asc", "名称首字母 · A→Z"],
+    ["owned-first", "已拥有优先"]
   ];
   const regionalLabels = new Map([
     ["cn", "国服专属"], ["exclusive", "国服专属"], ["cn-only", "国服专属"],
@@ -53,6 +54,11 @@
     + '<path d="M12.25 4.75 7 10l5.25 5.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const nextIconSVG = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true">'
     + '<path d="M7.75 4.75 13 10l-5.25 5.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const clipIconSVG = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">'
+    + '<rect x="5" y="4" width="10" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>'
+    + '<path d="M7.5 4V3a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1" stroke="currentColor" stroke-width="1.8"/>'
+    + '<path d="M8 9.5h4M8 12.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const skinSectionSet = new Set([hero, "战宠皮肤", "兵种皮肤", "建筑工人皮肤"]);
   const collator = new Intl.Collator("zh-CN", { numeric: true });
   const mounted = new WeakMap();
   let current;
@@ -135,6 +141,11 @@
 
   function compareItems(a, b, state, mode = state.sort) {
     const imgDiff = Number(hasUsableImage(b, state)) - Number(hasUsableImage(a, state));
+    if (mode === "owned-first") {
+      const oDiff = Number(state.owned.ids.has(b.id)) - Number(state.owned.ids.has(a.id));
+      if (oDiff) return oDiff;
+      return compareItems(a, b, state, "time-desc");
+    }
     if (mode === "name-asc") {
       return collator.compare(a.name, b.name) || imgDiff;
     }
@@ -278,6 +289,97 @@
     return badges.length ? '<div class="cc-card-flags" aria-hidden="true">' + badges.join("") + "</div>" : "";
   }
 
+  function readOwnedState() {
+    const store = globalThis.COCVillageStore;
+    const gameIds = globalThis.COCCosmeticGameIds;
+    const trackable = new Set(gameIds?.trackableCategories || []);
+    const village = store?.get?.() || null;
+    if (!village) {
+      return { active: false, ids: new Set(), unowned: new Set(), tag: "", timestamp: null, trackable };
+    }
+    const extracted = store.extractOwnedCosmetics(village, gameIds);
+    return {
+      active: true,
+      ids: extracted.ownedIds,
+      unowned: extracted.unownedIds,
+      tag: extracted.tag,
+      timestamp: extracted.timestamp,
+      trackable: extracted.trackableCategories.size ? extracted.trackableCategories : trackable
+    };
+  }
+
+  function renderOwnedBar(state) {
+    if (!state.ownBar) return;
+    const draft = state.pasteOpen ? (state.ownBar.querySelector?.("[data-own-textarea]")?.value || "") : "";
+    if (!state.owned.active) {
+      if (state.ownBar.dataset) state.ownBar.dataset.active = "false";
+      state.ownBar.innerHTML =
+        '<div class="cc-own-bar-inner">'
+        + '<div class="cc-own-copy">'
+        + '<strong>✨ 一键点亮我的已拥有外观</strong>'
+        + '<span>导入游戏村庄导出 JSON，自动点亮皮肤、场景、村庄装饰与表情（纯本机解析）</span>'
+        + '</div>'
+        + '<div class="cc-own-actions">'
+        + '<button type="button" class="cc-own-btn is-primary" data-own-clipboard>' + clipIconSVG + '<span>一键从剪贴板导入</span></button>'
+        + '<button type="button" class="cc-own-btn" data-own-paste-toggle>手动粘贴</button>'
+        + '</div></div>'
+        + '<div class="cc-own-paste-box" data-own-paste-box' + (state.pasteOpen ? "" : " hidden") + '>'
+        + '<textarea rows="3" spellcheck="false" data-own-textarea placeholder="在此粘贴游戏「设置 → 更多设置 → 数据导出」复制的村庄 JSON…">' + escape(draft) + '</textarea>'
+        + '<div class="cc-own-paste-actions">'
+        + '<button type="button" class="cc-own-btn is-primary" data-own-paste-apply>立即点亮</button>'
+        + '<button type="button" class="cc-own-btn" data-own-paste-cancel>收起</button>'
+        + '</div></div>'
+        + (state.ownStatus ? '<p role="status" class="cc-own-status' + (state.ownStatusError ? ' is-err' : '') + '">' + escape(state.ownStatus) + '</p>' : "");
+      return;
+    }
+
+    let skins = 0, scenes = 0, decos = 0, emotes = 0;
+    for (const item of state.list) {
+      if (!state.owned.ids.has(item.id)) continue;
+      if (skinSectionSet.has(item.category)) skins++;
+      else if (item.section === scenery) scenes++;
+      else if (item.category === "村庄装饰") decos++;
+      else if (item.category === "表情") emotes++;
+    }
+    const litTotal = skins + scenes + decos + emotes;
+    const pills = [
+      ["all", "全部"],
+      ["owned", "仅看已拥有 (" + litTotal + ")"],
+      ["unowned", "仅看未拥有"]
+    ].map(([val, label]) =>
+      '<button type="button" class="cc-own-pill" data-own-filter="' + val + '" aria-pressed="' + (state.ownFilter === val) + '">' + escape(label) + "</button>"
+    ).join("");
+
+    if (state.ownBar.dataset) state.ownBar.dataset.active = "true";
+    state.ownBar.innerHTML =
+      '<div class="cc-own-bar-inner is-lit">'
+      + '<div class="cc-own-summary">'
+      + '<div class="cc-own-title-row">'
+      + (state.owned.tag ? '<span class="cc-own-tag">' + escape(state.owned.tag) + '</span>' : "")
+      + '<strong>已点亮 ' + litTotal + ' 款外观</strong>'
+      + '</div>'
+      + '<div class="cc-own-chips">'
+      + '<span>皮肤 <b>' + skins + '</b></span>'
+      + '<span>场景 <b>' + scenes + '</b></span>'
+      + '<span>装饰 <b>' + decos + '</b></span>'
+      + '<span>表情 <b>' + emotes + '</b></span>'
+      + '</div>'
+      + '</div>'
+      + '<div class="cc-own-filter-group" role="group" aria-label="按拥有状态筛选">' + pills + '</div>'
+      + '<div class="cc-own-actions">'
+      + '<button type="button" class="cc-own-btn is-gold" data-own-clipboard>' + clipIconSVG + '<span>剪贴板更新</span></button>'
+      + '<button type="button" class="cc-own-btn" data-own-paste-toggle>手动粘贴</button>'
+      + '<button type="button" class="cc-own-btn is-ghost" data-own-clear>清除点亮</button>'
+      + '</div></div>'
+      + '<div class="cc-own-paste-box" data-own-paste-box' + (state.pasteOpen ? "" : " hidden") + '>'
+      + '<textarea rows="3" spellcheck="false" data-own-textarea placeholder="在此粘贴新的游戏导出村庄 JSON…">' + escape(draft) + '</textarea>'
+      + '<div class="cc-own-paste-actions">'
+      + '<button type="button" class="cc-own-btn is-primary" data-own-paste-apply>立即更新</button>'
+      + '<button type="button" class="cc-own-btn" data-own-paste-cancel>收起</button>'
+      + '</div></div>'
+      + (state.ownStatus ? '<p role="status" class="cc-own-status' + (state.ownStatusError ? ' is-err' : '') + '">' + escape(state.ownStatus) + '</p>' : "");
+  }
+
   function renderMedia(item, state, large = false) {
     const icon = state.brokenImages.has(item.image) ? "" : item.image;
     const art = state.brokenImages.has(item.art) ? "" : item.art;
@@ -291,12 +393,14 @@
       ? (tier?.cls === "is-legend" ? "legend" : isCnExclusive(item.region) ? "cn" : tier?.cls === "is-gold" ? "gold" : "")
       : "";
     const auraAttr = aura ? ' data-aura="' + aura + '"' : "";
+    const isOwned = !large && state.owned.active && state.owned.ids.has(item.id);
     const img = source ? '<img src="' + escape(source) + '" alt="' + (large && image ? escape(item.name) : "") + '"'
       + (large ? ' decoding="async"' : ' loading="lazy" decoding="async"')
       + ' data-alternate="' + escape(alternate) + '"' + (image ? "" : ' data-placeholder="true"') + ">" : "";
     return '<div class="' + className + '"' + kindAttr + auraAttr + (image ? "" : ' data-missing="true"') + ">"
       + (large ? "" : cardBadgesMarkup(item))
       + img
+      + (isOwned ? '<span class="cc-owned-pill" aria-label="当前村庄已拥有">已拥有 ✓</span>' : "")
       + '<span class="cc-look-missing"' + (image ? " hidden" : "") + ">暂时缺图</span></div>";
   }
 
@@ -309,8 +413,12 @@
   function renderCard(item, state) {
     const missing = !hasUsableImage(item, state);
     const meta = cardMetaText(item);
+    const isOwned = state.owned.active && state.owned.ids.has(item.id);
+    const isUnowned = state.owned.active && state.owned.unowned.has(item.id);
     return '<a class="cc-look-card" href="' + escape(itemHash(item.id)) + '" data-item="' + escape(item.id)
-      + '"' + (missing ? ' data-missing-card="true"' : "") + ' title="' + escape(item.name) + '">'
+      + '"' + (missing ? ' data-missing-card="true"' : "")
+      + (isOwned ? ' data-owned="true"' : isUnowned ? ' data-unowned="true"' : "")
+      + ' title="' + escape(item.name) + '">'
       + renderMedia(item, state)
       + '<span class="cc-look-name">' + escape(item.name) + "</span>"
       + (meta ? '<small class="cc-look-record">' + escape(meta) + "</small>" : "")
@@ -323,6 +431,10 @@
   }
 
   function filtersMatch(item, state) {
+    if (state.owned.active) {
+      if (state.ownFilter === "owned" && !state.owned.ids.has(item.id)) return false;
+      if (state.ownFilter === "unowned" && !state.owned.unowned.has(item.id)) return false;
+    }
     return (!state.region || item.region === state.region)
       && (!state.withImage || hasUsableImage(item, state))
       && state.queryTokens.every(token => item.searchKey.includes(token));
@@ -379,10 +491,16 @@
     updateNavigation(state, matched);
     const title = state.group || state.category;
     const withImgCount = visible.reduce((sum, item) => sum + (hasUsableImage(item, state) ? 1 : 0), 0);
+    const ownedCount = state.owned.active
+      ? visible.reduce((sum, item) => sum + (state.owned.ids.has(item.id) ? 1 : 0), 0)
+      : 0;
+    const anyTrackable = state.owned.active && visible.some(item => state.owned.ids.has(item.id) || state.owned.unowned.has(item.id));
     state.galleryTitle.textContent = title;
-    state.summary.textContent = "共 " + visible.length + " 款" + (withImgCount < visible.length ? " · 有图 " + withImgCount : "");
+    state.summary.textContent = "共 " + visible.length + " 款"
+      + (state.owned.active && state.ownFilter === "all" && anyTrackable ? " · 已拥有 " + ownedCount : "")
+      + (withImgCount < visible.length ? " · 有图 " + withImgCount : "");
     state.clear.hidden = !state.search.value;
-    const hasFilter = Boolean(state.queryTokens.length || state.region || state.withImage || state.category !== all || state.group);
+    const hasFilter = Boolean(state.queryTokens.length || state.region || state.withImage || state.category !== all || state.group || state.ownFilter !== "all");
     if (state.resetInline) state.resetInline.hidden = !hasFilter;
 
     if (!visible.length) {
@@ -392,8 +510,8 @@
       return;
     }
 
-    // Time or alphabetical sort: unified flat order so sequence is crystal clear
-    if (state.sort === "time-desc" || state.sort === "time-asc" || state.sort === "name-asc") {
+    // Time, alphabetical, or owned-first sort: unified flat order so sequence is crystal clear
+    if (state.sort === "time-desc" || state.sort === "time-asc" || state.sort === "name-asc" || state.sort === "owned-first") {
       const sorted = visible.slice().sort((a, b) => compareItems(a, b, state));
       state.visibleOrdered = sorted;
       state.results.innerHTML = '<div class="cc-look-grid">' + sorted.map(item => renderCard(item, state)).join("") + "</div>";
@@ -454,6 +572,7 @@
     state.region = "";
     state.sort = "time-desc";
     state.withImage = false;
+    state.ownFilter = "all";
     state.queryTokens = [];
     state.search.value = "";
     state.regionControl.value = "";
@@ -461,6 +580,7 @@
     globalThis.COCSelect?.sync?.(state.regionControl);
     globalThis.COCSelect?.sync?.(state.sortControl);
     state.hasImage.checked = false;
+    renderOwnedBar(state);
     updateGallery(state);
     state.search.focus();
   }
@@ -508,9 +628,19 @@
 
     const nav = getNeighbors(item, state);
     const tier = tierMeta.get(item.note);
-    const badges = [
-      '<span class="cc-look-badge is-cat">' + escape(item.category) + "</span>"
-    ];
+    const badges = [];
+    if (state.owned.active) {
+      if (state.owned.ids.has(item.id)) {
+        badges.push('<span class="cc-look-badge is-owned">✓ 当前村庄已拥有</span>');
+      } else if (state.owned.unowned.has(item.id)) {
+        badges.push('<span class="cc-look-badge is-unowned">当前村庄未拥有</span>');
+      } else if (state.owned.trackable.has(item.category)) {
+        badges.push('<span class="cc-look-badge">本次导出无法确认此项</span>');
+      } else {
+        badges.push('<span class="cc-look-badge is-untrackable">导出 JSON 未包含此类</span>');
+      }
+    }
+    badges.push('<span class="cc-look-badge is-cat">' + escape(item.category) + "</span>");
     if (item.group && item.group !== item.category) {
       badges.push('<span class="cc-look-badge is-group">' + escape(item.group) + "</span>");
     }
@@ -689,6 +819,18 @@
     window.addEventListener("hashchange", () => {
       if (current?.activeId && !location.hash.startsWith(indexHash + "/")) moveView(current, "");
     });
+    window.addEventListener("coc:village-change", () => {
+      if (!current) return;
+      current.ownStatus = "";
+      current.ownStatusError = false;
+      current.owned = readOwnedState();
+      if (!current.owned.active) current.ownFilter = "all";
+      renderOwnedBar(current);
+      updateGallery(current);
+      if (current.activeId && current.detail.open) {
+        current.detail.innerHTML = detailMarkup(current.byId.get(current.activeId), current);
+      }
+    });
   }
 
   function mount(root, id = "") {
@@ -723,6 +865,7 @@
       + (regions.length > 1 ? '<select id="appearance-region" class="cc-look-region" aria-label="外观适用版本" data-region><option value="">全部版本</option>'
         + regionOptions + "</select>" : '<select data-region data-native-select="true" hidden aria-label="外观适用版本"><option value="">全部版本</option></select>')
       + '<label class="cc-look-toggle"><input type="checkbox" data-has-image><span>仅有图</span></label></div>'
+      + '<div class="cc-own-bar" data-own-bar></div>'
       + '<div class="cc-look-layout"><nav class="cc-look-nav" aria-label="外观分类" data-nav></nav>'
       + '<div class="cc-look-content"><nav class="cc-look-subbar" aria-label="外观子分类" data-subnav hidden></nav>'
       + '<header class="cc-look-results-header"><h3 tabindex="-1" data-title></h3>'
@@ -733,8 +876,10 @@
     const search = root.querySelector("[data-search]");
     const state = {
       ...data, root, categories, groups, placeholder: assetPath(catalog.placeholder), activeId: null, pendingCard: "",
-      category: all, group: "", region: "", sort: "time-desc", withImage: false, queryTokens: [], clicked: "",
+      category: all, group: "", region: "", sort: "time-desc", withImage: false, ownFilter: "all", queryTokens: [], clicked: "",
       visibleOrdered: [], brokenImages: new Set(), search,
+      owned: readOwnedState(), pasteOpen: false, ownStatus: "", ownStatusError: false,
+      ownBar: root.querySelector("[data-own-bar]"),
       gallery: root.querySelector("[data-gallery]"), nav: root.querySelector("[data-nav]"),
       subnav: root.querySelector("[data-subnav]"),
       galleryTitle: root.querySelector("[data-title]"), summary: root.querySelector("[data-count]"),
@@ -769,6 +914,87 @@
     state.hasImage.addEventListener("change", () => {
       state.withImage = state.hasImage.checked;
       updateGallery(state);
+    });
+    function applyVillageText(raw) {
+      const store = globalThis.COCVillageStore;
+      if (!store?.set) return;
+      try {
+        store.set(raw, { source: "appearance" });
+        state.owned = readOwnedState();
+        state.pasteOpen = false;
+        state.ownStatusError = false;
+        state.ownStatus = "已点亮 " + state.owned.ids.size + " 款外观，并同步到「村庄进度」。";
+        renderOwnedBar(state);
+        updateGallery(state);
+      } catch (err) {
+        state.pasteOpen = true;
+        state.ownStatusError = true;
+        state.ownStatus = err.message || "村庄 JSON 格式无效。";
+        renderOwnedBar(state);
+        state.ownBar.querySelector?.("[data-own-textarea]")?.focus?.();
+      }
+    }
+    state.ownBar?.addEventListener("click", async event => {
+      const target = event.target;
+      if (!target || typeof target.closest !== "function") return;
+      const filterBtn = target.closest("[data-own-filter]");
+      if (filterBtn) {
+        state.ownFilter = filterBtn.dataset.ownFilter || "all";
+        state.ownStatus = "";
+        renderOwnedBar(state);
+        updateGallery(state);
+        state.ownBar.querySelector?.('[data-own-filter][aria-pressed="true"]')?.focus?.({ preventScroll: true });
+        return;
+      }
+      if (target.closest("[data-own-clipboard]")) {
+        const store = globalThis.COCVillageStore;
+        if (!store?.readClipboardText) {
+          state.pasteOpen = true;
+          state.ownStatusError = true;
+          state.ownStatus = "请直接粘贴游戏导出的村庄 JSON。";
+          renderOwnedBar(state);
+          return;
+        }
+        const res = await store.readClipboardText();
+        if (!res.ok) {
+          state.pasteOpen = true;
+          state.ownStatusError = true;
+          state.ownStatus = res.message;
+          renderOwnedBar(state);
+          state.ownBar.querySelector?.("[data-own-textarea]")?.focus?.();
+          return;
+        }
+        applyVillageText(res.text);
+        return;
+      }
+      if (target.closest("[data-own-paste-toggle]")) {
+        state.pasteOpen = !state.pasteOpen;
+        state.ownStatus = "";
+        renderOwnedBar(state);
+        if (state.pasteOpen) state.ownBar.querySelector?.("[data-own-textarea]")?.focus?.();
+        return;
+      }
+      if (target.closest("[data-own-paste-cancel]")) {
+        state.pasteOpen = false;
+        state.ownStatus = "";
+        renderOwnedBar(state);
+        return;
+      }
+      if (target.closest("[data-own-paste-apply]")) {
+        const area = state.ownBar.querySelector?.("[data-own-textarea]");
+        applyVillageText(area?.value || "");
+        return;
+      }
+      if (target.closest("[data-own-clear]")) {
+        globalThis.COCVillageStore?.clear?.({ source: "appearance" });
+        state.owned = readOwnedState();
+        state.ownFilter = "all";
+        state.pasteOpen = false;
+        state.ownStatusError = false;
+        state.ownStatus = "已清除当前点亮状态。";
+        renderOwnedBar(state);
+        updateGallery(state);
+      }
     });
     const onNavClick = event => {
       const button = event.target.closest("[data-category]");
@@ -832,6 +1058,7 @@
       state.pendingCard = card.dataset.item;
     });
     root.addEventListener("error", event => recoverImage(event, state), true);
+    renderOwnedBar(state);
     updateGallery(state);
     moveView(state, id);
   }

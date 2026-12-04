@@ -77,6 +77,48 @@
     }
   }
 
+  // First levels with a positive GearUpCost in the 19.100.1 buildings table.
+  const gearMinLevels = {Cannon:7,'Archer Tower':10,Mortar:8};
+  // Keep the export-time interpretation on projected records only. It never enters JSON exports.
+  const exportTimer = Symbol('export timer');
+
+  function villageState(data, catalog) {
+    const entities = new Map(catalog.entities.map(e => [e.id,e]));
+    const town = catalog.entities.find(e => e.village === 'home' && e.key === 'Town Hall');
+    const builder = catalog.entities.find(e => e.village === 'builder' && e.key === 'BB Builder Hall');
+    const hallLevel = (list, id) => (list || []).reduce((n,r) => r.data === id ? Math.max(n,r.lvl || 0) : n, 0);
+    const homeId = town?.id ?? 1000001, builderId = builder?.id ?? 1000034;
+    const halls = {home:hallLevel(data.buildings,homeId),builder:hallLevel(data.buildings2,builderId)};
+    const geared = new Set(data.buildings.filter(r => r.gear_up).map(r => r.data));
+    const builderPrereqs = new Map();
+    for (const record of data.buildings2 || []) {
+      const key = entities.get(record.data)?.key;
+      if (key) builderPrereqs.set(key, Math.max(builderPrereqs.get(key) || 0, record.lvl || 0));
+    }
+    function couldGearUp(e, record) {
+      if (!e.gearUp || geared.has(e.id) || record.lvl < (gearMinLevels[e.key] ?? 1)) return false;
+      // A partial export may omit the entire builder village.
+      return !data.buildings2 || (builderPrereqs.get(e.gearUp.requiresBuilding) || 0) >= e.gearUp.requiresLevel;
+    }
+    function timerFor(record, e) {
+      if (record[exportTimer]) return record[exportTimer];
+      let category = 'pending', nextLevel = null;
+      if (e && record.lvl != null) {
+        const next = e.levels.find(l => l.level > record.lvl);
+        const isHall = e.id === homeId || e.id === builderId;
+        const normal = next && (isHall || (next.th != null && next.th <= halls[e.village]));
+        const charge = (e.supercharge || []).find(l => l.requiresLevel === record.lvl &&
+          l.level > (record.supercharge ?? 0) && l.th != null && l.th <= halls[e.village]);
+        if (!couldGearUp(e, record)) {
+          if (normal && !charge) { category = e.category; nextLevel = next.level; }
+          else if (!normal && charge && record.supercharge != null) { category = 'supercharge'; nextLevel = charge.level; }
+        }
+      }
+      return {category,nextLevel,finishAt:data.timestamp == null ? null : data.timestamp + record.timer};
+    }
+    return {entities,homeId,builderId,halls,builder,timerFor};
+  }
+
   function calculate(input, catalog = globalThis.COCCatalog, options = {}) {
     const data = parse(input);
     if (!catalog?.meta || !Array.isArray(catalog.entities) || !catalog.entities.length) throw new Error('请先加载国服游戏数据。');
@@ -87,22 +129,16 @@
     if (!Number.isInteger(builders) || builders < 1 || builders > 7) throw new Error('家乡工人数应为 1–7。');
     if (options.inventory != null && (!dict(options.inventory) || Object.values(options.inventory).some(v=>!nat(v)))) throw new Error('库存应为非负整数。');
 
-    const entities = new Map(catalog.entities.map(e=>[e.id,e]));
-    const thEntity = catalog.entities.find(e=>e.village === 'home' && e.key === 'Town Hall');
-    const bhEntity = catalog.entities.find(e=>e.village === 'builder' && e.key === 'BB Builder Hall');
-    function hallLevel(source,id) {
-      return (source || []).reduce((max,row)=>row.data === id ? Math.max(max,row.lvl || 0) : max,0);
-    }
-    const townHall = hallLevel(data.buildings,thEntity?.id ?? 1000001);
-    const builderHall = hallLevel(data.buildings2,bhEntity?.id ?? 1000034);
+    const state = villageState(data, catalog);
+    const {entities, homeId, builderId, halls:currentLevels} = state;
+    const {home:townHall, builder:builderHall} = currentLevels;
     if (!townHall) throw new Error('家乡建筑列表中没有可识别的大本营等级。');
     const maxTH = catalog.meta.maxTownHall ?? 19;
-    const maxBH = bhEntity?.levels.at(-1)?.level ?? 10;
+    const maxBH = state.builder?.levels.at(-1)?.level ?? 10;
     if (townHall > maxTH || builderHall > maxBH) throw new Error('村庄大本等级超出当前目录版本，请更新国服数据后重算。');
     const targetTownHall = target === 'max' ? maxTH : townHall;
     const targetBuilderHall = target === 'max' && builderHall ? maxBH : builderHall;
     const targetLevels = {home:targetTownHall,builder:targetBuilderHall};
-    const currentLevels = {home:townHall,builder:builderHall};
     const timestamp = data.timestamp ?? null;
     const warnings = new Set();
     const observed = new Map();
@@ -179,7 +215,7 @@
       const hall = targetLevels[e.village];
       if (!hall) return [];
       return entries.filter(l => {
-        if (e.id === (thEntity?.id ?? 1000001) || e.id === (bhEntity?.id ?? 1000034)) return l.level <= hall;
+        if (e.id === homeId || e.id === builderId) return l.level <= hall;
         if (l.th != null) return l.th <= hall;
         if (hall === (e.village === 'home' ? maxTH : maxBH) || l.level <= ownedLevel) return true;
         warnings.add(e.name + ' 部分等级缺少大本解锁条件，当前本统计仅纳入可确认等级。');
@@ -306,20 +342,13 @@
         const phases=allowedLevels(e,(e.supercharge || []).filter(l=>l.requiresLevel===record.lvl),record.supercharge || 0);
         let timerKind=null;
         if (record.timer != null) {
-          const next=e.levels.find(l=>l.level>record.lvl);
-          // An existing town hall can itself be upgrading out of the current
-          // target. All other upgrades must already be unlocked at this hall.
-          const hall=e.id===thEntity?.id || e.id===bhEntity?.id;
-          const possibleNext=next && (hall || (next.th!=null && next.th<=currentLevels[e.village]));
-          const charge=phases.find(l=>l.level>(record.supercharge??0) && l.th<=currentLevels[e.village]);
-          if (possibleNext && !charge) timerKind=e.category;
-          else if (!possibleNext && charge && record.supercharge!=null && (!e.gearUp || record.gear_up)) timerKind='supercharge';
-          else timerKind='pending';
+          const timer = state.timerFor(record,e);
+          timerKind = timer.category;
           if (timerKind==='pending') warnings.add(e.name+' 有倒计时，但无法唯一判断永久升级、改装或充能；队列保留该计时，永久工期不按它扣减。');
           queue.push({
             id:e.id,name:e.name,village:e.village,category:timerKind,level:timerKind==='supercharge'?record.supercharge:record.lvl,
-            nextLevel:timerKind==='pending'?null:timerKind==='supercharge'?charge.level:next.level,count:record.cnt??1,
-            seconds:record.timer,finishAt:timestamp==null?null:timestamp+record.timer,helperRecurrent:record.helper_recurrent===true,
+            nextLevel:timer.nextLevel,count:record.cnt??1,
+            seconds:record.timer,finishAt:timer.finishAt,helperRecurrent:record.helper_recurrent===true,
             uncertain:timerKind==='pending',
             ...(timerKind==='supercharge' ? {baseLevel:record.lvl} : {})
           });
@@ -361,7 +390,72 @@
       helpers,builderSeconds,researchSeconds,builderDays,researchDays,bookSuggestions,coverage,missingSections,warnings:[...warnings],consumed:Object.fromEntries(consumed)};
   }
 
-  const api = Object.freeze({parse,calculate,priceLevel,discountApplies,categories:Object.freeze(CATEGORIES)});
+  function visitTimers(data, original, visit) {
+    function visitList(list, source, village, allowed, nested) {
+      list.forEach((record, i) => {
+        if (record.timer != null) visit(record, source[i], village, allowed);
+        if (nested && record[nested]) {
+          const types = nested === 'types';
+          visitList(record[nested], source[i][nested], village, [types ? 'seasonalType' : 'seasonalModule'], types ? 'modules' : null);
+        }
+      });
+    }
+    for (const [section,[village,allowed]] of Object.entries(SECTIONS)) {
+      if (data[section]) visitList(data[section], original[section], village, allowed, section === 'buildings' ? 'types' : null);
+    }
+  }
+
+  function advanceSnapshot(input, nowSeconds, catalog = globalThis.COCCatalog) {
+    const original = parse(input);
+    const ts = original.timestamp ?? null;
+    const elapsed = ts != null && Number.isFinite(nowSeconds) ? Math.max(0, Math.floor(nowSeconds - ts)) : 0;
+    let activeRemaining = 0;
+    if (!elapsed) {
+      visitTimers(original, original, record => { if (record.timer > 0) activeRemaining += record.cnt ?? 1; });
+      return {data:original, elapsedSeconds:0, effectiveTimestamp:ts, completed:[], activeRemaining};
+    }
+    if (!catalog?.meta || !Array.isArray(catalog.entities) || !catalog.entities.length) {
+      throw new Error('请先加载国服游戏数据。');
+    }
+
+    const rolled = JSON.parse(JSON.stringify(original));
+    rolled.timestamp = ts + elapsed;
+    const state = villageState(original, catalog);
+    const completed = [];
+    visitTimers(rolled, original, (record, before, village, allowed) => {
+      const entity = state.entities.get(record.data);
+      const valid = entity && entity.village === village && allowed.includes(entity.category);
+      const timer = state.timerFor(before, valid ? entity : null);
+      const remaining = Math.max(0, timer.finishAt - rolled.timestamp);
+      if (remaining > 0 || timer.category === 'pending') {
+        record.timer = remaining;
+        // When a town hall finishes, old timers still refer to what could be started at export.
+        Object.defineProperty(record, exportTimer, {value:timer});
+        if (remaining > 0) activeRemaining += record.cnt ?? 1;
+        return;
+      }
+      const charge = timer.category === 'supercharge';
+      const key = charge ? 'supercharge' : 'lvl';
+      const fromLevel = record[key];
+      record[key] = timer.nextLevel;
+      delete record.timer;
+      completed.push({
+        id:entity.id, name:entity.name, village, category:timer.category, fromLevel, toLevel:timer.nextLevel,
+        ...(charge ? {baseLevel:record.lvl} : {}), count:record.cnt ?? 1, finishedAt:timer.finishAt
+      });
+    });
+
+    completed.sort((a, b) => a.finishedAt - b.finishedAt || a.id - b.id);
+    return {
+      data: rolled,
+      elapsedSeconds: elapsed,
+      effectiveTimestamp: rolled.timestamp,
+      completed,
+      activeRemaining
+    };
+  }
+
+  const api = Object.freeze({parse,calculate,advanceSnapshot,priceLevel,discountApplies,categories:Object.freeze(CATEGORIES)});
   globalThis.COCProgress = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

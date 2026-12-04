@@ -3,17 +3,19 @@
 
   const villages = { home: '家乡', builder: '夜世界' };
   const catOrder = [
-    'building', 'trap', 'wall', 'unit', 'squad', 'siege', 'spell',
+    'building', 'trap', 'tempTrap', 'wall', 'unit', 'superUnit', 'tempUnit', 'squad', 'siege', 'spell', 'tempSpell',
     'hero', 'pet', 'equipment', 'guardian', 'helper',
     'seasonal', 'seasonalType', 'seasonalModule'
   ];
   const catColors = {
     building: '#2563eb', trap: '#dc4c4c', wall: '#64748b',
-    unit: '#ea580c', squad: '#d97706', siege: '#b45309', spell: '#7c3aed',
+    unit: '#ea580c', tempUnit: '#0284c7', squad: '#d97706', siege: '#b45309', spell: '#7c3aed',
+    superUnit: '#b77912', tempTrap: '#b84355', tempSpell: '#7454b8',
     hero: '#eab308', pet: '#0ea5e9', equipment: '#9333ea',
     guardian: '#0d9488', helper: '#16a34a',
     seasonal: '#db2777', seasonalType: '#db2777', seasonalModule: '#db2777'
   };
+  const referenceCategories = { superUnit: '超级兵种', tempSpell: '限时法术', tempTrap: '限时陷阱' };
   const costShortLabels = {
     CommonOre: { text: '闪亮', cls: 'r-common-ore' },
     RareOre: { text: '璀璨', cls: 'r-rare-ore' },
@@ -26,6 +28,8 @@
   const sortOptions = [
     ['id-desc', '按 ID · 新→旧'],
     ['id-asc', '按 ID · 旧→新'],
+    ['time-desc', '推出时间 · 新→旧'],
+    ['time-asc', '推出时间 · 旧→新'],
     ['th-desc', '解锁大本 · 高→低'],
     ['th-asc', '解锁大本 · 低→高'],
     ['name-asc', '名称首字母 · A→Z']
@@ -111,6 +115,7 @@
   }
 
   function moduleLabel(type, part) {
+    if (part.shortLabel) return part.shortLabel;
     return part.name.startsWith(type.name) ? part.name.slice(type.name.length) || part.name : part.name;
   }
 
@@ -279,9 +284,14 @@
     return globalThis.COCWikiIcons || { entities: {}, resources: {} };
   }
 
-  function entityImg(id, size, cls) {
-    const src = iconMap().entities?.[String(id)];
-    if (!src) return '<span class="cw-icon-fallback ' + (cls || '') + '" style="width:' + size + 'px;height:' + size + 'px" aria-hidden="true">?</span>';
+  function entityImg(id, size, cls, fallbackSrc, monogram) {
+    const src = iconMap().entities?.[String(id)] || fallbackSrc;
+    if (!src) {
+      if (monogram) {
+        return '<span class="cw-temp-monogram ' + (cls || '') + '" style="width:' + size + 'px;height:' + size + 'px" aria-hidden="true"><b>' + escape(monogram) + '</b><small>待补图</small></span>';
+      }
+      return '<span class="cw-icon-fallback ' + (cls || '') + '" style="width:' + size + 'px;height:' + size + 'px" aria-hidden="true">?</span>';
+    }
     return '<img class="cw-item-img ' + (cls || '') + '" src="' + escape(assetUrl(src)) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
   }
 
@@ -292,7 +302,19 @@
     return '<img class="cw-res-img" src="' + escape(assetUrl(src)) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" decoding="async">';
   }
 
-  function rarityBadge(entity) {
+  function rarityBadge(entity, craftedMeta) {
+    if (entity.category === 'superUnit') return '<span class="cw-rarity r-super">超级</span>';
+    if (entity.configurationOnly) return '<span class="cw-rarity r-config">配置待核</span>';
+    if (entity.temporary && entity.region?.includes('预埋')) return '<span class="cw-rarity r-crafted-upcoming">预埋</span>';
+    if (entity.temporary || ['tempUnit', 'tempTrap', 'tempSpell'].includes(entity.category)) return '<span class="cw-rarity r-temp">限时</span>';
+    if (entity.category === 'seasonalType') {
+      const info = craftedMeta?.[String(entity.id)];
+      if (info) {
+        if (info.statusTone === 'active') return '<span class="cw-rarity r-crafted-active">' + escape(info.phaseTitle) + ' · 现役</span>';
+        if (info.statusTone === 'upcoming') return '<span class="cw-rarity r-crafted-upcoming">' + escape(info.phaseTitle) + ' · 预埋</span>';
+        return '<span class="cw-rarity r-crafted-archive">' + escape(info.phaseTitle) + '</span>';
+      }
+    }
     const r = String(entity.rarity || '').toUpperCase();
     if (r === 'LEGENDARY') return '<span class="cw-rarity r-legendary">传奇</span>';
     if (r === 'EPIC') return '<span class="cw-rarity r-epic">史诗</span>';
@@ -300,16 +322,51 @@
     return '';
   }
 
-  function mount(container, catalog, id = '') {
+  function mount(container, rawCatalog, id = '') {
     if (mounted.has(container)) {
       currentView = mounted.get(container);
       navigate(id);
       return;
     }
-    const { meta, entities } = catalog;
-    if (!meta || !Array.isArray(entities) || !entities.length || !globalThis.COCProgress?.priceLevel) {
+    if (!rawCatalog?.meta || !Array.isArray(rawCatalog.entities) || !rawCatalog.entities.length || !globalThis.COCProgress?.priceLevel) {
       throw new Error('国服升级数据或计算脚本尚未加载完成');
     }
+    const tempBundle = globalThis.COCTempTroops;
+    const extraTemp = Array.isArray(rawCatalog.tempEntities)
+      ? rawCatalog.tempEntities
+      : (rawCatalog === globalThis.COCCatalog && Array.isArray(tempBundle?.items) ? tempBundle.items : []);
+    const references = rawCatalog.referenceEntities ?? (rawCatalog === globalThis.COCCatalog
+      ? [...(globalThis.COCSuperTroops?.items || []), ...(globalThis.COCTempExtras?.items || [])] : []);
+    const craftedBundle = globalThis.COCCraftedDefenses;
+    const useCrafted = rawCatalog === globalThis.COCCatalog || Boolean(rawCatalog.craftedEntities);
+    const extraCrafted = Array.isArray(rawCatalog.craftedEntities)
+      ? rawCatalog.craftedEntities
+      : (useCrafted && Array.isArray(craftedBundle?.entities) ? craftedBundle.entities : []);
+    const craftedPhases = useCrafted && Array.isArray(craftedBundle?.phases) ? craftedBundle.phases : [];
+    const craftedMeta = useCrafted && craftedBundle?.metaById ? craftedBundle.metaById : {};
+    const craftedPhaseById = new Map();
+    for (const ph of craftedPhases) {
+      for (const aid of ph.ids || []) craftedPhaseById.set(String(aid), ph);
+    }
+    const catalog = (extraTemp.length || extraCrafted.length || references.length)
+      ? {
+          ...rawCatalog,
+          meta: {
+            ...rawCatalog.meta,
+            categories: {
+              ...rawCatalog.meta.categories,
+              ...referenceCategories,
+              ...(extraTemp.length ? { ...(tempBundle?.categories || {}), tempUnit: '限时兵种' } : {})
+            },
+            stats: {
+              ...rawCatalog.meta.stats,
+              ...(extraTemp.length ? (tempBundle?.stats || {}) : {})
+            }
+          },
+          entities: [...rawCatalog.entities, ...extraTemp, ...extraCrafted, ...references]
+        }
+      : rawCatalog;
+    const { meta, entities } = catalog;
     const byId = new Map(entities.map(entity => [String(entity.id), entity]));
     const categories = { ...meta.categories, seasonal: '精工防御' };
     const resources = meta.resources || {};
@@ -320,17 +377,43 @@
       const idx = catOrder.indexOf(cat);
       return idx === -1 ? 99 : idx;
     };
+    const compareId = (a, b, desc) => {
+      const na = Number(a.globalId ?? a.id), nb = Number(b.globalId ?? b.id);
+      if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return desc ? nb - na : na - nb;
+      const ra = String(a.released || ''), rb = String(b.released || '');
+      if (ra !== rb) return desc ? rb.localeCompare(ra) : ra.localeCompare(rb);
+      return collator.compare(a.name, b.name);
+    };
     const sorted = [...directoryEntries(catalog)].sort((a, b) =>
       (a.village === b.village ? 0 : a.village === 'home' ? -1 : 1) ||
       catRank(directoryCategory(a)) - catRank(directoryCategory(b)) ||
       catRank(a.category) - catRank(b.category) ||
       collator.compare(a.name, b.name) ||
-      Number(a.id) - Number(b.id)
+      compareId(a, b, false)
     );
+    const tempCount = sorted.filter(entity => entity.temporary || entity.category === 'tempUnit').length;
+    const extraCraftedTypeCount = extraCrafted.filter(entity => entity.category === 'seasonalType').length;
     const unlockThMap = new Map(sorted.map(entity => [entity.id, unlockHall(catalog, entity)]));
+    const releaseMap = globalThis.COCWikiReleases || {};
+    const releaseDateOf = entity => String(entity.released || releaseMap[String(entity.id)] || '');
+    // Keep planned releases distinguishable after their target date until the source is updated.
+    const releaseIsEstimated = entity => entity.region?.includes('预埋') ||
+      craftedMeta[String(entity.id)]?.statusTone === 'upcoming' ||
+      (globalThis.COCWikiReleaseEstimates?.[entity.id] != null && globalThis.COCWikiReleaseEstimates[entity.id] === releaseDateOf(entity));
+    const compareDate = (a, b, desc) => {
+      const da = releaseDateOf(a), db = releaseDateOf(b);
+      if (da !== db) {
+        if (!da) return 1;
+        if (!db) return -1;
+        return desc ? db.localeCompare(da) : da.localeCompare(db);
+      }
+      return compareId(a, b, desc);
+    };
     const compareWithinGroup = (a, b, mode) => {
-      if (mode === 'id-desc') return (Number(b.id) - Number(a.id)) || collator.compare(a.name, b.name);
-      if (mode === 'id-asc') return (Number(a.id) - Number(b.id)) || collator.compare(a.name, b.name);
+      if (mode === 'id-desc') return compareId(a, b, true);
+      if (mode === 'id-asc') return compareId(a, b, false);
+      if (mode === 'time-desc') return compareDate(a, b, true);
+      if (mode === 'time-asc') return compareDate(a, b, false);
       if (mode === 'th-desc' || mode === 'th-asc') {
         const ta = unlockThMap.get(a.id);
         const tb = unlockThMap.get(b.id);
@@ -338,14 +421,17 @@
         const hb = Number.isFinite(tb);
         if (ha !== hb) return ha ? -1 : 1;
         if (ha && ta !== tb) return mode === 'th-desc' ? tb - ta : ta - tb;
-        return mode === 'th-desc'
-          ? (Number(b.id) - Number(a.id)) || collator.compare(a.name, b.name)
-          : (Number(a.id) - Number(b.id)) || collator.compare(a.name, b.name);
+        return compareId(a, b, mode === 'th-desc');
       }
-      return (catRank(a.category) - catRank(b.category)) || collator.compare(a.name, b.name) || (Number(a.id) - Number(b.id));
+      return (catRank(a.category) - catRank(b.category)) || collator.compare(a.name, b.name) || compareId(a, b, false);
     };
     const tokens = new Map(sorted.map(entity => {
-      const names = [entity, ...modulesOf(entity)].flatMap(item => [item.name, item.key, item.id, meta.categories?.[item.category]]);
+      const cmeta = craftedMeta[String(entity.id)];
+      const names = [entity, ...modulesOf(entity)].flatMap(item => [
+        item.name, item.key, item.id, meta.categories?.[item.category],
+        ...(item.aliases || []), item.eventName, item.region, item.licence?.originalName, item.summon?.name, item.summon?.key
+      ]);
+      if (cmeta) names.push(cmeta.phaseTitle, cmeta.theme, cmeta.status, cmeta.enName, ...(cmeta.aliases || []));
       return [entity.id, searchable([...names, title(categories, directoryCategory(entity))].join(' '))];
     }));
     let lastDirectory = null;
@@ -353,10 +439,22 @@
     let visibleOrdered;
     const s = { moduleId: '', entity: null, detailId: null, detailHall: '', village: '', category: '', th: '', sort: 'id-desc', discount: (globalThis.COCGoldPass?.get() ?? 0), query: '', from: 0, to: 0, stat: '', alt: false, charge: false, instance: 1 };
     const sortOptionsHtml = sortOptions.map(([val, label]) => option(val, label, s.sort)).join('');
+    const superCount = references.filter(item => item.category === 'superUnit').length;
+    const tempExtrasCount = references.length - superCount;
+    const permCount = sorted.length - tempCount - extraCraftedTypeCount - references.length;
+    const headerSummary = (tempCount > 0 || extraCraftedTypeCount > 0 || references.length)
+      ? [
+          permCount + ' 条常驻',
+          extraCraftedTypeCount > 0 ? craftedPhases.length + ' 期精工' : '',
+          superCount ? superCount + ' 个超级兵种' : '',
+          tempCount + tempExtrasCount > 0 ? (tempCount + tempExtrasCount) + ' 条限时与活动配置' : '',
+          '国服 ' + escape(meta.version)
+        ].filter(Boolean).join(' <span aria-hidden="true">·</span> ')
+      : sorted.length + ' 个条目 <span aria-hidden="true">·</span> 国服 ' + escape(meta.version);
     container.innerHTML =
       '<section class="cw-wiki cc-look">' +
         '<div data-wiki="directory">' +
-          '<header class="cc-look-header"><h2>升级图鉴</h2><p>' + sorted.length + ' 个条目 <span aria-hidden="true">·</span> 国服 ' + escape(meta.version) + '</p></header>' +
+          '<header class="cc-look-header"><h2>升级图鉴</h2><p>' + headerSummary + '</p></header>' +
           '<div class="cc-look-controls" data-wiki="directory-controls">' +
             '<div class="cc-look-searcher" role="search">' +
               '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
@@ -471,6 +569,7 @@
 
     function selectEntity(entity) {
       s.entity = entity;
+      s.moduleId = '';
       s.charge = false;
       s.instance = clampInstance(catalog, entity, entity?.instanceBuilds?.[0]?.number || 1, s.detailHall);
       if (entity) resetRange();
@@ -512,13 +611,16 @@
       if (value == null || value === '') return '—';
       if (typeof value === 'number') {
         const formatted = integer.format(value);
-        return key === 'AttackSpeedPercentage' ? formatted + '%' : formatted;
+        return (key === 'AttackSpeedPercentage' || key === 'ShieldProtectionPercent') ? formatted + '%' : formatted;
       }
       if (Array.isArray(value)) return value.join(' / ');
       return typeof value === 'object' ? Object.values(value).join(' / ') : String(value);
     }
 
     function orderedGroups(matches) {
+      if (s.sort === 'time-desc' || s.sort === 'time-asc') {
+        return [[...matches].sort((a, b) => compareWithinGroup(a, b, s.sort))];
+      }
       const groups = new Map();
       for (const entity of matches) {
         const key = entity.village + '/' + directoryCategory(entity);
@@ -526,6 +628,56 @@
         groups.get(key).push(entity);
       }
       return Array.from(groups.values(), group => group.sort((a, b) => compareWithinGroup(a, b, s.sort)));
+    }
+
+    function layoutSeasonalGroup(orderedGroup) {
+      if (!craftedPhases.length || s.sort === 'time-desc' || s.sort === 'time-asc') return null;
+      const first = orderedGroup[0];
+      if (!first || directoryCategory(first) !== 'seasonal') return null;
+      const stations = orderedGroup.filter(item => item.category === 'seasonal');
+      const types = orderedGroup.filter(item => item.category === 'seasonalType');
+      if (!types.length) return null;
+      const byPhase = new Map();
+      const unphased = [];
+      for (const item of types) {
+        const ph = craftedPhaseById.get(String(item.id));
+        if (!ph) { unphased.push(item); continue; }
+        if (!byPhase.has(ph.phase)) byPhase.set(ph.phase, { phase: ph, items: [] });
+        byPhase.get(ph.phase).items.push(item);
+      }
+      const asc = s.sort === 'id-asc' || s.sort === 'th-asc';
+      const buckets = Array.from(byPhase.values()).sort((a, b) => asc ? a.phase.phase - b.phase.phase : b.phase.phase - a.phase.phase);
+      for (const bucket of buckets) {
+        const order = bucket.phase.ids || [];
+        bucket.items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      }
+      const flatOrder = [...stations, ...buckets.flatMap(b => b.items), ...unphased];
+      return { stations, buckets, unphased, flatOrder };
+    }
+
+    function renderDirectoryCard(e) {
+      const fullMax = e.levels?.at(-1)?.level;
+      const shown = s.th ? e.levels?.filter(l => levelAllowedAtHall(catalog, e, l, s.th)).at(-1)?.level : fullMax;
+      const sub = shown == null ? (e.modules?.length ? e.modules.length + ' 个模块' : '查看详情') : 'Lv.' + shown;
+      const badge = rarityBadge(e, craftedMeta);
+      const relDate = releaseDateOf(e);
+      const expected = releaseIsEstimated(e);
+      const sortMeta = (s.sort === 'id-desc' || s.sort === 'id-asc')
+        ? (e.temporary
+            ? (e.globalId ? 'ID ' + e.globalId : [e.region, e.released ? e.released.slice(0, 7) : '限时'].filter(Boolean).join(' · '))
+            : 'ID ' + e.id)
+        : (s.sort === 'time-desc' || s.sort === 'time-asc')
+          ? (relDate ? (expected ? '预计 ' : '') + relDate : '时间待核')
+          : (s.sort === 'th-desc' || s.sort === 'th-asc') && Number.isFinite(unlockThMap.get(e.id))
+            ? (e.village === 'builder' ? '夜本 ' : '大本 ') + unlockThMap.get(e.id)
+            : '';
+      const itemHeading = (villages[e.village] || e.village) + ' · ' + title(categories, directoryCategory(e));
+      const label = [e.name, itemHeading, shown != null ? '当前等级上限 ' + shown : sub].join('，');
+      return '<a class="cc-look-card cw-entry" href="' + entryRoute(e.id) + '" data-entity="' + escape(e.id) + '" aria-label="' + escape(label) + '">' +
+        '<span class="cc-look-media cw-card-media">' + entityImg(e.id, 92, '', e.icon, e.monogram) + (badge ? '<span class="cw-card-badge">' + badge + '</span>' : '') + '</span>' +
+        '<span class="cc-look-name">' + escape(e.name) + '</span>' +
+        (shown == null && !e.modules?.length ? '' : '<small class="cw-card-level">' + escape(sub) + '</small>') +
+        (sortMeta ? '<small class="cw-card-meta">' + escape(sortMeta) + '</small>' : '') + '</a>';
     }
 
     function paintMatches() {
@@ -546,42 +698,142 @@
         return;
       }
       const groups = orderedGroups(matches);
-      visibleOrdered = groups.flat();
-      resultBox.innerHTML = groups.map(orderedGroup => {
+      const groupLayouts = groups.map(group => ({ group, seasonal: layoutSeasonalGroup(group) }));
+      visibleOrdered = groupLayouts.flatMap(({ group, seasonal }) => seasonal ? seasonal.flatOrder : group);
+      resultBox.innerHTML = groupLayouts.map(({ group: orderedGroup, seasonal }) => {
         const first = orderedGroup[0];
         const heading = (villages[first.village] || first.village) + ' · ' + title(categories,directoryCategory(first));
-        return '<section class="cc-look-section" aria-label="' + escape(heading) + '">' +
+        const sectionLabel = (s.sort === 'time-desc' || s.sort === 'time-asc')
+          ? (s.category ? title(categories, s.category) : '全部条目')
+          : heading;
+        if (seasonal) {
+          const stationBlock = seasonal.stations.length
+            ? '<div class="cw-phase-station-row">' +
+                '<div class="cc-look-grid cw-phase-station-grid">' + seasonal.stations.map(renderDirectoryCard).join('') + '</div>' +
+                '<p class="cw-phase-intro">精制台每期轮换 <b>3 座精工防御为一套</b>，本区已按周期完整归档全部 <b>' + craftedPhases.length + ' 期共 ' + (craftedPhases.length * 3) + ' 座</b>精工防御（含历史轮换、现役第 4 期及 19.32.4 预埋第 5 期）；「村庄进度」仅核算当前现役期。</p>' +
+              '</div>'
+            : '';
+          const phaseBlocks = seasonal.buckets.map(({ phase, items }) =>
+            '<div class="cw-phase-set is-' + escape(phase.statusTone) + '" data-crafted-phase="' + escape(phase.phase) + '">' +
+              '<div class="cw-phase-head">' +
+                '<span class="cw-phase-pill is-' + escape(phase.statusTone) + '">' + escape(phase.title) + ' · ' + escape(phase.status) + '</span>' +
+                '<strong class="cw-phase-theme">' + escape(phase.theme) + '</strong>' +
+                '<span class="cw-phase-period">' + escape(phase.period) + '</span>' +
+              '</div>' +
+              '<div class="cc-look-grid cw-phase-grid">' + items.map(renderDirectoryCard).join('') + '</div>' +
+            '</div>'
+          ).join('');
+          const unphasedBlock = seasonal.unphased.length
+            ? '<div class="cc-look-grid">' + seasonal.unphased.map(renderDirectoryCard).join('') + '</div>'
+            : '';
+          return '<section class="cc-look-section cw-seasonal-section" aria-label="' + escape(sectionLabel) + '">' +
+            (groups.length > 1 ? '<h4>' + escape(heading) + '<span>' + orderedGroup.length + '</span></h4>' : '') +
+            stationBlock + '<div class="cw-phase-list">' + phaseBlocks + '</div>' + unphasedBlock + '</section>';
+        }
+        return '<section class="cc-look-section" aria-label="' + escape(sectionLabel) + '">' +
           (groups.length > 1 ? '<h4>' + escape(heading) + '<span>' + orderedGroup.length + '</span></h4>' : '') +
-          '<div class="cc-look-grid">' + orderedGroup.map(e => {
-            const fullMax = e.levels?.at(-1)?.level;
-            const shown = s.th ? e.levels?.filter(l => levelAllowedAtHall(catalog,e,l,s.th)).at(-1)?.level : fullMax;
-            const sub = shown == null ? (e.modules?.length ? e.modules.length + ' 个模块' : '查看详情') : 'Lv.' + shown;
-            const badge = rarityBadge(e);
-            const sortMeta = (s.sort === 'id-desc' || s.sort === 'id-asc')
-              ? 'ID ' + e.id
-              : (s.sort === 'th-desc' || s.sort === 'th-asc') && Number.isFinite(unlockThMap.get(e.id))
-                ? (e.village === 'builder' ? '夜本 ' : '大本 ') + unlockThMap.get(e.id)
-                : '';
-            const label = [e.name, heading, shown != null ? '当前等级上限 ' + shown : sub].join('，');
-            return '<a class="cc-look-card cw-entry" href="' + entryRoute(e.id) + '" data-entity="' + escape(e.id) + '" aria-label="' + escape(label) + '">' +
-              '<span class="cc-look-media cw-card-media">' + entityImg(e.id, 92) + (badge ? '<span class="cw-card-badge">' + badge + '</span>' : '') + '</span>' +
-              '<span class="cc-look-name">' + escape(e.name) + '</span>' +
-              (shown == null && !e.modules?.length ? '' : '<small class="cw-card-level">' + escape(sub) + '</small>') +
-              (sortMeta ? '<small class="cw-card-meta">' + escape(sortMeta) + '</small>' : '') + '</a>';
-          }).join('') + '</div></section>';
+          '<div class="cc-look-grid">' + orderedGroup.map(renderDirectoryCard).join('') + '</div></section>';
       }).join('');
     }
 
     function getDetailNeighbors(entity) {
       if (!entity) return { prev: null, next: null };
       // A direct link can open the details before the directory is rendered.
-      const pool = visibleOrdered ??= orderedGroups(sorted).flat();
+      const pool = visibleOrdered ??= orderedGroups(sorted).flatMap(group => {
+        const seasonal = layoutSeasonalGroup(group);
+        return seasonal ? seasonal.flatOrder : group;
+      });
       const idx = pool.findIndex(item => String(item.id) === String(entity.id));
       if (idx === -1 || pool.length <= 1) return { prev: null, next: null };
       return {
         prev: pool[(idx - 1 + pool.length) % pool.length],
         next: pool[(idx + 1) % pool.length]
       };
+    }
+
+    function paintReference(entity) {
+      const licence = entity.licence;
+      const category = title(categories, entity.category);
+      const rows = entity.levels;
+      const latest = rows.at(-1);
+      const kpi = (label, value) => '<span>' + escape(label) + ' <b>' + escape(value) + '</b></span>';
+      const linkedHero = (id, label) => '<a class="cw-ref-hero-chip" data-entity="' + escape(id) + '" href="' + entryRoute(id) + '">' +
+        entityImg(id, 20) + '<span>' + escape(label) + '</span><span aria-hidden="true">↗</span></a>';
+      const original = licence && byId.get(String(licence.originalId));
+      const originalLink = original ? linkedHero(original.id, original.name) : '<b>' + escape(licence?.originalName || '') + '</b>';
+      const linkedSpellEntity = entity.linkedSpell && byId.get(String(entity.linkedSpell));
+      const hero = licence
+        ? '<span>强化原型 ' + originalLink + '</span>' +
+          kpi('强化门槛', '大本 ' + licence.minHall + ' 级起 · ' + licence.originalName + ' Lv.' + licence.minLevel + '+') +
+          '<span>强化消耗 ' + resImg(licence.resource) + '<b>' + integer.format(licence.cost) + ' ' + escape(title(resources, licence.resource)) + ' 或 1 瓶超级药水</b></span>' +
+          kpi('强化时长', licence.hours + ' 小时') + kpi('占用空间', latest.stats['占用空间'])
+        : kpi('历史活动', entity.eventName) + (linkedSpellEntity
+            ? '<span>触发法术 ' + linkedHero(linkedSpellEntity.id, linkedSpellEntity.name) + '</span>' : '');
+      const date = releaseDateOf(entity);
+      detailHead.innerHTML = '<header class="cw-entity-hero cw-reference-hero" style="--cat:' + catColors[entity.category] + '">' +
+        '<div class="cw-hero-icon">' + entityImg(entity.id, 84) + '</div><div class="cw-hero-main"><div class="cw-hero-pills">' +
+        '<span class="cw-pill cw-pill-vil">' + escape(villages[entity.village] || entity.village) + '</span>' +
+        '<span class="cw-pill cw-pill-cat"><i></i>' + escape(category) + '</span>' + rarityBadge(entity, craftedMeta) +
+        '<span class="cw-hero-id">' + escape(entity.sourceVersion) + ' · ID ' + escape(entity.id) + '</span></div>' +
+        '<h3 tabindex="-1">' + escape(entity.name) + ' <small lang="en">' + escape(entity.key) + '</small></h3>' +
+        '<div class="cw-hero-kpis">' + hero + (date ? kpi('国际服推出', date) : '') + '</div></div></header>';
+
+      const keys = [...new Set(rows.flatMap(row => Object.keys(row.stats)))];
+      const fixed = keys.filter(key => rows.length > 1 && rows.every(row => row.stats[key] === rows[0].stats[key]));
+      const columns = keys.filter(key => !fixed.includes(key));
+      const fixedBar = fixed.length ? '<div class="cw-fixed-stats"><span class="cw-fixed-title">基础属性</span>' +
+        fixed.map(key => '<span class="cw-fixed-chip"><small>' + escape(key) + '</small><b>' + escape(statText(latest.stats[key])) + '</b></span>').join('') + '</div>' : '';
+
+      const footnote = entity.configurationOnly
+        ? '原表门槛为 9999，实装活动与可用大本尚待核实。'
+        : licence
+          ? '超级兵种随原兵种等级成长。表中灰色行保留强化门槛以下的客户端属性，达到原兵种与大本要求后才可自行强化。'
+          : entity.category === 'tempTrap'
+            ? '表内为活动陷阱的客户端配置，实际可布置数量与可用大本由当期活动决定。'
+            : '';
+      const abilityCards = (entity.abilities || []).length
+        ? '<div class="cw-ref-abilities">' + entity.abilities.map(ab =>
+            '<div class="cw-ref-ability"><span class="cw-ref-ab-tag">专属技能</span><div class="cw-ref-ab-copy"><strong>' +
+            escape(ab.name) + '</strong><p>' + escape(ab.description) + '</p></div></div>'
+          ).join('') + '</div>'
+        : '';
+      const companionLink = original
+        ? '<a class="cw-module-link cw-ref-partner" data-entity="' + escape(original.id) + '" href="' + entryRoute(original.id) + '">' +
+            entityImg(original.id, 26) + '<span>对照原兵种：' + escape(original.name) + '</span></a>'
+        : linkedSpellEntity
+          ? '<a class="cw-module-link cw-ref-partner" data-entity="' + escape(linkedSpellEntity.id) + '" href="' + entryRoute(linkedSpellEntity.id) + '">' +
+              entityImg(linkedSpellEntity.id, 26) + '<span>查看触发法术：' + escape(linkedSpellEntity.name) + '</span></a>'
+          : '';
+      const showcase = '<section class="cw-ref-showcase ' + (licence ? 'is-super' : 'is-temp') + '" aria-label="' + escape(category) + '说明">' +
+        '<div class="cw-ref-top">' +
+          '<span class="cw-ref-pill ' + (licence ? 'is-super' : 'is-temp') + '">' + (licence ? '超级兵种强化机制' : escape(entity.eventName || category)) + '</span>' +
+          (date ? '<span class="cw-temp-chip is-period">' + escape(date) + '</span>' : '') +
+          companionLink +
+        '</div>' +
+        (entity.description ? '<p class="cw-ref-desc">' + escape(entity.description) + '</p>' : '') +
+        abilityCards +
+        (footnote ? '<p class="cw-ref-note">' + escape(footnote) + '</p>' : '') +
+      '</section>';
+
+      const firstHeading = licence ? '原兵种等级' : '等级';
+      const hallHeading = licence ? '强化大本' : entity.category === 'tempTrap' ? '配置大本' : '对应大本';
+      const levelRows = rows.map(row => {
+        const below = licence && row.level < licence.minLevel;
+        const hallCell = below
+          ? '<span class="cw-threshold-pill">未达强化门槛</span>'
+          : row.th != null ? '大本 ' + escape(row.th) : '待核';
+        const off = s.detailHall && !gate(row, entity);
+        const cls = off ? ' class="cw-locked"' : below ? ' class="cw-below-threshold"' : '';
+        return '<tr' + cls + '><th scope="row"><span class="cw-lv-tag">Lv.' +
+          escape(row.level) + '</span></th><td class="cw-req-cell">' + hallCell + '</td>' +
+          columns.map(k => '<td class="cw-num-cell cw-stat-cell">' + escape(statText(row.stats[k])) + '</td>').join('') + '</tr>';
+      }).join('');
+      detailBody.innerHTML = showcase +
+        '<div class="cw-table-heading"><h4>逐级属性 <small>(' + rows.length + ' 级)</small></h4></div>' + fixedBar +
+        '<p class="cw-swipe-hint">左右滑动表格可查看完整属性</p>' +
+        '<div class="cw-table-scroll is-dense" tabindex="0" aria-label="' + escape(category) + '逐级属性"><table><thead><tr><th scope="col">' +
+        firstHeading + '</th><th scope="col">' + hallHeading + '</th>' + columns.map(k => '<th scope="col" class="cw-stat-th">' + escape(k) + '</th>').join('') +
+        '</tr></thead><tbody>' + levelRows + '</tbody></table></div>';
     }
 
     function paintDetail() {
@@ -604,6 +856,10 @@
         detailBody.replaceChildren();
         return;
       }
+      if (referenceCategories[entity.category]) {
+        paintReference(entity);
+        return;
+      }
       const rows = rowsForEntity();
       const allowed = rows.filter(level => gate(level, entity));
       const color = catColors[entity.category] || '#2563eb';
@@ -622,10 +878,11 @@
       const lvFormat = n => s.charge ? '超充 ' + n + ' 阶' : 'Lv.' + n;
       const cappedByHall = hasHallFilter && allowedMax != null && maxLevel != null && allowedMax !== maxLevel;
 
+      const isTemp = Boolean(entity.temporary || entity.category === 'tempUnit');
       let capPills = '';
       if (hasHallFilter && rows.length) {
         capPills = allowedMax != null
-          ? '<span class="cw-pill cw-pill-max">' + hallPrefix + escape(s.detailHall) + ' 可升至 ' + escape(lvFormat(allowedMax)) + '</span>' +
+          ? '<span class="cw-pill cw-pill-max">' + hallPrefix + escape(s.detailHall) + (isTemp ? ' 自动 ' : ' 可升至 ') + escape(lvFormat(allowedMax)) + '</span>' +
             (cappedByHall ? '<span class="cw-pill cw-pill-total">总上限 ' + escape(lvFormat(maxLevel)) + '</span>' : '')
           : '<span class="cw-pill cw-pill-locked">' + hallPrefix + escape(s.detailHall) + ' 暂不可用</span>' +
             (maxLevel != null ? '<span class="cw-pill cw-pill-total">总上限 ' + escape(lvFormat(maxLevel)) + '</span>' : '');
@@ -635,24 +892,37 @@
 
       const singleLabel = modules.length ? '升至 ' + lvFormat(focusRow?.level) + ' 合计'
         : cappedByHall ? lvFormat(allowedMax) + ' 单次' : '满级单次';
+      const craftedInfo = craftedMeta[String(entity.id)] || null;
+      const heroIdLabel = isTemp
+        ? [entity.globalId ? 'ID ' + entity.globalId : '', entity.eventPeriod || entity.released, entity.region].filter(Boolean).join(' · ') || '限时兵种'
+        : 'ID ' + entity.id;
+      const entityRel = releaseDateOf(entity);
+      const heroKpis = isTemp
+        ? '<span>等级机制 <b>随大本同步（1–' + escape(maxLevel) + ' 级）</b></span>' +
+          (focusRow?.stats?.HousingSpace != null ? '<span>占用空间 <b>' + escape(statText(focusRow.stats.HousingSpace, 'HousingSpace')) + '</b></span>' : '') +
+          (focusRow?.stats?.Hitpoints != null ? '<span>' + escape(lvFormat(focusRow.level)) + ' 生命 <b>' + escape(statText(focusRow.stats.Hitpoints, 'Hitpoints')) + '</b></span>' : '') +
+          (focusRow?.stats?.DPS != null ? '<span>' + escape(lvFormat(focusRow.level)) + ' 秒伤 <b>' + escape(statText(focusRow.stats.DPS, 'DPS')) + '</b></span>' : '')
+        : (craftedInfo
+            ? '<span>所属周期 <b>' + escape(craftedInfo.phaseTitle + ' · ' + craftedInfo.period) + '</b></span>' +
+              '<span>开放门槛 <b>' + escape(craftedInfo.hallLabel) + '</b></span>'
+            : (Number.isFinite(minTh) ? '<span>解锁门槛 <b>' + hallPrefix + minTh + '</b></span>' : '') +
+              (entityRel ? '<span>' + (releaseIsEstimated(entity) ? '预计推出' : '首次推出') + ' <b>' + escape(entityRel) + '</b></span>' : '')) +
+          (hallQuota != null && hallQuota > 0 ? '<span>' + hallPrefix + escape(s.detailHall) + ' 配额 <b>' + escape(integer.format(hallQuota)) + '</b></span>' : '') +
+          (focusRow ? '<span>' + singleLabel + '工时 <b>' + escape(duration(focusPrice?.seconds)) + '</b></span>' +
+            '<span>' + singleLabel + '费用 ' + resHTML(displayCosts(focusPrice?.costs, focusRow), 15) + '</span>' : '');
       detailHead.innerHTML =
         '<header class="cw-entity-hero" style="--cat:' + color + '">' +
-          '<div class="cw-hero-icon">' + entityImg(entity.id, 84) + '</div>' +
+          '<div class="cw-hero-icon">' + entityImg(entity.id, 84, '', entity.icon, entity.monogram) + '</div>' +
           '<div class="cw-hero-main">' +
             '<div class="cw-hero-pills">' +
               '<span class="cw-pill cw-pill-vil">' + escape(villages[entity.village] || entity.village) + '</span>' +
               '<span class="cw-pill cw-pill-cat"><i></i>' + escape(title(categories, directoryCategory(entity))) + '</span>' +
-              rarityBadge(entity) + capPills +
-              (s.discount > 0 && (entity.modules?.length || globalThis.COCProgress.discountApplies(entity)) ? '<span class="cw-pill cw-pill-disc">令牌 -' + s.discount + '%</span>' : '') +
-              '<span class="cw-hero-id">ID ' + escape(entity.id) + '</span>' +
+              rarityBadge(entity, craftedMeta) + capPills +
+              (!isTemp && s.discount > 0 && (entity.modules?.length || globalThis.COCProgress.discountApplies(entity)) ? '<span class="cw-pill cw-pill-disc">令牌 -' + s.discount + '%</span>' : '') +
+              '<span class="cw-hero-id">' + escape(heroIdLabel) + '</span>' +
             '</div>' +
             '<h3 tabindex="-1">' + escape(entity.name) + (entity.key ? ' <small lang="en">' + escape(entity.key) + '</small>' : '') + '</h3>' +
-            '<div class="cw-hero-kpis">' +
-              (Number.isFinite(minTh) ? '<span>解锁门槛 <b>' + hallPrefix + minTh + '</b></span>' : '') +
-              (hallQuota != null && hallQuota > 0 ? '<span>' + hallPrefix + escape(s.detailHall) + ' 配额 <b>' + escape(integer.format(hallQuota)) + '</b></span>' : '') +
-              (focusRow ? '<span>' + singleLabel + '工时 <b>' + escape(duration(focusPrice?.seconds)) + '</b></span>' +
-                '<span>' + singleLabel + '费用 ' + resHTML(displayCosts(focusPrice?.costs, focusRow), 15) + '</span>' : '') +
-            '</div>' +
+            '<div class="cw-hero-kpis">' + heroKpis + '</div>' +
           '</div>' +
         '</header>';
 
@@ -722,6 +992,31 @@
         '</div>';
 
       if (modules.length) {
+        const phaseObj = craftedPhaseById.get(String(entity.id));
+        const partners = phaseObj ? (phaseObj.ids || []).map(pid => byId.get(String(pid))).filter(Boolean) : [];
+        const station = getCatalogIndex(catalog).seasonalParent.get(entity.village);
+        const phaseNotice = craftedInfo?.statusTone === 'upcoming'
+          ? '19.32.4 客户端预埋数据，预计下一精工周期轮换上线；「村庄进度」暂只核算当前第 4 期。'
+          : craftedInfo?.statusTone === 'archive'
+            ? '历史轮换期精工防御归档，保留完整 3 模块 × 10 级工时与费用明细；不计入当前「村庄进度」。'
+            : '';
+        const craftedBanner = craftedInfo
+          ? '<section class="cw-crafted-banner is-' + escape(craftedInfo.statusTone) + '" aria-label="精工防御周期说明">' +
+              '<div class="cw-crafted-banner-top">' +
+                '<span class="cw-phase-pill is-' + escape(craftedInfo.statusTone) + '">' + escape(craftedInfo.phaseTitle) + ' · ' + escape(craftedInfo.status) + '</span>' +
+                '<strong class="cw-phase-theme">' + escape(craftedInfo.theme) + '</strong>' +
+                '<span class="cw-phase-period">' + escape(craftedInfo.period) + '</span>' +
+                (station ? '<a class="cw-crafted-station-link" data-entity="' + escape(station.id) + '" href="' + entryRoute(station.id) + '">' + entityImg(station.id, 20) + '<span>查看全部 5 期精制台</span></a>' : '') +
+              '</div>' +
+              (craftedInfo.description ? '<p class="cw-crafted-desc">' + escape(craftedInfo.description) + '</p>' : '') +
+              (craftedInfo.thresholds?.length ? '<p class="cw-crafted-meta">外观进阶节点（总模块等级）：<b>' + escape(craftedInfo.thresholds.join(' / ')) + '</b>' + (phaseNotice ? ' <span aria-hidden="true">·</span> ' + escape(phaseNotice) : '') + '</p>' : '') +
+              (partners.length > 1 ? '<div class="cw-crafted-partners" aria-label="同套精工防御"><span>本套 3 座：</span>' +
+                partners.map(p => p.id === entity.id
+                  ? '<span class="cw-module-link is-current">' + entityImg(p.id, 26) + escape(p.name) + '</span>'
+                  : '<a class="cw-module-link" data-module-id="' + escape(p.id) + '" href="' + entryRoute(p.id) + '">' + entityImg(p.id, 26) + escape(p.name) + '</a>'
+                ).join('') + '</div>' : '') +
+            '</section>'
+          : '';
         const moduleHeaders = modules.map(part => '<th scope="col">' + escape(moduleLabel(entity, part)) + '</th>').join('');
         const levels = rows.map(row => {
           const open = gate(row, entity);
@@ -734,7 +1029,8 @@
           return '<tr class="' + (!open ? 'cw-locked' : range ? 'cw-in-range' : '') +
             '"><th scope="row"><span class="cw-lv-tag">Lv.' + row.level + '</span></th>' + cells + '</tr>';
         }).join('');
-        detailBody.innerHTML = (allowed.length ? panel : '<p class="cw-callout">当前大本等级尚未开放该精工防御。</p>') +
+        detailBody.innerHTML = craftedBanner +
+          (allowed.length ? panel : '<p class="cw-callout">当前大本等级尚未开放该精工防御。</p>') +
           '<div class="cw-table-heading"><h4>模块逐级升级明细</h4></div>' +
           '<p class="cw-note">每列显示该模块升至对应等级的工时和费用。</p>' +
           '<p class="cw-swipe-hint">左右滑动可对照各模块</p>' +
@@ -770,12 +1066,103 @@
           '</div>'
         : '';
 
+      if (isTemp) {
+        const tempRows = rows.map(l => {
+          const ok = gate(l, entity);
+          const active = hasHallFilter && ok && l.level === allowedMax;
+          return '<tr class="' + (!ok ? 'cw-locked' : active ? 'cw-in-range' : '') + '">' +
+            '<th scope="row"><span class="cw-lv-tag">Lv.' + escape(l.level) + '</span></th>' +
+            '<td class="cw-req-cell">' + escape(requirement(l)) + '</td>' +
+            varyingStats.map(k => '<td class="cw-num-cell cw-stat-cell">' + escape(statText(l.stats?.[k], k)) + '</td>').join('') +
+          '</tr>';
+        }).join('');
+        const showcase =
+          '<section class="cw-temp-showcase" aria-label="限时兵种机制说明">' +
+            (entity.art ? '<div class="cw-temp-art"><img src="' + escape(assetUrl(entity.art)) + '" alt="' + escape(entity.name) + '" decoding="async"></div>' : '') +
+            '<div class="cw-temp-copy">' +
+              '<div class="cw-temp-event">' +
+                (entity.eventName ? '<span class="cw-temp-chip">' + escape(entity.eventName) + '</span>' : '') +
+                (entity.eventPeriod ? '<span class="cw-temp-chip is-period">' + escape(entity.eventPeriod) + '</span>' : '') +
+                (entity.region ? '<span class="cw-temp-chip">' + escape(entity.region) + '</span>' : '') +
+              '</div>' +
+              (entity.summary ? '<p class="cw-temp-summary">' + escape(entity.summary) + '</p>' : '') +
+              (entity.mechanics?.length ? '<ul class="cw-temp-list">' + entity.mechanics.map(line => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '') +
+            '</div>' +
+          '</section>';
+        const summon = entity.summon;
+        const summonCols = summon?.columns || [
+          { key: 'hp', label: '生命值' },
+          { key: 'damage', label: '基础伤害' },
+          { key: 'damageDefense', label: '对防御 (4×)' },
+          { key: 'damageResource', label: '对资源 (0.5×)' },
+          { key: 'freezeTime', label: '冰冻时长' }
+        ];
+        const summonSection = summon?.levels?.length
+          ? '<section class="cw-summon-section" aria-label="召唤物逐级属性">' +
+              '<div class="cw-table-heading"><h4>召唤物：' + escape(summon.name) + (summon.key ? ' <small lang="en">' + escape(summon.key) + '</small>' : '') + ' <small>(' + summon.levels.length + ' 级)</small></h4></div>' +
+              (summon.desc ? '<p class="cw-note">' + escape(summon.desc) + '</p>' : '') +
+              (summon.fixed?.length
+                ? '<div class="cw-fixed-stats"><span class="cw-fixed-title">召唤物属性</span>' +
+                    summon.fixed.map(([label, value]) => '<span class="cw-fixed-chip"><small>' + escape(label) + '</small><b>' + escape(value) + '</b></span>').join('') +
+                  '</div>'
+                : '') +
+              '<p class="cw-swipe-hint">左右滑动表格可查看召唤物逐级属性</p>' +
+              '<div class="cw-table-scroll is-dense" tabindex="0" aria-label="召唤物逐级数据"><table><thead><tr>' +
+                '<th>等级</th>' + summonCols.map(c => '<th class="cw-stat-th">' + escape(c.label) + '</th>').join('') +
+              '</tr></thead><tbody>' +
+                summon.levels.map(row => {
+                  const ok = !hasHallFilter || (Number.isFinite(row.th) && row.th <= Number(s.detailHall));
+                  const active = hasHallFilter && ok && row.level === allowedMax;
+                  return '<tr class="' + (!ok ? 'cw-locked' : active ? 'cw-in-range' : '') + '">' +
+                    '<th scope="row"><span class="cw-lv-tag">Lv.' + escape(row.level) + '</span></th>' +
+                    summonCols.map(c => '<td class="cw-num-cell cw-stat-cell">' + escape(statText(row[c.key])) + '</td>').join('') +
+                  '</tr>';
+                }).join('') +
+              '</tbody></table></div>' +
+            '</section>'
+          : '';
+        detailBody.innerHTML =
+          showcase +
+          '<div class="cw-table-heading"><h4>随大本同步属性 <small>(' + rows.length + ' 级 · 无需升级工时与资源)</small></h4></div>' +
+          fixedBar +
+          (s.detailHall && rows.some(l => !gate(l, entity)) ? '<p class="cw-note">灰色行高于当前所选大本等级，绿色行为所选大本对应的自动等级。</p>' : '') +
+          '<p class="cw-swipe-hint">左右滑动表格可查看完整成长属性</p>' +
+          '<div class="cw-table-scroll is-dense" tabindex="0" aria-label="限时兵种逐级属性"><table><thead><tr>' +
+            '<th>等级</th><th>对应大本</th>' +
+            varyingStats.map(k => '<th class="cw-stat-th" title="' + escape(title(stats, k)) + '">' + escape(shortStatLabel(k)) + '</th>').join('') +
+          '</tr></thead><tbody>' + tempRows + '</tbody></table></div>' +
+          summonSection;
+        return;
+      }
+
       const defenseTypes = entity.category === 'seasonal'
         ? sorted.filter(item => item.category === 'seasonalType' && item.village === entity.village) : [];
+      const defenseBox = defenseTypes.length
+        ? (craftedPhases.length
+            ? '<section class="cw-module-box cw-phase-box"><h4>历期精工防御套装 <small>（每期 3 座为一套 · 共 ' + craftedPhases.length + ' 期 ' + defenseTypes.length + ' 座）</small></h4>' +
+                '<div class="cw-station-phases">' +
+                  [...craftedPhases].reverse().map(ph => {
+                    const phItems = (ph.ids || []).map(pid => byId.get(String(pid))).filter(Boolean);
+                    if (!phItems.length) return '';
+                    return '<div class="cw-station-phase is-' + escape(ph.statusTone) + '" data-crafted-phase="' + escape(ph.phase) + '">' +
+                      '<div class="cw-phase-head">' +
+                        '<span class="cw-phase-pill is-' + escape(ph.statusTone) + '">' + escape(ph.title) + ' · ' + escape(ph.status) + '</span>' +
+                        '<strong class="cw-phase-theme">' + escape(ph.theme) + '</strong>' +
+                        '<span class="cw-phase-period">' + escape(ph.period) + '</span>' +
+                      '</div>' +
+                      '<div class="cw-module-links">' +
+                        phItems.map(type => '<a class="cw-module-link" data-module-id="' + escape(type.id) + '" href="' + entryRoute(type.id) + '">' +
+                          entityImg(type.id, 32) + escape(type.name) + '</a>').join('') +
+                      '</div>' +
+                    '</div>';
+                  }).join('') +
+                '</div></section>'
+            : '<section class="cw-module-box"><h4>精工防御类型</h4><div class="cw-module-links">' +
+                defenseTypes.map(type => '<a class="cw-module-link" data-module-id="' + escape(type.id) + '" href="' + entryRoute(type.id) + '">' +
+                  entityImg(type.id, 30) + escape(type.name) + '</a>').join('') + '</div></section>')
+        : '';
       detailBody.innerHTML =
-        (defenseTypes.length ? '<section class="cw-module-box"><h4>精工防御类型</h4><div class="cw-module-links">' +
-          defenseTypes.map(type => '<a class="cw-module-link" data-module-id="' + escape(type.id) + '" href="' + entryRoute(type.id) + '">' +
-            entityImg(type.id, 30) + escape(type.name) + '</a>').join('') + '</div></section>' : '') +
+        defenseBox +
         (entity.supercharge?.length ? '<div class="cw-kind" role="group" aria-label="等级类型">' +
           '<button type="button" data-charge="0" aria-pressed="' + !s.charge + '">常驻等级 (' + entity.levels.length + ')</button>' +
           '<button type="button" data-charge="1" aria-pressed="' + s.charge + '">超级充能 (' + entity.supercharge.length + ')</button>' +
