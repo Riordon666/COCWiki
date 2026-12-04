@@ -181,8 +181,9 @@
         '<div class="pv-card pv-banner">' +
           '<div class="pv-snapshot">' +
             '<span class="pv-th-thumb">' + entityImg('1000001', 54) + '</span>' +
-            '<div>' +
+            '<div class="pv-snap-copy">' +
               '<h3 id="pv-title">当前村庄</h3>' +
+              '<div id="pv-mode-pill" class="pv-mode-row"></div>' +
               '<small id="pv-date"></small>' +
             '</div>' +
           '</div>' +
@@ -342,6 +343,8 @@
         const completed = itemCount(liveAdvance.completed);
         const doneNote = completed ? ' · 期间预计已完工 ' + completed + ' 项' : '';
         message('村庄数据已载入 · 已按当前时间自动推演' + doneNote + '（并已同步点亮外观图鉴）。');
+      } else if (timeMode === 'snapshot') {
+        message('村庄数据已载入（导出快照模式）· 已同步点亮外观图鉴。');
       } else {
         message('村庄数据已载入 · 已同步点亮外观图鉴。');
       }
@@ -396,12 +399,13 @@
       const elapsedSec = isLive && liveAdvance ? liveAdvance.elapsedSeconds : 0;
       const modePill = isLive
         ? '<span class="pv-live-pill">● 实时推演' + (elapsedSec >= 60 ? ' · 已过 ' + esc(duration(elapsedSec)) : ' · 与导出同步') + '</span>'
-        : '<span class="pv-snap-pill">导出快照</span>';
+        : '<span class="pv-snap-pill">导出快照 · 冻结于导出时刻</span>';
 
       field('title').textContent = '家乡 ' + (report.townHall ?? '—') + ' 本' + (report.builderHall ? ' · 夜世界 ' + report.builderHall + ' 本' : '');
+      const modePillHost = field('mode-pill');
+      if (modePillHost) modePillHost.innerHTML = modePill;
       field('date').innerHTML =
         (snapshot.tag ? '<span class="pv-tag-pill">' + esc(snapshot.tag) + '</span>' : '') +
-        modePill +
         '<span>导出时间 ' + esc(stamp(exportTs)) + '</span>' +
         '<span>国服 ' + esc(catalog.meta.version) + '</span>';
 
@@ -716,6 +720,15 @@
         timeMode = nextMode;
         syncModeButtons();
         refresh();
+        if (snapshot) {
+          if (timeMode === 'snapshot') {
+            message('已切换至「导出快照」模式 · 当前显示导出时刻的原始进度。');
+          } else {
+            const completed = liveAdvance ? itemCount(liveAdvance.completed) : 0;
+            const doneNote = completed ? ' · 期间预计已完工 ' + completed + ' 项' : '';
+            message('已切换至「实时推演」模式 · 已按当前时间自动推演' + doneNote + '。');
+          }
+        }
       });
     }
     field('accounts').addEventListener('change', () => { resetDelete(); btn('load').disabled = btn('forget').disabled = !field('accounts').value; });
