@@ -395,9 +395,10 @@
     const extraCraftedTypeCount = extraCrafted.filter(entity => entity.category === 'seasonalType').length;
     const unlockThMap = new Map(sorted.map(entity => [entity.id, unlockHall(catalog, entity)]));
     const releaseMap = globalThis.COCWikiReleases || {};
-    const releaseDateOf = entity => String(entity.released || releaseMap[String(entity.id)] || '');
+    const cnEvents = globalThis.COCUpcomingCatalog?.cnEventSchedules || {};
+    const releaseDateOf = entity => String(cnEvents[entity.id]?.expectedStart || entity.released || releaseMap[String(entity.id)] || '');
     // Keep planned releases distinguishable after their target date until the source is updated.
-    const releaseIsEstimated = entity => entity.region?.includes('预埋') ||
+    const releaseIsEstimated = entity => Boolean(cnEvents[entity.id]?.expectedStart) || entity.region?.includes('预埋') ||
       craftedMeta[String(entity.id)]?.statusTone === 'upcoming' ||
       (globalThis.COCWikiReleaseEstimates?.[entity.id] != null && globalThis.COCWikiReleaseEstimates[entity.id] === releaseDateOf(entity));
     const compareDate = (a, b, desc) => {
@@ -661,13 +662,13 @@
       const sub = shown == null ? (e.modules?.length ? e.modules.length + ' 个模块' : '查看详情') : 'Lv.' + shown;
       const badge = rarityBadge(e, craftedMeta);
       const relDate = releaseDateOf(e);
-      const expected = releaseIsEstimated(e);
+      const datePrefix = cnEvents[e.id] ? '国服预计 ' : releaseIsEstimated(e) ? '预计 ' : '';
       const sortMeta = (s.sort === 'id-desc' || s.sort === 'id-asc')
         ? (e.temporary
             ? (e.globalId ? 'ID ' + e.globalId : [e.region, e.released ? e.released.slice(0, 7) : '限时'].filter(Boolean).join(' · '))
             : 'ID ' + e.id)
         : (s.sort === 'time-desc' || s.sort === 'time-asc')
-          ? (relDate ? (expected ? '预计 ' : '') + relDate : '时间待核')
+          ? (relDate ? datePrefix + relDate : '时间待核')
           : (s.sort === 'th-desc' || s.sort === 'th-asc') && Number.isFinite(unlockThMap.get(e.id))
             ? (e.village === 'builder' ? '夜本 ' : '大本 ') + unlockThMap.get(e.id)
             : '';
@@ -897,6 +898,8 @@
         ? [entity.globalId ? 'ID ' + entity.globalId : '', entity.eventPeriod || entity.released, entity.region].filter(Boolean).join(' · ') || '限时兵种'
         : 'ID ' + entity.id;
       const entityRel = releaseDateOf(entity);
+      const cnEvent = cnEvents[entity.id];
+      const releaseLabel = cnEvent ? '国服铸造活动预计开启' : releaseIsEstimated(entity) ? '预计推出' : '首次推出';
       const heroKpis = isTemp
         ? '<span>等级机制 <b>随大本同步（1–' + escape(maxLevel) + ' 级）</b></span>' +
           (focusRow?.stats?.HousingSpace != null ? '<span>占用空间 <b>' + escape(statText(focusRow.stats.HousingSpace, 'HousingSpace')) + '</b></span>' : '') +
@@ -906,7 +909,7 @@
             ? '<span>所属周期 <b>' + escape(craftedInfo.phaseTitle + ' · ' + craftedInfo.period) + '</b></span>' +
               '<span>开放门槛 <b>' + escape(craftedInfo.hallLabel) + '</b></span>'
             : (Number.isFinite(minTh) ? '<span>解锁门槛 <b>' + hallPrefix + minTh + '</b></span>' : '') +
-              (entityRel ? '<span>' + (releaseIsEstimated(entity) ? '预计推出' : '首次推出') + ' <b>' + escape(entityRel) + '</b></span>' : '')) +
+              (entityRel ? '<span>' + releaseLabel + ' <b>' + escape(entityRel) + '</b></span>' : '')) +
           (hallQuota != null && hallQuota > 0 ? '<span>' + hallPrefix + escape(s.detailHall) + ' 配额 <b>' + escape(integer.format(hallQuota)) + '</b></span>' : '') +
           (focusRow ? '<span>' + singleLabel + '工时 <b>' + escape(duration(focusPrice?.seconds)) + '</b></span>' +
             '<span>' + singleLabel + '费用 ' + resHTML(displayCosts(focusPrice?.costs, focusRow), 15) + '</span>' : '');
@@ -922,7 +925,8 @@
               '<span class="cw-hero-id">' + escape(heroIdLabel) + '</span>' +
             '</div>' +
             '<h3 tabindex="-1">' + escape(entity.name) + (entity.key ? ' <small lang="en">' + escape(entity.key) + '</small>' : '') + '</h3>' +
-            '<div class="cw-hero-kpis">' + heroKpis + '</div>' +
+            '<div class="cw-hero-kpis">' + heroKpis +
+              (cnEvent ? '<a class="cw-schedule-source" href="' + escape(cnEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国服延期公告</a>' : '') + '</div>' +
           '</div>' +
         '</header>';
 

@@ -305,6 +305,7 @@
   color: #c9d8e8;
 }
 .cw-hero-kpis > span { display: inline-flex; align-items: center; gap: 6px; }
+.cw-schedule-source { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .cw-hero-kpis b { font-family: var(--cw-mono); color: #ffffff; font-weight: 800; }
 .cw-entity-hero .cw-cost-chip b { color: #ffffff; }
 .cw-entity-hero .cw-res-label.r-common-ore { color: #7dd3fc; }

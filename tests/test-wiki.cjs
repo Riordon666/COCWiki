@@ -295,6 +295,7 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   };
   vm.runInNewContext(fs.readFileSync(path.join(site, 'data/temp-troops.js'), 'utf8'), sandbox);
   vm.runInNewContext(fs.readFileSync(path.join(site, 'data/wiki-releases.js'), 'utf8'), sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/upcoming.js'), 'utf8'), sandbox);
   const bundle = sandbox.COCTempTroops;
   assert.ok(bundle && Array.isArray(bundle.items) && bundle.items.length === 31);
 
@@ -379,7 +380,12 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   assert.match(detailBody, /小冰怪/);
   assert.doesNotMatch(detailBody, /cw-range-total/);
 
-  // Verify release-time sorting (time-desc puts 2027-02 Bash Buck & 2026-12-09 Blizzard Axe ahead of 2012 launch items)
+  // Planned regional events remain estimates in the equipment detail and date-sorted directory.
+  sandbox.COCWiki.navigate('106000063');
+  const axeHead = nodes.get('[data-wiki="detail-head"]').innerHTML;
+  assert.match(axeHead, /国服铸造活动预计开启 <b>2026-12-18<\/b>/);
+  assert.ok(axeHead.includes(sandbox.COCUpcomingCatalog.cnEventSchedules[106000063].noticeUrl));
+  assert.equal(releases[106000063], '2026-12-09', '保留国际服原定日期');
   sandbox.COCWiki.navigate('');
   const clearEv = new Event('click');
   Object.defineProperty(clearEv, 'target', { value: { closest: sel => sel === '[data-wiki="clear"]' ? {} : null } });
@@ -390,6 +396,7 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   const descIds = Array.from(nodes.get('[data-wiki="results"]').innerHTML.matchAll(/data-entity="([^"]+)"/g), m => m[1]);
   assert.equal(descIds[0], 'temp-bash-buck');
   assert.equal(descIds[1], '106000063');
+  assert.ok(nodes.get('[data-wiki="results"]').innerHTML.includes('国服预计 2026-12-18'));
   assert.equal(descIds[2], 'temp-frost-yeti');
 
   const sortAsc = new Event('change');

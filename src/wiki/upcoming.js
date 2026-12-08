@@ -27,7 +27,7 @@
       item.id,
       norm([
         item.title, item.english, item.category, item.status, item.versionHint,
-        item.summary, ...(item.facts || []).flat(), ...(item.bullets || [])
+        item.summary, catalog.cnEventSchedules?.[item.cnScheduleFor]?.expectedStart, ...(item.facts || []).flat(), ...(item.bullets || [])
       ].join(' '))
     ]));
 
@@ -67,6 +67,8 @@
 
     function renderCard(item) {
       const tone = item.statusTone || 'datamine';
+      const cnEvent = catalog.cnEventSchedules?.[item.cnScheduleFor];
+      const status = cnEvent ? '国服预计 ' + cnEvent.expectedStart + ' 开启' : item.status;
       const factsHtml = (item.facts || []).length
         ? '<dl class="cu-facts">' + item.facts.map(([k, v]) =>
             '<div><dt>' + escape(k) + '</dt><dd>' + escape(v) + '</dd></div>'
@@ -75,15 +77,16 @@
       const bulletsHtml = (item.bullets || []).length
         ? '<ul class="cu-bullets">' + item.bullets.map(b => '<li>' + escape(b) + '</li>').join('') + '</ul>'
         : '';
-      const linkHtml = item.linkHash
-        ? '<div class="cu-card-foot"><a class="cu-jump" href="' + escape(item.linkHash) + '">' + escape(item.linkLabel || '查看关联条目') + ' →</a></div>'
-        : '';
+      const links = [];
+      if (cnEvent) links.push('<a class="cu-jump" href="' + escape(cnEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国服延期公告</a>');
+      if (item.linkHash) links.push('<a class="cu-jump" href="' + escape(item.linkHash) + '">' + escape(item.linkLabel || '查看关联条目') + ' →</a>');
+      const linkHtml = links.length ? '<div class="cu-card-foot">' + links.join('') + '</div>' : '';
       return '<article class="cu-card is-tone-' + escape(tone) + '" data-upcoming-id="' + escape(item.id) + '">' +
         '<div class="cu-card-head">' +
           renderMedia(item) +
           '<div class="cu-head-copy">' +
             '<div class="cu-pills">' +
-              '<span class="cu-status is-' + escape(tone) + '">' + escape(item.status) + '</span>' +
+              '<span class="cu-status is-' + escape(tone) + '">' + escape(status) + '</span>' +
               '<span class="cu-cat">' + escape(item.category) + '</span>' +
             '</div>' +
             '<h3>' + escape(item.title) + '</h3>' +

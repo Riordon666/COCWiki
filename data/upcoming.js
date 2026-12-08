@@ -1,6 +1,12 @@
 globalThis.COCUpcomingCatalog = {
-  "asOf": "2026-12-04",
-  "clientBase": "国际服 19.32.4（内部指纹 19.32.2）",
+  "asOf": "2026-12-08",
+  "cnEventSchedules": {
+    "106000063": {
+      "expectedStart": "2026-12-18",
+      "noticeUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3767991370481664"
+    }
+  },
+  "clientBase": "国际服 19.32.4（内部指纹 19.32.2）· 国服运营公告",
   "disclaimer": "本区收录尚未正式实装或尚未开放获取的客户端预埋索引、未激活配置与社区前瞻追踪，最终属性与上线计划以官方实际版本为准；本区内容完全独立，不计入「升级图鉴」常驻统计或「村庄进度」计算。",
   "categories": ["资源与机制", "防御与建筑", "限时兵种", "活动与外观"],
   "items": [
@@ -40,7 +46,7 @@ globalThis.COCUpcomingCatalog = {
       "art": "assets/wiki/106000063.webp",
       "summary": "国际服 19.32.4 原表已为传奇装备「暴雪战斧」预埋至 33 级，其中 31–33 级要求铁匠铺 11 级；但当前包内铁匠铺上限仍为 10 级，属后续版本预留等级。",
       "facts": [
-        ["当前可达上限", "Lv.30（需铁匠铺 9 级，HP +4,800 / DPS +252）"],
+        ["铁匠铺可支持等级", "Lv.30（需铁匠铺 9 级，HP +4,800 / DPS +252）"],
         ["预埋 Lv.31–33", "HP +5,000 → +5,400 / DPS +261 → +280"],
         ["Lv.32→33 消耗", "4,200 闪亮 · 790 璀璨 · 140 星辉"],
         ["前置门槛", "RequiredBlacksmithLevel = 11（铁匠铺现限 10 级）"]
@@ -101,17 +107,18 @@ globalThis.COCUpcomingCatalog = {
     {
       "id": "upcoming-craft-event-materials",
       "category": "活动与外观",
-      "status": "即将开启 · 2026-12-09",
+      "status": "国服活动延期",
+      "cnScheduleFor": "106000063",
       "statusTone": "soon",
-      "title": "12 月铸造活动专属材料（木材 / 石材 / 黏土 / 符石）",
+      "title": "暴雪战斧铸造活动与专属材料",
       "english": "Craft Event Materials & Crafting Points",
       "versionHint": "19.32.4 · resources.csv",
       "art": "assets/wiki/106000063.webp",
-      "summary": "2026-12-09 至 12-23「冬日猎场 · 铸造活动」将启用 4 种全新活动采集材料与铸造积分，专用于帮符文巨人锻造传奇装备暴雪战斧，并非第四种装备矿石。",
+      "summary": "国服原定 12 月 9 日开启铸造活动。12 月 8 日，运营团队公告称，测试中发现了可能影响活动正常进行的问题，将在修复和复测后开放。具体开启时刻和结束日期待公布。",
       "facts": [
         ["4 种材料", "木材（Wood）/ 石材（Rock）/ 黏土（Clay）/ 符石（Rune）"],
         ["活动货币", "铸造积分（CraftingCurrency）"],
-        ["活动窗口", "2026-12-09 至 2026-12-23（国际服日程）"],
+        ["国际服原定日程", "2026-12-09 至 2026-12-23"],
         ["活动目标", "完成订单锻造并解锁传奇装备「暴雪战斧」"]
       ],
       "bullets": [

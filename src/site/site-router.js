@@ -108,7 +108,7 @@
     const view = module === 'wiki' ? 'src/wiki/wiki' : 'src/progress/progress-view';
     const [catalog] = await Promise.all([
       loadUpgradeCatalog(), load('src/progress/progress-engine.js'), load(view + '.css'),
-      ...(module === 'wiki' ? [load('src/wiki/cosmetics.css'), load('data/temp-troops.js'), load('data/crafted-defenses.js'), load('data/super-troops.js'), load('data/temp-extras.js'), load('data/wiki-releases.js')] : [])
+      ...(module === 'wiki' ? [load('src/wiki/cosmetics.css'), load('data/temp-troops.js'), load('data/crafted-defenses.js'), load('data/super-troops.js'), load('data/temp-extras.js'), load('data/wiki-releases.js'), load('data/upcoming.js')] : [])
     ]);
     await load(view + '.js');
     const component = module === 'wiki' ? globalThis.COCWiki : globalThis.COCVillage;
