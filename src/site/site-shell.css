@@ -813,6 +813,8 @@ select.coc-native-select {
   gap: 8px 16px;
   flex-wrap: wrap;
 }
+.site-contact { font-size: .9375rem; }
+.site-contact strong { white-space: nowrap; }
 [data-module="gifts"] .site-disclaimer {
   border-top: 0;
   padding-top: 0;
