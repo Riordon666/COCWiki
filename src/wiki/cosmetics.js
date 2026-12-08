@@ -367,6 +367,7 @@
       + '</div>'
       + '<div class="cc-own-filter-group" role="group" aria-label="按拥有状态筛选">' + pills + '</div>'
       + '<div class="cc-own-actions">'
+      + '<button type="button" class="cc-own-btn is-gold" data-own-share>📸 生成藏品图</button>'
       + '<button type="button" class="cc-own-btn is-gold" data-own-clipboard>' + clipIconSVG + '<span>剪贴板更新</span></button>'
       + '<button type="button" class="cc-own-btn" data-own-paste-toggle>手动粘贴</button>'
       + '<button type="button" class="cc-own-btn is-ghost" data-own-clear>清除点亮</button>'
@@ -983,6 +984,27 @@
       if (target.closest("[data-own-paste-apply]")) {
         const area = state.ownBar.querySelector?.("[data-own-textarea]");
         applyVillageText(area?.value || "");
+        return;
+      }
+      if (target.closest("[data-own-share]")) {
+        if (state.owned.active && globalThis.COCShareCard?.openCosmeticsCard) {
+          let skins = 0, scenes = 0, decos = 0, emotes = 0, legend = 0, cn = 0;
+          for (const item of state.list) {
+            if (!state.owned.ids.has(item.id)) continue;
+            if (skinSectionSet.has(item.category)) skins++;
+            else if (item.section === scenery) scenes++;
+            else if (item.category === "村庄装饰") decos++;
+            else if (item.category === "表情") emotes++;
+            if (item.note === "传奇档") legend++;
+            if (isCnExclusive(item.region)) cn++;
+          }
+          globalThis.COCShareCard.openCosmeticsCard({
+            items: state.list,
+            ownedIds: state.owned.ids,
+            tag: state.owned.tag,
+            counts: { skins, scenes, decos, emotes, total: skins + scenes + decos + emotes, legend, cn }
+          });
+        }
         return;
       }
       if (target.closest("[data-own-clear]")) {

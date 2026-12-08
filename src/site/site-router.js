@@ -78,7 +78,7 @@
     if (section === 'appearance') {
       await Promise.all([
         load('data/cosmetics.js'), load('data/cosmetics-game-ids.js'), load('src/wiki/cosmetics.css'),
-        load('src/progress/progress-engine.js')
+        load('src/progress/progress-engine.js'), load('src/site/share-card.js'), load('src/site/share-card.css')
       ]);
       await load('src/wiki/cosmetics.js');
       if (!globalThis.COCCosmetics?.mount || !Array.isArray(globalThis.COCCosmeticCatalog?.items)) {
