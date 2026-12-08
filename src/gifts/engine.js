@@ -413,6 +413,31 @@
         }
       }
     }
+    if (revision < 10 && latestRevision >= 10) {
+      // 两款固定礼包只含怀表和药水，按类型累计分钟或瓶数，兼容手动录入时的拆行和换序。
+      const itemTotals = items => {
+        const totals = Object.create(null);
+        for (const item of items) {
+          const amount = ['timeWatch', 'heroWatch'].includes(item.type) ? item.minutes : item.quantity;
+          if (amount) totals[item.type] = (totals[item.type] || 0) + amount;
+        }
+        return totals;
+      };
+      for (const id of [
+        'package-62416644-c7cb-4fef-a923-7421c700cd59',
+        'package-e797e81f-52d6-44a1-b037-1b692e429dd9'
+      ]) {
+        const offer = defaults.packages.find(pkg => pkg.id === id);
+        if (!offer) continue;
+        const contents = itemTotals(offer.options[0].items);
+        const exists = data.packages.some(pkg => pkg.id === id || (
+          pkg.category === offer.category && pkg.priceCoupons === offer.priceCoupons &&
+          runeTypes.every(type => pkg.sharedItems[type] === offer.sharedItems[type]) &&
+          pkg.options.length === 1 && sameCatalogValue(itemTotals(pkg.options[0].items), contents)
+        ));
+        if (!exists) data.packages.push(copy(offer));
+      }
+    }
     if (data.packages.length > previousPackageCount && data.dataAsOf < defaults.dataAsOf) {
       data.dataAsOf = defaults.dataAsOf;
     }

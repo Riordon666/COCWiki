@@ -11,18 +11,21 @@ const rank = (data, mode, category) => buildRanking(data.packages, data.settings
 const round = n => n.toFixed(2);
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, actual + ' ≠ ' + expected);
 const packageById = (data, id) => data.packages.find(pkg => pkg.id === id);
+const merchant160 = 'package-62416644-c7cb-4fef-a923-7421c700cd59';
+const biweekly180 = 'package-e797e81f-52d6-44a1-b037-1b692e429dd9';
 
-test('原始 JSON 只存道具，默认 11 档、20 项可估、合并为 15 条，无待估项', () => {
+test('原始 JSON 只存道具，默认 13 档、22 项可估、合并为 17 条，无待估项', () => {
   assert.equal(validateData(defaults), defaults);
   const {rows, pending, rawCount} = rank(defaults);
-  assert.equal(defaults.packages.length, 11);
-  assert.deepEqual([rows.length, rawCount, pending.length], [15, 20, 0]);
+  assert.equal(defaults.packages.length, 13);
+  assert.deepEqual([rows.length, rawCount, pending.length], [17, 22, 0]);
   assert.equal(rows.filter(row => row.options.length === 2).length, 5);
   assert.equal(JSON.stringify(defaults).includes('combinedScore'), false);
 });
 
 test('逐行核对原始验收数据与统一 12 天普通书 / 6天9小时英雄书默认方案', () => {
   const expected = [
+    [biweekly180 + '/fixed',18.54,4.80,23.34,103.01,104.30],
     ['monthly-300/time',30,8.60,38.60,100,103.49],
     ['biweekly-450/hero',45,12.40,57.40,100,102.59],
     ['biweekly-450/hero-book',44.625,12.40,57.025,99.17,101.92],
@@ -32,6 +35,7 @@ test('逐行核对原始验收数据与统一 12 天普通书 / 6天9小时英�
     ['titan-1280/time',96,17.2,143.2,75,89.98],
     ['merchant-220/hero',19.125,4.90,24.025,86.93,87.83],
     ['merchant-187/time',16.50,3.60,20.10,88.24,86.45],
+    [merchant160 + '/fixed',14.625,2.40,17.025,91.41,85.58],
     ['merchant-220/normal',18,4.90,22.90,81.82,83.72],
     ['daily-300/time',23,7.30,30.30,76.67,81.23],
     ['daily-300/hero',22,7.30,29.30,73.33,78.55],
@@ -45,8 +49,8 @@ test('逐行核对原始验收数据与统一 12 天普通书 / 6天9小时英�
 
 test('纯加速排序、筛选、同分按价格和 ID 排序及空结果', () => {
   assert.deepEqual(rank(defaults, 'speedScore').rows.map(r => r.key), [
-    'monthly-60/fixed','monthly-300/time','biweekly-450/hero','biweekly-450/hero-book','biweekly-980/time',
-    'biweekly-980/unknown-book','merchant-187/time','merchant-220/hero','merchant-220/normal',
+    'monthly-60/fixed',biweekly180 + '/fixed','monthly-300/time','biweekly-450/hero','biweekly-450/hero-book','biweekly-980/time',
+    'biweekly-980/unknown-book',merchant160 + '/fixed','merchant-187/time','merchant-220/hero','merchant-220/normal',
     'daily-1680/time','daily-300/time','daily-680/time','titan-1280/time','daily-120/time','daily-300/hero'
   ]);
   assert.equal(rank(defaults, 'combinedScore', '每日特惠礼包').rows.length, 5);
@@ -54,7 +58,7 @@ test('纯加速排序、筛选、同分按价格和 ID 排序及空结果', () =
   const same = structuredClone(packageById(d, 'monthly-300'));
   same.id = 'another';
   d.packages.push(same);
-  assert.deepEqual(rank(d).rows.slice(0,2).map(r=>r.pkg.id), ['another','monthly-300']);
+  assert.deepEqual(rank(d, 'combinedScore', '月度尊享礼包').rows.slice(0,2).map(r=>r.pkg.id), ['another','monthly-300']);
   d.packages = [same];
   assert.deepEqual(rank(d,'combinedScore','每日特惠礼包'), {rows:[],pending:[],rawCount:0});
 });
@@ -170,11 +174,11 @@ test('黑商 220 点券的三本万能之书默认按英雄 6天9小时 与普�
   const d = fresh();
   const blackMarket = () => rank(d, 'combinedScore', '黑商礼包');
   assert.deepEqual(blackMarket().rows.map(row => row.key), [
-    'merchant-220/hero', 'merchant-187/time', 'merchant-220/normal'
+    'merchant-220/hero', 'merchant-187/time', merchant160 + '/fixed', 'merchant-220/normal'
   ]);
   assert.equal(blackMarket().pending.length, 0);
   const heroOpt = blackMarket().rows[0];
-  const normalOpt = blackMarket().rows[2];
+  const normalOpt = blackMarket().rows.find(row => row.key === 'merchant-220/normal');
   assert.equal(heroOpt.pkg.priceCoupons, 220);
   near(heroOpt.priceYuan, 22);
   assert.deepEqual(heroOpt.pkg.sharedItems, {goldRune:0, elixirRune:2, darkElixirRune:1});
@@ -205,9 +209,9 @@ test('双周礼包使用统一默认的 6天9小时 英雄书与 12 天建筑书
   const d = fresh();
   const ranked = rank(d, 'combinedScore', '双周狂欢礼包');
   assert.deepEqual(ranked.rows.map(row => row.key), [
-    'biweekly-450/hero', 'biweekly-450/hero-book', 'biweekly-980/time', 'biweekly-980/unknown-book'
+    biweekly180 + '/fixed', 'biweekly-450/hero', 'biweekly-450/hero-book', 'biweekly-980/time', 'biweekly-980/unknown-book'
   ]);
-  const heroBooks = ranked.rows[1];
+  const heroBooks = ranked.rows.find(row => row.key === 'biweekly-450/hero-book');
   assert.deepEqual(heroBooks.option.items, [
     {type:'heroBook', quantity:7, savedMinutesPerBook:9180}
   ]);
@@ -219,8 +223,7 @@ test('双周礼包使用统一默认的 6天9小时 英雄书与 12 天建筑书
   assert.equal(round(heroBooks.speedScore), '99.17');
   assert.equal(round(heroBooks.combinedScore), '101.92');
   assert.equal(ranked.pending.length, 0);
-  const buildingBooks = ranked.rows[3];
-  assert.equal(buildingBooks.key, 'biweekly-980/unknown-book');
+  const buildingBooks = ranked.rows.find(row => row.key === 'biweekly-980/unknown-book');
   assert.deepEqual(buildingBooks.option.items, [
     {type:'buildingBook', quantity:15, savedMinutesPerBook:17280}
   ]);
@@ -232,7 +235,7 @@ test('双周礼包使用统一默认的 6天9小时 英雄书与 12 天建筑书
   buildingBooks.option.items[0].savedMinutesPerBook = 12.8 * 1440;
   const confirmed = calculateOption(buildingBooks.pkg, buildingBooks.option, d.settings);
   near(confirmed.accelValue, 96);
-  near(confirmed.combinedScore, ranked.rows[2].combinedScore);
+  near(confirmed.combinedScore, ranked.rows.find(row => row.key === 'biweekly-980/time').combinedScore);
   assert.equal(rank(d, 'combinedScore', '双周狂欢礼包').pending.length, 0);
 });
 
@@ -270,6 +273,45 @@ test('按原始字段迁移黑商旧包，保留玩家修改、删除和同值�
   assert.equal(packageById(read(old).data,'merchant-220'),undefined);
 });
 
+test('目录 v10 给 v9 存档补齐新礼包，并保留估值与后续删除', () => {
+  const old = fresh();
+  old.catalogRevision = 9;
+  old.dataAsOf = '2026-11-30';
+  old.packages = old.packages.filter(pkg => pkg.id !== merchant160 && pkg.id !== biweekly180);
+  old.settings.goldRuneYuan = 3.5;
+  const read = data => globalThis.COCEngine.readSnapshot(JSON.stringify(data), defaults);
+  const {data, upgraded} = read(old);
+  assert.equal(upgraded, true);
+  assert.equal(data.catalogRevision, 10);
+  assert.equal(data.dataAsOf, defaults.dataAsOf);
+  assert.deepEqual(data.settings, old.settings);
+  assert.equal(data.packages.length, 13);
+  for (const id of [merchant160, biweekly180]) assert.deepEqual(packageById(data, id), packageById(defaults, id));
+  assert.deepEqual(read(data), {data, upgraded:false});
+  data.packages = data.packages.filter(pkg => pkg.id !== merchant160);
+  assert.deepEqual(read(data), {data, upgraded:false});
+});
+
+test('目录 v10 保留同 ID 改价、异 ID 同内容手录与同价不同内容的礼包', () => {
+  const old = fresh();
+  old.catalogRevision = 9;
+  packageById(old, merchant160).priceCoupons = 170;
+  const manual = packageById(old, biweekly180);
+  manual.id = 'my-biweekly';
+  manual.name = '我的双周礼包';
+  manual.options[0].id = 'custom';
+  manual.options[0].label = '我的组合';
+  manual.options[0].items.reverse();
+  const read = () => globalThis.COCEngine.readSnapshot(JSON.stringify(old), defaults).data;
+  assert.deepEqual(read().packages, old.packages);
+  manual.options[0].items.find(item => item.type === 'strongBuilderPotion').quantity = 4;
+  const migrated = read();
+  assert.equal(migrated.packages.length, old.packages.length + 1);
+  assert.deepEqual(packageById(migrated, biweekly180), packageById(defaults, biweekly180));
+  assert.deepEqual(packageById(migrated, manual.id), manual);
+  assert.equal(packageById(migrated, merchant160).priceCoupons, 170);
+});
+
 test('已试用新版的玩家保留自定义备注，旧版官方英雄时长说明得到更正', () => {
   const d = fresh();
   d.catalogRevision = 8;
@@ -293,7 +335,7 @@ test('已试用新版的玩家保留自定义备注，旧版官方英雄时长�
 test('旧数据或用户清空每本时间时，书保留在待估价区', () => {
   const d = fresh();
   delete d.catalogRevision;
-  d.packages = d.packages.filter(pkg => !['merchant-220', 'titan-1280'].includes(pkg.id));
+  d.packages = d.packages.filter(pkg => !['merchant-220', 'titan-1280', merchant160, biweekly180].includes(pkg.id));
   const building = packageById(d, 'biweekly-980').options[1].items[0];
   building.type = 'unknownBook';
   building.savedMinutesPerBook = null;

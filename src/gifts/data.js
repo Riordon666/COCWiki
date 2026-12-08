@@ -1,8 +1,8 @@
 // 用户提供的商城快照。所有分数均由 engine.js 计算。
 globalThis.COC_DEFAULT = {
   "schemaVersion": 1,
-  "catalogRevision": 9,
-  "dataAsOf": "2026-11-30",
+  "catalogRevision": 10,
+  "dataAsOf": "2026-12-05",
   "settings": {
     "couponsPerYuan": 10,
     "normalWatchYuanPerDay": 0.5,
@@ -100,6 +100,35 @@ globalThis.COC_DEFAULT = {
       "notes": "实际符石为2金、1圣、2黑；不同于综合评分100分的虚拟基准。"
     },
     {
+      "id": "package-e797e81f-52d6-44a1-b037-1b692e429dd9",
+      "category": "双周狂欢礼包",
+      "name": "双周狂欢礼包",
+      "priceCoupons": 180,
+      "sharedItems": {
+        "goldRune": 2,
+        "elixirRune": 2,
+        "darkElixirRune": 0
+      },
+      "options": [
+        {
+          "id": "fixed",
+          "label": "8天8小时时光怀表＋5瓶强力工人药水",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 12000
+            },
+            {
+              "type": "strongBuilderPotion",
+              "quantity": 5
+            }
+          ]
+        }
+      ],
+      "source": "玩家手动录入",
+      "notes": ""
+    },
+    {
       "id": "biweekly-450",
       "category": "双周狂欢礼包",
       "priceCoupons": 450,
@@ -168,6 +197,31 @@ globalThis.COC_DEFAULT = {
       ],
       "source": "用户文字提供及后续确认",
       "notes": "15本建筑之书按每本12天估算。可改为自己建筑升级的实际剩余时间。"
+    },
+    {
+      "id": "package-62416644-c7cb-4fef-a923-7421c700cd59",
+      "category": "黑商礼包",
+      "name": "黑商礼包",
+      "priceCoupons": 160,
+      "sharedItems": {
+        "goldRune": 1,
+        "elixirRune": 1,
+        "darkElixirRune": 0
+      },
+      "options": [
+        {
+          "id": "fixed",
+          "label": "13瓶普通工人药水＋4080万金币＋1680万圣水",
+          "items": [
+            {
+              "type": "builderPotion",
+              "quantity": 13
+            }
+          ]
+        }
+      ],
+      "source": "玩家手动录入",
+      "notes": "实物为4080万金币、1680万圣水和13瓶普通工人药水。按录入者的19本估算，资源合计折为金币符石、圣水符石各1个，仅计入综合分。"
     },
     {
       "id": "merchant-187",

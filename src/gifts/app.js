@@ -277,7 +277,7 @@
       middle.map(n => loc(n, '', compact(n))).join('') +
       loc(100, 'hundred', '100') +
       (showEnd ? loc(scale, 'last', compact(scale)) : '');
-    $('axis').innerHTML = '<span>名次</span><span>礼包与附赠符石</span><span class="ruler">' + html + '</span><span>' + modes[mode] + '</span>';
+    $('axis').innerHTML = '<span>名次</span><span>礼包与符石折算</span><span class="ruler">' + html + '</span><span>' + modes[mode] + '</span>';
   }
 
   function renderChart(reason) {

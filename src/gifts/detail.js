@@ -457,7 +457,7 @@
         (skinA || skinB ? cmpRow('皮肤价值', money(skinA), money(skinB), skinA, skinB) : '') +
         cmpRow('折算总值', money(a.totalValue), money(b.totalValue), a.totalValue, b.totalValue, true) +
         cmpRow('估值差额', signedMoney(netA), signedMoney(netB), netA, netB, true) +
-        '<tr><th scope="row">附赠符石</th><td>' + runeStr(a) + '</td><td>' + runeStr(b) + '</td></tr>' +
+        '<tr><th scope="row">计价用符石</th><td>' + runeStr(a) + '</td><td>' + runeStr(b) + '</td></tr>' +
       '</tbody></table>' +
       '<p class="cmp-hint">绿色数值表示该单项更优（实付金额以更低为优）。切换顶部评分模式或修改估值时自动同步。</p>' +
     '</div>';
