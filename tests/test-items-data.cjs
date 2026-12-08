@@ -11,6 +11,14 @@ const groups = ['magicItems', 'magicSnacks', 'resources', 'chests'];
 const byKey = (items, key) => items.find(item => item.key === key);
 const table = id => catalog.tables.find(entry => entry.id === id);
 
+test('顶栏并列显示两份已收录的客户端版本', () => {
+  require('../data/meta.js');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const row = html.split('id="client-version-pair">')[1].split('</div>')[0];
+  const versions = [...row.matchAll(/(国服|国际服)\s*<b>([\d.]+)<\/b>/g)].map(match => match.slice(1));
+  assert.deepEqual(versions, [['国服', globalThis.COCCatalog.meta.version], ['国际服', catalog.version]]);
+});
+
 test('all published catalog cards have stable IDs, readable text and local WebP artwork', () => {
   assert.deepEqual(groups.map(key => catalog[key].length), [29, 13, 19, 7]);
   const cards = groups.flatMap(key => catalog[key]);

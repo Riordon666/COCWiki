@@ -9,6 +9,10 @@
   const fixed1 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
   const assetUrl = path => globalThis.COCAssetUrl ? globalThis.COCAssetUrl(path) : path;
 
+  function clientVersionPair() {
+    return globalThis.document?.getElementById('client-version-pair')?.textContent.trim() || '';
+  }
+
   function getSiteHost() {
     try {
       const { protocol, host, pathname } = globalThis.location || {};
@@ -286,7 +290,7 @@
   }
 
   async function renderProgressCanvas(payload, { hideTag = true, allowImages = true } = {}) {
-    const { snapshot, report, catalog, isLive, builders = 6, target = 'current', discount = 0 } = payload;
+    const { snapshot, report, isLive, builders = 6, target = 'current', discount = 0 } = payload;
     const W = 960;
     const homePermGroups = (report.groups || []).filter(g => g.village === 'home' && g.permanent);
     const equipGroup = (report.groups || []).find(g => g.village === 'home' && g.category === 'equipment');
@@ -365,7 +369,7 @@
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#fde68a';
     ctx.font = '700 14px ' + FONT_MONO;
-    ctx.fillText('国服 ' + (catalog?.meta?.version || '19.100.1'), W - 40, 44);
+    ctx.fillText(clientVersionPair(), W - 40, 44);
     ctx.fillStyle = '#94a3b8';
     ctx.font = '500 12.5px ' + FONT_MONO;
     ctx.fillText('生成于 ' + formatDateShort(), W - 40, 68);
@@ -572,7 +576,7 @@
     if (!hideTag && tag) subPills.push({ text: tag, bg: 'rgba(245,158,11,0.22)', bd: 'rgba(251,191,36,0.48)', fg: '#fde68a' });
     if (counts.legend > 0) subPills.push({ text: '传奇档 ' + counts.legend + ' 款', bg: 'rgba(139,92,246,0.26)', bd: 'rgba(196,181,253,0.48)', fg: '#ede9fe' });
     if (counts.cn > 0) subPills.push({ text: '国服专属 ' + counts.cn + ' 款', bg: 'rgba(220,38,38,0.26)', bd: 'rgba(252,165,165,0.48)', fg: '#fee2e2' });
-    if (!subPills.length) subPills.push({ text: '国服 19.100.1 实装图鉴', bg: 'rgba(52,211,153,0.2)', bd: 'rgba(110,231,183,0.4)', fg: '#d1fae5' });
+    if (!subPills.length) subPills.push({ text: clientVersionPair() || '外观图鉴', bg: 'rgba(52,211,153,0.2)', bd: 'rgba(110,231,183,0.4)', fg: '#d1fae5' });
 
     ctx.font = '700 13px ' + FONT_SANS;
     for (const p of subPills) {

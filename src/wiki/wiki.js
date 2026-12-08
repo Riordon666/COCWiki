@@ -448,10 +448,9 @@
           permCount + ' 条常驻',
           extraCraftedTypeCount > 0 ? craftedPhases.length + ' 期精工' : '',
           superCount ? superCount + ' 个超级兵种' : '',
-          tempCount + tempExtrasCount > 0 ? (tempCount + tempExtrasCount) + ' 条限时与活动配置' : '',
-          '国服 ' + escape(meta.version)
+          tempCount + tempExtrasCount > 0 ? (tempCount + tempExtrasCount) + ' 条限时与活动配置' : ''
         ].filter(Boolean).join(' <span aria-hidden="true">·</span> ')
-      : sorted.length + ' 个条目 <span aria-hidden="true">·</span> 国服 ' + escape(meta.version);
+      : sorted.length + ' 个条目';
     container.innerHTML =
       '<section class="cw-wiki cc-look">' +
         '<div data-wiki="directory">' +

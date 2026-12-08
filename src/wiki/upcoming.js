@@ -35,7 +35,7 @@
       '<section class="cu-upcoming cc-look">' +
         '<header class="cc-look-header cu-header">' +
           '<h2>未来前瞻</h2>' +
-          '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> ' + escape(catalog.clientBase || '拆包与预埋情报') +
+          '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> 国际服客户端配置、国服运营公告' +
           (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : '') + '</p>' +
         '</header>' +
         '<div class="cu-banner" role="note">' +

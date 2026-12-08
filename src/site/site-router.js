@@ -181,25 +181,6 @@
     $('gift-actions').hidden = module !== 'gifts';
     const passBar = $('site-pass-bar');
     if (passBar) passBar.hidden = !(module === 'progress' || section === 'upgrade');
-    const crest = $('module-crest');
-    if (crest) {
-      crest.hidden = module === 'gifts';
-      if (wikiSection) {
-        const crestInfo = {
-          upgrade: ['assets/wiki/1000001.webp', '国服 19.100.1', '本地离线升级库'],
-          appearance: ['assets/wiki/28000001.webp', '国服 19.100.1', '全站本地图鉴'],
-          items: ['assets/icons/book-everything.png', '国际服 19.32.4', '含国服专属道具'],
-          upcoming: ['assets/wiki/106000063.webp', '国际服 19.32.4', '拆包与前瞻追踪']
-        }[section];
-        $('crest-icon').src = assetUrl(crestInfo[0]);
-        $('crest-title').textContent = crestInfo[1];
-        $('crest-sub').textContent = crestInfo[2];
-      } else if (module === 'progress') {
-        $('crest-icon').src = assetUrl('assets/wiki/res-CommonOre.webp');
-        $('crest-title').textContent = '纯本机测算';
-        $('crest-sub').textContent = '账号数据零上传';
-      }
-    }
 
     globalThis.COCSelect?.close?.();
     document.querySelectorAll('.module-nav a').forEach(link => {

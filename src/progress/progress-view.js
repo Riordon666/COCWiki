@@ -406,8 +406,7 @@
       if (modePillHost) modePillHost.innerHTML = modePill;
       field('date').innerHTML =
         (snapshot.tag ? '<span class="pv-tag-pill">' + esc(snapshot.tag) + '</span>' : '') +
-        '<span>导出时间 ' + esc(stamp(exportTs)) + '</span>' +
-        '<span>国服 ' + esc(catalog.meta.version) + '</span>';
+        '<span>导出时间 ' + esc(stamp(exportTs)) + '</span>';
 
       const kpiCard = (tone, iconId, title, value, note) =>
         '<div class="pv-kpi ' + tone + '">' +

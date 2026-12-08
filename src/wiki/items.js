@@ -138,7 +138,7 @@
     const totalCards = cardCategories.reduce((sum, key) => sum + (catalog[key]?.length || 0), 0);
     root.innerHTML = '<section class="ci-library cc-look" aria-labelledby="ci-title">' +
       '<header class="cc-look-header"><h2 id="ci-title">道具与机制图鉴</h2>' +
-      '<p>' + totalCards + ' 项道具与宝箱 <span aria-hidden="true">·</span> ' + catalog.tables.length + ' 份机制速查 <span aria-hidden="true">·</span> 国际服 ' + escape(catalog.version) + '</p></header>' +
+      '<p>' + totalCards + ' 项道具与宝箱 <span aria-hidden="true">·</span> ' + catalog.tables.length + ' 份机制速查</p></header>' +
       '<div class="cc-look-controls ci-searchbar"><div class="cc-look-searcher" role="search">' +
       '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
       '<input type="search" autocomplete="off" data-items="search" aria-label="搜索道具与机制" placeholder="搜索道具、零食、资源或表内数值…">' +
