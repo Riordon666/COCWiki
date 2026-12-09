@@ -236,3 +236,104 @@ test('外观 GlobalID 映射表与村庄 JSON 点亮/筛选逻辑完整准确', 
   context.COCCosmetics.navigate('chat-bubble-untrackable');
   assert.match(dialog.innerHTML, /导出 JSON 未包含此类/);
 });
+
+function shareDialogFixture() {
+  const controls = new Map();
+  const encodings = [];
+  const dialog = Object.assign(new EventTarget(), {
+    isConnected: true, setAttribute() {},
+    showModal() { this.open = true; },
+    close() { this.open = false; this.dispatchEvent(new Event('close')); },
+    querySelector(selector) {
+      if (!controls.has(selector)) controls.set(selector, {
+        disabled: false,
+        checked: selector === '[data-share-hide-tag]' && /data-share-hide-tag checked/.test(this.innerHTML),
+        classList: { toggle() {} },
+        setAttribute(name, value) { this[name] = String(value); },
+        removeAttribute(name) { delete this[name]; }
+      });
+      return controls.get(selector);
+    }
+  });
+  const tag = '#SHARETEST';
+  function createCanvas() {
+    const labels = [];
+    const gradient = () => ({ addColorStop() {} });
+    const ctx = {
+      createLinearGradient: gradient, createRadialGradient: gradient,
+      measureText: text => ({ width: text.length * 8 }),
+      fillText: text => labels.push(text)
+    };
+    for (const method of 'scale save restore beginPath moveTo lineTo stroke arcTo closePath fill fillRect quadraticCurveTo'.split(' ')) {
+      ctx[method] = () => {};
+    }
+    return {
+      getContext: () => ctx,
+      toBlob(callback) { encodings.push(() => callback({ tagged: labels.includes(tag) })); }
+    };
+  }
+  let nextUrl = 0;
+  const context = {
+    document: { createElement: name => name === 'canvas' ? createCanvas() : dialog,
+      body: { append() {} }, getElementById: () => null },
+    Image: class { set src(value) { this.onerror(); } },
+    URL: { createObjectURL: blob => 'blob:test/' + ++nextUrl + (blob.tagged ? '/tag' : '/hidden'), revokeObjectURL() {} }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'src/site/share-card.js'), 'utf8'), context);
+  return {
+    dialog, open: () => context.COCShareCard.openCosmeticsCard({ items: [], ownedIds: new Set(), tag, counts: { total: 0 } }),
+    async nextEncoding() {
+      await new Promise(setImmediate);
+      assert.equal(encodings.length, 1, 'expected one pending PNG encoding');
+      return encodings.shift();
+    }
+  };
+}
+
+test('分享图只允许导出当前隐私设置对应的成图，重开时恢复隐藏标签', async () => {
+  const { dialog, open, nextEncoding } = shareDialogFixture();
+  const initial = open();
+  const hide = dialog.querySelector('[data-share-hide-tag]');
+  const copy = dialog.querySelector('[data-share-copy]');
+  const save = dialog.querySelector('[data-share-download]');
+  function assertLocked() {
+    assert.equal(copy.disabled, true);
+    assert.ok(!save.href);
+    assert.equal(save['aria-disabled'], 'true');
+  }
+  assert.equal(hide.checked, true);
+  (await nextEncoding())();
+  await initial;
+  assert.match(save.href, /\/hidden$/);
+
+  hide.checked = false;
+  const reveal = hide.onchange();
+  (await nextEncoding())();
+  await reveal;
+  assert.equal(copy.disabled, false);
+  assert.match(save.href, /\/tag$/);
+
+  hide.checked = true;
+  const conceal = hide.onchange();
+  assertLocked();
+  const finishOlder = await nextEncoding();
+  hide.checked = false;
+  const latest = hide.onchange();
+  const finishLatest = await nextEncoding();
+  finishOlder();
+  await conceal;
+  assertLocked();
+  dialog.close();
+  const reopened = open();
+  assert.equal(hide.checked, true);
+  assertLocked();
+  (await nextEncoding())();
+  await reopened;
+  const expected = save.href;
+  assert.match(expected, /\/hidden$/);
+  finishLatest();
+  await latest;
+  assert.equal(save.href, expected);
+  assert.equal(dialog.querySelector('[data-share-img]').src, expected);
+  assert.equal(copy.disabled, false);
+});

@@ -707,6 +707,20 @@
   let dialogEl = null;
   let currentUrl = '';
   let currentBlob = null;
+  let renderTicket = 0;
+
+  function clearExport(dlg) {
+    const img = dlg.querySelector('[data-share-img]');
+    const download = dlg.querySelector('[data-share-download]');
+    dlg.querySelector('[data-share-copy]').disabled = true;
+    download.removeAttribute('href');
+    download.setAttribute('aria-disabled', 'true');
+    img.hidden = true;
+    img.removeAttribute('src');
+    currentBlob = null;
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    currentUrl = '';
+  }
 
   function ensureDialog() {
     if (dialogEl && dialogEl.isConnected) return dialogEl;
@@ -726,8 +740,8 @@
         '<div class="cc-share-foot">' +
           '<label class="cc-share-privacy"><input type="checkbox" data-share-hide-tag checked><span>隐藏村庄标签（发群防泄露）</span></label>' +
           '<div class="cc-share-btns">' +
-            '<button type="button" class="cc-share-btn is-copy" data-share-copy>复制图片</button>' +
-            '<a class="cc-share-btn is-save" data-share-download download="coc-share.png">保存 PNG 图片</a>' +
+            '<button type="button" class="cc-share-btn is-copy" data-share-copy disabled>复制图片</button>' +
+            '<a class="cc-share-btn is-save" data-share-download role="link" aria-disabled="true" download="coc-share.png">保存 PNG 图片</a>' +
           '</div>' +
         '</div>' +
         '<p class="cc-share-status" data-share-status role="status" aria-live="polite" hidden></p>' +
@@ -740,8 +754,10 @@
       }
     });
     dialogEl.addEventListener('close', () => {
-      if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = ''; }
-      currentBlob = null;
+      // A queued close event can arrive after the same dialog has reopened.
+      if (dialogEl.open) return;
+      ++renderTicket;
+      clearExport(dialogEl);
     });
     return dialogEl;
   }
@@ -769,6 +785,7 @@
     const statusEl = dlg.querySelector('[data-share-status]');
     dlg.querySelector('#cc-share-title').textContent = title;
     dlLink.download = filename;
+    hideTagBox.checked = true;
 
     const setStatus = (msg, err = false) => {
       statusEl.hidden = !msg;
@@ -776,47 +793,67 @@
       statusEl.classList.toggle('is-err', err);
     };
 
-    let renderTicket = 0;
     const paint = async () => {
       const ticket = ++renderTicket;
+      const hideTag = hideTagBox.checked;
+      const isCurrent = () => dlg.open && ticket === renderTicket;
+      clearExport(dlg);
       loadingEl.hidden = false;
-      imgEl.hidden = true;
       setStatus('');
-      let blob = null;
-      let fellBack = false;
+
+      const renderBlob = async allowImages => {
+        const canvas = await renderFn({ hideTag, allowImages });
+        if (isCurrent()) return canvasToBlobSafe(canvas);
+      };
+
       try {
-        const canvas = await renderFn({ hideTag: hideTagBox.checked, allowImages: true });
-        blob = await canvasToBlobSafe(canvas);
+        let blob;
+        let fellBack = false;
+        try {
+          blob = await renderBlob(true);
+        } catch {
+          if (!isCurrent()) return;
+          // Local images can taint the canvas on file://. Keep the same privacy setting on retry.
+          fellBack = true;
+          blob = await renderBlob(false);
+        }
+        if (!isCurrent()) return;
+        currentUrl = URL.createObjectURL(blob);
+        imgEl.src = currentUrl;
+        if (imgEl.decode) await imgEl.decode();
+        if (!isCurrent()) return;
+
+        imgEl.hidden = false;
+        loadingEl.hidden = true;
+        currentBlob = blob;
+        dlLink.href = currentUrl;
+        dlLink.removeAttribute('aria-disabled');
+        copyBtn.disabled = false;
+        if (fellBack) {
+          setStatus('当前为本地离线打开，已自动生成纯矢量排版图；在线访问 ' + DEFAULT_SITE_HOST + ' 可带完整游戏原图。');
+        }
       } catch {
-        // Offline file:// origin can taint canvas when drawing local images; fallback to clean vector render.
-        fellBack = true;
-        const canvas = await renderFn({ hideTag: hideTagBox.checked, allowImages: false });
-        blob = await canvasToBlobSafe(canvas);
-      }
-      if (ticket !== renderTicket) return;
-      if (currentUrl) URL.revokeObjectURL(currentUrl);
-      currentBlob = blob;
-      currentUrl = URL.createObjectURL(blob);
-      imgEl.src = currentUrl;
-      dlLink.href = currentUrl;
-      imgEl.hidden = false;
-      loadingEl.hidden = true;
-      if (fellBack) {
-        setStatus('当前为本地离线打开，已自动生成纯矢量排版图；在线访问 ' + DEFAULT_SITE_HOST + ' 可带完整游戏原图。');
+        if (!isCurrent()) return;
+        clearExport(dlg);
+        loadingEl.hidden = true;
+        setStatus('分享图生成失败，请关闭后重试。', true);
       }
     };
 
     hideTagBox.onchange = paint;
     copyBtn.onclick = async () => {
-      if (!currentBlob) return;
+      const blob = currentBlob;
+      if (!dlg.open || !blob) return;
       if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
         setStatus('当前浏览器不支持直接复制图片，请点右侧「保存 PNG 图片」。', true);
         return;
       }
       try {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': currentBlob })]);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        if (!dlg.open || blob !== currentBlob) return;
         setStatus('已复制高清图片到剪贴板，去群里或贴吧直接粘贴（Ctrl+V）即可 ✓');
       } catch {
+        if (!dlg.open || blob !== currentBlob) return;
         setStatus('浏览器未授予剪贴板写入权限，请点右侧「保存 PNG 图片」。', true);
       }
     };

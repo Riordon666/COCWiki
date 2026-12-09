@@ -119,7 +119,9 @@
   border: 1.5px solid transparent;
   transition: filter 0.14s ease, transform 0.1s ease;
 }
-.cc-share-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.cc-share-btn:disabled,
+.cc-share-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.cc-share-btn:not(:disabled):not([aria-disabled="true"]):hover { filter: brightness(1.06); transform: translateY(-1px); }
 .cc-share-btn.is-copy {
   background: linear-gradient(180deg, #ffe37d 0%, #df9d1b 100%);
   border-color: #f5c84c;
