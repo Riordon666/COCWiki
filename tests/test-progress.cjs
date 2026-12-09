@@ -195,19 +195,40 @@ test('国服目录：合成 19 本村庄的合并材料、在建费用、墙和�
   assert.ok(squads.lockedSeconds > 0);
 });
 
-test('国服目录：普通与传奇装备最后一级的三色矿石按可达等级累计', () => {
+test('国服目录：普通与传奇装备最后一级的三色矿石按完整上限累计', () => {
   const report = calculate(syntheticVillage, officialCatalog, { discount: 20 });
   const equipment = byGroup(report, 'equipment');
   const axe = report.rows.find(row => row.id === 106000063);
   const moustache = report.rows.find(row => row.id === 106000011);
 
   assert.equal(equipment.count, 45);
-  assert.deepEqual(equipment.totalCosts, { CommonOre: 1842900, RareOre: 124620, EpicOre: 10115 });
-  assert.equal(axe.targetLevel, 30);
-  assert.deepEqual(axe.costs, { CommonOre: 3900, RareOre: 760, EpicOre: 135 });
+  assert.deepEqual(equipment.totalCosts, { CommonOre: 1855200, RareOre: 125410, EpicOre: 10255 });
+  assert.equal(axe.targetLevel, 33);
+  assert.deepEqual(axe.costs, { CommonOre: 16200, RareOre: 1550, EpicOre: 275 });
   assert.equal(moustache.targetLevel, 18);
   assert.deepEqual(moustache.costs, { CommonOre: 2700, RareOre: 600 });
   assert.deepEqual(report.deficits, {});
+});
+
+test('跨服规划等级从 18 本起计入，战斧每一级使用前一行的矿石费用', () => {
+  const atHall = lvl => calculate({
+    buildings: [{ data: 1000001, lvl }, { data: 1000070, lvl: 10 }],
+    equipment: [{ data: 106000063, lvl: 30 }]
+  }, officialCatalog);
+  const row = (report, id) => report.rows.find(item => item.id === id);
+  const lower = atHall(17);
+  assert.equal(row(lower, 1000070).targetLevel, 10);
+  assert.equal(row(lower, 106000063).targetLevel, 30);
+  const higher = atHall(18);
+  assert.equal(row(higher, 1000070).targetLevel, 11);
+  assert.equal(row(higher, 1000070).seconds, 15.5 * D);
+  assert.deepEqual(row(higher, 1000070).costs, { Elixir: 31000000 });
+  const axe = officialCatalog.entities.find(e => e.id === 106000063);
+  assert.deepEqual(axe.levels.slice(-3).map(l => l.costs), [
+    { CommonOre: 4000 }, { CommonOre: 4100 }, { CommonOre: 4200, RareOre: 790, EpicOre: 140 }
+  ]);
+  assert.equal(row(higher, 106000063).targetLevel, 33);
+  assert.deepEqual(row(higher, 106000063).costs, { CommonOre: 12300, RareOre: 790, EpicOre: 140 });
 });
 
 test('缺少导出列表只给已知小计，显式空列表才生成可用但未解锁项目',()=>{
@@ -289,4 +310,26 @@ test('实时推演 advanceSnapshot：递减在建倒计时、自动完工普通/
   assert.equal(ambigAdv.completed.length, 0);
   assert.equal(ambigAdv.data.buildings[1].lvl, 2);
   assert.equal(ambigAdv.data.buildings[1].timer, 0);
+});
+
+test('规划等级计入总量，建筑书推荐已开放或快照中正在升级的等级', () => {
+  const smith = entity(70, 'Blacksmith', 'building', [
+    level(1, 0), level(2, 10 * D, { Elixir: 1000 }), level(3, 15 * D, { Elixir: 3000 })
+  ], { planningFromLevel: 3 });
+  const catalog = fixture([smith, cannon]);
+  const snap = base({ buildings: [{ data: home.id, lvl: 2 }, { data: smith.id, lvl: 1 }, { data: cannon.id, lvl: 1 }] });
+  const suggest = report => report.bookSuggestions.building;
+  assert.equal(suggest(calculate(snap, catalog)).id, smith.id);
+  snap.buildings[1].lvl = 2;
+  const planned = calculate(snap, catalog);
+  const row = planned.rows.find(entry => entry.id === smith.id);
+  assert.equal(row.targetLevel, 3);
+  assert.equal(row.seconds, 15 * D);
+  assert.equal(row.costs.Elixir, 3000);
+  assert.equal(suggest(planned).id, cannon.id);
+
+  snap.buildings[1].timer = 500;
+  const ongoing = calculate(snap, catalog);
+  assert.deepEqual(suggest(ongoing), { id: smith.id, name: smith.name, seconds: 500, level: 2, nextLevel: 3, active: true });
+  assert.deepEqual(ongoing.rows.find(entry => entry.id === smith.id).costs, {});
 });

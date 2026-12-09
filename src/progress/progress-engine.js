@@ -241,6 +241,8 @@
       rows.push(row);
     }
     function sourceRequirementsMet(e, next) {
+      // A planning level contributes to totals, but only a real timer confirms it is actionable.
+      if (e.planningFromLevel != null && next.level >= e.planningFromLevel) return false;
       if (!(next.requires || []).every(req=>(observed.get(req.id) || []).some(r=>(r.lvl || 0) >= req.level))) return false;
       const mergeInputs=(e.merge || []).filter(req=>(req.atLevel ?? 1) === next.level);
       const available=new Map();

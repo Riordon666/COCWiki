@@ -347,7 +347,7 @@
           '<div id="pv-queue"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-costs-section">' +
-          '<div class="pv-block-head"><h3>家乡常驻项目剩余升级成本</h3><p>仅汇总家乡常驻建筑、兵种、小队、英雄与装备矿石（已扣除在建项目本级已付费用）；夜世界及周期充能费用请见下方明细，首次改装费与建筑大师工时需另计</p></div>' +
+          '<div class="pv-block-head"><h3>家乡常驻项目剩余升级成本</h3><p>仅汇总家乡常驻建筑、兵种、小队、英雄与装备矿石（已扣除在建项目本级已付费用）；夜世界及周期充能费用请见下方明细，首次改装费与建筑大师工时需另计。<span id="pv-plan-source" hidden> 本目标含国际服规划等级（<a href="#wiki/upcoming/upcoming-blacksmith-11">铁匠铺 11 级、暴雪战斧 31–33 级</a>），国服开放时间待确认。</span></p></div>' +
           '<div id="pv-costs" class="pv-costs"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-books-section">' +
@@ -376,6 +376,7 @@
 
     const find = selector => root.querySelector(selector);
     const field = key => find('#pv-' + key);
+    const planningLevels = new Map(catalog.entities.filter(e => e.planningFromLevel).map(e => [e.id, e.planningFromLevel]));
     const btn = key => find('[data-do="' + key + '"]');
     const entry = find('.pv-import');
     let snapshot = null, effectiveSnapshot = null, liveAdvance = null, report = null, inventory = {}, page = 0, confirmDelete = null, clockTimer;
@@ -644,6 +645,7 @@
         '</div>'
       ).join('');
 
+      field('plan-source').hidden = !report.rows.some(row => row.targetLevel >= (planningLevels.get(row.id) ?? Infinity));
       if (!preserveCosts) renderCosts(preserveFocus);
       renderQueue();
       renderBooks();

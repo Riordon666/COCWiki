@@ -948,7 +948,7 @@
           '</div>' +
         '</header>' +
         (comparison ? '<aside class="cw-region-note" aria-label="国际服对照"><strong>国际服对照</strong><p>' + escape(comparison.text) + '</p>' +
-          '<small>本页等级和费用按国服数据计算。</small>' +
+          '<small>' + escape(comparison.calcNote || '本页等级和费用按国服数据计算。') + '</small>' +
           (comparison.cardId ? '<a href="#wiki/upcoming/' + encodeURIComponent(comparison.cardId) + '">查看版本变化</a>' : '') +
           (scheduleCard ? '<a href="#wiki/upcoming/' + encodeURIComponent(scheduleCard.id) + '">查看双服活动日程</a>' : '') +
           (comparison.sourceUrl ? '<a href="' + escape(comparison.sourceUrl) + '" target="_blank" rel="noopener noreferrer">国际服官方说明</a>' : '') +
@@ -1106,7 +1106,8 @@
           : '<span class="cw-lv-tag">' + (s.charge ? '超充 ' + escape(l.level) + ' 阶' : 'Lv.' + escape(l.level)) + '</span>';
         return '<tr class="' + (!ok ? 'cw-locked' : included ? 'cw-in-range' : '') + (isPreviewRow ? ' is-preview' : '') + '">' +
           '<th scope="row">' + lvCell + '</th>' +
-          '<td class="cw-req-cell">' + escape(requirement(l)) + '</td>' +
+          '<td class="cw-req-cell">' + escape(requirement(l)) +
+            (!s.charge && l.level >= (entity.planningFromLevel ?? Infinity) ? '<br><small>国际服规划等级</small>' : '') + '</td>' +
           '<td class="cw-num-cell">' + escape(duration(price?.seconds)) + '</td>' +
           '<td class="cw-cost-cell">' + resHTML(displayCosts(price?.costs, l), 14) + '</td>' +
           varyingStats.map(k => '<td class="cw-num-cell cw-stat-cell">' + escape(statText(l.stats?.[k], k)) + '</td>').join('') +

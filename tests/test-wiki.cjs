@@ -393,14 +393,19 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   assert.match(axeHead, /国际服铸造活动 <b>已延期，新日期待公布/);
   assert.ok(axeHead.includes(globalEvent.noticeUrl));
   assert.match(axeHead, /href="#wiki\/upcoming\/upcoming-craft-event-materials">查看双服活动日程<\/a>/);
+  assert.match(axeHead, /最高 Lv\.33/);
+  assert.equal((nodes.get('[data-wiki="detail-body"]').innerHTML.match(/国际服规划等级/g) || []).length, 3);
   for (const [id, compare] of Object.entries(sandbox.COCUpcomingCatalog.internationalComparisons)) {
     sandbox.COCWiki.navigate(id);
     const head = nodes.get('[data-wiki="detail-head"]').innerHTML;
     assert.ok(head.includes(compare.text), id);
-    assert.match(head, /本页等级和费用按国服数据计算/);
+    assert.ok(head.includes(compare.calcNote || '本页等级和费用按国服数据计算'), id);
     assert.ok(sandbox.COCUpcomingCatalog.items.some(item => item.id === compare.cardId), compare.cardId);
     assert.ok(head.includes('#wiki/upcoming/' + compare.cardId));
   }
+  sandbox.COCWiki.navigate('1000070');
+  assert.match(nodes.get('[data-wiki="detail-head"]').innerHTML, /最高 Lv\.11/);
+  assert.equal((nodes.get('[data-wiki="detail-body"]').innerHTML.match(/国际服规划等级/g) || []).length, 1);
   sandbox.COCWiki.navigate('');
   const clearEv = new Event('click');
   Object.defineProperty(clearEv, 'target', { value: { closest: sel => sel === '[data-wiki="clear"]' ? {} : null } });
