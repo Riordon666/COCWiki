@@ -2,6 +2,8 @@
 *
 !/.gitignore
 !/README.md
+!/docs/
+!/docs/2026-12-09-client-update.md
 !/index.html
 
 !/src/

@@ -2,6 +2,7 @@
   'use strict';
 
   const mounted = new WeakMap();
+  let activeView;
   const assetUrl = globalThis.COCAssetUrl ?? (path => path);
 
   function escape(value) {
@@ -14,8 +15,12 @@
     return String(value ?? '').normalize('NFKC').toLocaleLowerCase('zh-CN').trim();
   }
 
-  function mount(container) {
-    if (mounted.has(container)) return;
+  function mount(container, initialId = '') {
+    if (mounted.has(container)) {
+      activeView = mounted.get(container);
+      activeView.navigate(initialId);
+      return;
+    }
     const catalog = globalThis.COCUpcomingCatalog || { items: [] };
     const items = Array.isArray(catalog.items) ? catalog.items : [];
     const categories = catalog.categories?.length
@@ -23,11 +28,23 @@
       : Array.from(new Set(items.map(item => item.category).filter(Boolean)));
     const s = { category: '', query: '' };
 
+    function scheduleFacts(item) {
+      const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
+      const intl = catalog.internationalEventSchedules?.[item.cnScheduleFor];
+      const rows = [];
+      if (cn) rows.push(['国服铸造活动', cn.expectedStart ? '预计 ' + cn.expectedStart + ' 开启' : '开启日期待公布']);
+      if (intl) {
+        rows.push(['国际服铸造活动', intl.expectedStart ? '预计 ' + intl.expectedStart + ' 开启' : '已延期，新日期待公布']);
+        if (intl.originalStart && intl.originalEnd) rows.push(['国际服原定日程（已延期）', intl.originalStart + ' 至 ' + intl.originalEnd]);
+      }
+      return rows;
+    }
+
     const searchIndex = new Map(items.map(item => [
       item.id,
       norm([
         item.title, item.english, item.category, item.status, item.versionHint,
-        item.summary, catalog.cnEventSchedules?.[item.cnScheduleFor]?.expectedStart, ...(item.facts || []).flat(), ...(item.bullets || [])
+        item.summary, item.sourceLabel, ...scheduleFacts(item).flat(), ...(item.facts || []).flat(), ...(item.bullets || [])
       ].join(' '))
     ]));
 
@@ -35,7 +52,7 @@
       '<section class="cu-upcoming cc-look">' +
         '<header class="cc-look-header cu-header">' +
           '<h2>未来前瞻</h2>' +
-          '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> 国际服客户端配置、国服运营公告' +
+          '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> 两服公告与客户端配置' +
           (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : '') + '</p>' +
         '</header>' +
         '<div class="cu-banner" role="note">' +
@@ -68,9 +85,10 @@
     function renderCard(item) {
       const tone = item.statusTone || 'datamine';
       const cnEvent = catalog.cnEventSchedules?.[item.cnScheduleFor];
-      const status = cnEvent ? '国服预计 ' + cnEvent.expectedStart + ' 开启' : item.status;
-      const factsHtml = (item.facts || []).length
-        ? '<dl class="cu-facts">' + item.facts.map(([k, v]) =>
+      const intlEvent = catalog.internationalEventSchedules?.[item.cnScheduleFor];
+      const facts = [...scheduleFacts(item), ...(item.facts || [])];
+      const factsHtml = facts.length
+        ? '<dl class="cu-facts">' + facts.map(([k, v]) =>
             '<div><dt>' + escape(k) + '</dt><dd>' + escape(v) + '</dd></div>'
           ).join('') + '</dl>'
         : '';
@@ -78,7 +96,13 @@
         ? '<ul class="cu-bullets">' + item.bullets.map(b => '<li>' + escape(b) + '</li>').join('') + '</ul>'
         : '';
       const links = [];
-      if (cnEvent) links.push('<a class="cu-jump" href="' + escape(cnEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国服延期公告</a>');
+      const sources = [
+        [cnEvent?.noticeUrl, '国服延期公告'], [intlEvent?.noticeUrl, '国际服延期公告'],
+        [intlEvent?.calendarUrl, '国际服原活动日历'], [item.sourceUrl, item.sourceLabel || '查看来源']
+      ];
+      for (const [url, label] of sources) {
+        if (url) links.push('<a class="cu-jump" href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label) + '</a>');
+      }
       if (item.linkHash) links.push('<a class="cu-jump" href="' + escape(item.linkHash) + '">' + escape(item.linkLabel || '查看关联条目') + ' →</a>');
       const linkHtml = links.length ? '<div class="cu-card-foot">' + links.join('') + '</div>' : '';
       return '<article class="cu-card is-tone-' + escape(tone) + '" data-upcoming-id="' + escape(item.id) + '">' +
@@ -86,10 +110,10 @@
           renderMedia(item) +
           '<div class="cu-head-copy">' +
             '<div class="cu-pills">' +
-              '<span class="cu-status is-' + escape(tone) + '">' + escape(status) + '</span>' +
+              '<span class="cu-status is-' + escape(tone) + '">' + escape(item.status) + '</span>' +
               '<span class="cu-cat">' + escape(item.category) + '</span>' +
             '</div>' +
-            '<h3>' + escape(item.title) + '</h3>' +
+            '<h3 tabindex="-1">' + escape(item.title) + '</h3>' +
             (item.english ? '<p class="cu-en" lang="en">' + escape(item.english) + '</p>' : '') +
             (item.versionHint ? '<p class="cu-ver">' + escape(item.versionHint) + '</p>' : '') +
           '</div>' +
@@ -154,11 +178,30 @@
       }
     });
 
+    function navigate(id) {
+      if (!id || !items.some(item => item.id === id)) return;
+      if (s.category || s.query) {
+        s.category = '';
+        s.query = '';
+        node('search').value = '';
+        paint();
+      }
+      const card = Array.from(node('list').children).find(el => el.dataset.upcomingId === id);
+      if (!card) return;
+      requestAnimationFrame(() => {
+        if (!card.isConnected || card.closest('[hidden]')) return;
+        card.scrollIntoView({ block: 'start' });
+        card.querySelector('h3').focus({ preventScroll: true });
+      });
+    }
+
     paint();
-    mounted.set(container, true);
+    activeView = { navigate };
+    mounted.set(container, activeView);
+    navigate(initialId);
   }
 
-  const api = Object.freeze({ mount, navigate() {} });
+  const api = Object.freeze({ mount, navigate(id) { activeView?.navigate(id); } });
   globalThis.COCUpcoming = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

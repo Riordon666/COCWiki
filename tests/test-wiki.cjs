@@ -301,6 +301,7 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
 
   const releases = sandbox.COCWikiReleases;
   for (const entity of wiki.directoryEntries(catalog)) {
+    if (sandbox.COCUpcomingCatalog.cnEventSchedules[entity.id]) continue;
     assert.match(releases[String(entity.id)] || '', /^\d{4}-\d{2}(?:-\d{2})?$/, '缺少实装日期: ' + entity.id + ' ' + entity.name);
   }
 
@@ -385,7 +386,20 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   const axeHead = nodes.get('[data-wiki="detail-head"]').innerHTML;
   assert.match(axeHead, /国服铸造活动预计开启 <b>2026-12-18<\/b>/);
   assert.ok(axeHead.includes(sandbox.COCUpcomingCatalog.cnEventSchedules[106000063].noticeUrl));
-  assert.equal(releases[106000063], '2026-12-09', '保留国际服原定日期');
+  const globalEvent = sandbox.COCUpcomingCatalog.internationalEventSchedules[106000063];
+  assert.equal(globalEvent.originalStart, '2026-12-09');
+  assert.equal(globalEvent.expectedStart, null);
+  assert.equal(releases[106000063], undefined, '原定日程不作为首次推出日期');
+  assert.match(axeHead, /国际服铸造活动 <b>已延期，新日期待公布/);
+  assert.ok(axeHead.includes(globalEvent.noticeUrl));
+  for (const [id, compare] of Object.entries(sandbox.COCUpcomingCatalog.internationalComparisons)) {
+    sandbox.COCWiki.navigate(id);
+    const head = nodes.get('[data-wiki="detail-head"]').innerHTML;
+    assert.ok(head.includes(compare.text), id);
+    assert.match(head, /本页等级和费用按国服数据计算/);
+    assert.ok(sandbox.COCUpcomingCatalog.items.some(item => item.id === compare.cardId), compare.cardId);
+    assert.ok(head.includes('#wiki/upcoming/' + compare.cardId));
+  }
   sandbox.COCWiki.navigate('');
   const clearEv = new Event('click');
   Object.defineProperty(clearEv, 'target', { value: { closest: sel => sel === '[data-wiki="clear"]' ? {} : null } });
@@ -417,7 +431,9 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/upcoming.js'), 'utf8'), sandbox);
 
   const items = sandbox.COCUpcomingCatalog.items;
-  assert.ok(items.length >= 8);
+  assert.equal(new Set(items.map(item => item.id)).size, items.length);
+  assert.ok(items.some(item => item.id === 'upcoming-blacksmith-11'));
+  assert.ok(items.some(item => item.id === 'upcoming-craft-event-materials'));
   const ore = items.find(i => i.id === 'upcoming-fourth-ore');
   assert.ok(ore && ore.art === '' && /herogear_resource_special3/.test(ore.english));
   for (const item of items) {
@@ -448,6 +464,27 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   root.dispatchEvent(searchEv);
   assert.match(listNode.innerHTML, /upcoming-fourth-ore/);
   assert.doesNotMatch(listNode.innerHTML, /upcoming-lny27-cosmetics/);
+
+  const regionalEv = new Event('input');
+  Object.defineProperty(regionalEv, 'target', { value: { dataset: { upcoming: 'search' }, value: '国际服 新日期待公布' } });
+  root.dispatchEvent(regionalEv);
+  assert.match(listNode.innerHTML, /upcoming-craft-event-materials/);
+  assert.match(listNode.innerHTML, /国服铸造活动<\/dt><dd>预计 2026-12-18 开启/);
+  assert.match(listNode.innerHTML, /国际服铸造活动<\/dt><dd>已延期，新日期待公布/);
+  assert.ok(listNode.innerHTML.includes(sandbox.COCUpcomingCatalog.internationalEventSchedules[106000063].noticeUrl));
+
+  const focusCalls = [];
+  const comparisonCard = items.find(item => item.id === 'upcoming-blacksmith-11');
+  listNode.children = [{
+    dataset: { upcomingId: comparisonCard.id }, isConnected: true, closest() { return null; },
+    scrollIntoView() { focusCalls.push('scroll'); },
+    querySelector() { return { focus() { focusCalls.push('focus'); } }; }
+  }];
+  sandbox.requestAnimationFrame = cb => cb();
+  sandbox.COCUpcoming.navigate(comparisonCard.id);
+  assert.equal(nodes.get('[data-upcoming="search"]').value, '');
+  assert.match(listNode.innerHTML, /upcoming-blacksmith-11/);
+  assert.deepEqual(focusCalls, ['scroll', 'focus']);
 });
 
 test('历期精工防御独立分片收录全部 5 期 15 座（每期 3 座为一套），且不污染常驻目录与村庄进度', () => {

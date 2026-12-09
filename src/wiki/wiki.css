@@ -306,6 +306,18 @@
 }
 .cw-hero-kpis > span { display: inline-flex; align-items: center; gap: 6px; }
 .cw-schedule-source { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.cw-region-note {
+  margin-top: 10px;
+  padding: 12px 16px;
+  border-inline-start: 3px solid #927139;
+  background: #f7f2e7;
+  color: #51432e;
+  font-size: .9375rem;
+  line-height: 1.55;
+}
+.cw-region-note p { margin: 3px 0; }
+.cw-region-note small, .cw-region-note a { display: inline-block; margin-right: 14px; font-size: .875rem; }
+.cw-region-note a { color: #61451a; text-decoration: underline; text-underline-offset: 3px; }
 .cw-hero-kpis b { font-family: var(--cw-mono); color: #ffffff; font-weight: 800; }
 .cw-entity-hero .cw-cost-chip b { color: #ffffff; }
 .cw-entity-hero .cw-res-label.r-common-ore { color: #7dd3fc; }

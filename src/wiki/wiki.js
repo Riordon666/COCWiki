@@ -898,6 +898,8 @@
         : 'ID ' + entity.id;
       const entityRel = releaseDateOf(entity);
       const cnEvent = cnEvents[entity.id];
+      const intlEvent = globalThis.COCUpcomingCatalog?.internationalEventSchedules?.[entity.id];
+      const comparison = globalThis.COCUpcomingCatalog?.internationalComparisons?.[entity.id];
       const releaseLabel = cnEvent ? '国服铸造活动预计开启' : releaseIsEstimated(entity) ? '预计推出' : '首次推出';
       const heroKpis = isTemp
         ? '<span>等级机制 <b>随大本同步（1–' + escape(maxLevel) + ' 级）</b></span>' +
@@ -925,9 +927,16 @@
             '</div>' +
             '<h3 tabindex="-1">' + escape(entity.name) + (entity.key ? ' <small lang="en">' + escape(entity.key) + '</small>' : '') + '</h3>' +
             '<div class="cw-hero-kpis">' + heroKpis +
-              (cnEvent ? '<a class="cw-schedule-source" href="' + escape(cnEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国服延期公告</a>' : '') + '</div>' +
+              (cnEvent ? '<a class="cw-schedule-source" href="' + escape(cnEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国服延期公告</a>' : '') +
+              (intlEvent ? '<span>国际服铸造活动 <b>' + escape(intlEvent.expectedStart ? '预计 ' + intlEvent.expectedStart + ' 开启' : '已延期，新日期待公布') + '</b></span>' +
+                '<a class="cw-schedule-source" href="' + escape(intlEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国际服延期公告</a>' : '') + '</div>' +
           '</div>' +
-        '</header>';
+        '</header>' +
+        (comparison ? '<aside class="cw-region-note" aria-label="国际服对照"><strong>国际服对照</strong><p>' + escape(comparison.text) + '</p>' +
+          '<small>本页等级和费用按国服数据计算。</small>' +
+          (comparison.cardId ? '<a href="#wiki/upcoming/' + encodeURIComponent(comparison.cardId) + '">查看版本变化</a>' : '') +
+          (comparison.sourceUrl ? '<a href="' + escape(comparison.sourceUrl) + '" target="_blank" rel="noopener noreferrer">国际服官方说明</a>' : '') +
+          '</aside>' : '');
 
       if (!rows.length) {
         detailBody.innerHTML = '<p class="cw-requirements">该条目没有可核算的逐级记录。</p>';

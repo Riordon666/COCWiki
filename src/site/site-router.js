@@ -10,7 +10,7 @@
     upgrade: { label: '升级图鉴', root: 'wiki-upgrade', summary: '建筑、兵种与装备的升级数据' },
     appearance: { label: '外观图鉴', root: 'wiki-appearance', summary: '英雄皮肤、村庄场景与其他装扮' },
     items: { label: '道具图鉴', root: 'wiki-items', summary: '魔法物品、零食、资源与机制速查' },
-    upcoming: { label: '未来前瞻', root: 'wiki-upcoming', summary: '未实装客户端索引、预埋配置与前瞻追踪' }
+    upcoming: { label: '未来前瞻', root: 'wiki-upcoming', summary: '双服活动公告、国际服版本变动与客户端前瞻' }
   };
   const resources = new Map();
   const initialization = new Map();

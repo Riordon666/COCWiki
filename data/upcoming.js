@@ -1,15 +1,138 @@
 globalThis.COCUpcomingCatalog = {
-  "asOf": "2026-12-08",
+  "asOf": "2026-12-09",
   "cnEventSchedules": {
     "106000063": {
       "expectedStart": "2026-12-18",
       "noticeUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3767991370481664"
     }
   },
-  "clientBase": "国际服 19.32.4（内部指纹 19.32.2）· 国服运营公告",
-  "disclaimer": "本区收录尚未正式实装或尚未开放获取的客户端预埋索引、未激活配置与社区前瞻追踪，最终属性与上线计划以官方实际版本为准；本区内容完全独立，不计入「升级图鉴」常驻统计或「村庄进度」计算。",
+  "internationalEventSchedules": {
+    "106000063": {
+      "status": "delayed",
+      "expectedStart": null,
+      "originalStart": "2026-12-09",
+      "originalEnd": "2026-12-23",
+      "noticeUrl": "https://x.com/ClashofClans/status/2130278725908635701",
+      "calendarUrl": "https://supercell.com/en/games/clashofclans/blog/news/the-winter-hunt-has-begun/"
+    }
+  },
+  "internationalComparisons": {
+    "1000070": {
+      "text": "18 本可将铁匠铺升至 11 级，升一级需要 3100 万圣水和 15 天 12 小时。11 级生命值为 1700，矿石容量与 10 级相同。",
+      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "cardId": "upcoming-blacksmith-11"
+    },
+    "1000108": {
+      "text": "1 级每秒伤害从 270 提高到 300，2 级从 280 提高到 310。距命中点 1 格以内，直接攻击与法术溅射不再重复造成伤害。",
+      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "cardId": "intl-193218-defense"
+    },
+    "1000067": {
+      "text": "国际服维护后，投石炮已不能再进行超级充能。",
+      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "cardId": "intl-193218-defense"
+    },
+    "161000008": {
+      "text": "滚木的击退距离由 1.5 格缩短至 1 格，各等级每秒伤害与旧包一致。",
+      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "cardId": "intl-193218-defense"
+    },
+    "106000063": {
+      "text": "国际服配置收录至 33 级。战斧开放获取后，升至 31–33 级需要 11 级铁匠铺和 18 级大本营。国服当前资料收录至 30 级。",
+      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "cardId": "upcoming-blacksmith-11"
+    }
+  },
+  "clientBase": "国服 19.100.1 · 国际服 19.32.18（国际服资源指纹 19.32.15）",
+  "disclaimer": "本区汇总已公布的两服活动安排、国际服维护改动与客户端预埋内容。不同区服的开放时间和数值以各自公告为准。村庄进度按国服数据计算。",
   "categories": ["资源与机制", "防御与建筑", "限时兵种", "活动与外观"],
   "items": [
+    {
+      "id": "upcoming-craft-event-materials",
+      "category": "活动与外观",
+      "status": "两服铸造活动延期",
+      "cnScheduleFor": "106000063",
+      "statusTone": "soon",
+      "title": "暴雪战斧铸造活动与专属材料",
+      "english": "Craft Event Materials & Crafting Points",
+      "versionHint": "国际服 19.32.18 · 铸造材料与两服公告",
+      "art": "assets/wiki/106000063.webp",
+      "summary": "两服运营团队分别公告了铸造活动延期。国服将在修复问题并完成复测后开启活动。国际服公告表示，新安排确定后将另行公布。",
+      "facts": [
+        ["4 种材料", "木材（Wood）、石材（Rock）、黏土（Clay）、符石（Rune）"],
+        ["活动货币", "铸造积分（CraftingCurrency）"],
+        ["活动目标", "完成订单并推进活动进度，解锁传奇装备「暴雪战斧」"]
+      ],
+      "bullets": ["国际服新版已加入「铸造」按钮与所选资源不足提示。活动材料和铁匠铺的三色矿石分别用于铸造活动与装备升级。"],
+      "linkHash": "#wiki/upgrade/106000063",
+      "linkLabel": "查看暴雪战斧详情"
+    },
+    {
+      "id": "upcoming-blacksmith-11",
+      "category": "资源与机制",
+      "status": "国际服铁匠铺已开放",
+      "statusTone": "soon",
+      "title": "暴雪战斧 Lv.31–33 与铁匠铺 11 级",
+      "english": "Blizzard Axe Lv.31–33 & Blacksmith Lv.11",
+      "versionHint": "国际服 19.32.18 · buildings.csv、character_items.csv",
+      "art": "assets/wiki/106000063.webp",
+      "summary": "国际服维护后，18 本可将铁匠铺升至 11 级。旧包已为暴雪战斧 31–33 级写入铁匠铺 11 级的门槛，这次补齐了对应的建筑等级。战斧的获取时间见铸造活动公告。",
+      "facts": [
+        ["10 → 11 级", "3100 万圣水，15 天 12 小时（未计黄金令牌减免）"],
+        ["11 级生命值", "1700，比 10 级增加 100"],
+        ["三色矿石容量", "闪亮 50,000、璀璨 5,000、星辉 1,000，与 10 级相同"],
+        ["战斧 31–33 级", "生命值加成从 5,000 升至 5,400，每秒伤害加成从 261 升至 280"],
+        ["战斧 32 → 33 级", "4200 闪亮矿石、790 璀璨矿石、140 星辉矿石"]
+      ],
+      "bullets": ["国服 19.100.1 的铁匠铺最高 10 级，本站国服升级表和村庄进度仍按该版本计算。"],
+      "linkHash": "#wiki/upgrade/106000063",
+      "linkLabel": "查看国服暴雪战斧 1–30 级明细",
+      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "sourceLabel": "国际服维护公告"
+    },
+    {
+      "id": "intl-193218-defense",
+      "category": "防御与建筑",
+      "status": "国际服维护已调整",
+      "statusTone": "soon",
+      "title": "国际服防御调整：烟花炮手塔、滚木手与投石炮",
+      "english": "Firecracker Tower · Logger · Scattershot",
+      "versionHint": "国际服 19.32.4 → 19.32.18 · 12 月 8 日维护公告",
+      "art": "assets/wiki/1000108.webp",
+      "summary": "烟花炮手塔调整了近距离伤害结算并提高秒伤，滚木手的击退距离缩短，投石炮停止开放超级充能。",
+      "facts": [
+        ["烟花炮手塔 1 级", "每秒伤害 270 → 300"],
+        ["烟花炮手塔 2 级", "每秒伤害 280 → 310"],
+        ["烟花炮手塔命中", "目标距命中点 1 格以内时，普通攻击与法术溅射不再叠加"],
+        ["滚木手", "击退距离 1.5 格 → 1 格，五个等级的每秒伤害均与旧包相同"],
+        ["投石炮", "国际服已不能再超充。客户端建筑表也已移除投石炮对超级充能等级的引用。"]
+      ],
+      "bullets": [],
+      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "sourceLabel": "国际服维护公告",
+      "linkHash": "#wiki/upgrade/1000108",
+      "linkLabel": "对照国服烟花炮手塔"
+    },
+    {
+      "id": "intl-193218-interface",
+      "category": "活动与外观",
+      "status": "国际服安装包对照",
+      "statusTone": "index",
+      "title": "胜利之星按钮与场景互动配置",
+      "english": "Star Bonus · Scenery Clickables",
+      "versionHint": "国际服 19.32.4 → 19.32.18 · update.sc、场景表与语言补丁",
+      "art": "assets/wiki/res-star-bonus.webp",
+      "sourceUrl": "https://github.com/Riordon666/COCWiki/blob/main/docs/2026-12-09-client-update.md",
+      "sourceLabel": "查看两种按钮原图与完整更新记录",
+      "summary": "新版补丁图集收录了胜利之星按钮的金色与灰色状态。剑、五星和红点的构图沿用旧版，本卡配图取自新版常规状态。",
+      "facts": [
+        ["场景互动", "新增 32 个互动位置和 24 个互动对象槽位，仅设置活动日历标记，具体场景和美术尚未指定。"],
+        ["外观收录", "两包中的英雄皮肤、场景、战宠、聊天表情与装饰主表一致。此次未发现可新增的外观条目。"],
+        ["界面与语言", "大号界面缩放参数从 110 调为 105。语言补丁新增 15 行，包含铸造按钮和 Google Play 积分兑换宝石、礼包的确认提示。"],
+        ["单位名称", "消耗战斗单位 MOMMA 的简中名称改为「皮卡妈妈」，旧版引用「雷霆皮卡」。"]
+      ],
+      "bullets": []
+    },
     {
       "id": "upcoming-fourth-ore",
       "category": "资源与机制",
@@ -34,29 +157,6 @@ globalThis.COCUpcomingCatalog = {
       ],
       "linkHash": "#wiki/upgrade/106000063",
       "linkLabel": "查看暴雪战斧当前三色矿石消耗"
-    },
-    {
-      "id": "upcoming-blacksmith-11",
-      "category": "资源与机制",
-      "status": "配置预埋 · 暂未开放",
-      "statusTone": "datamine",
-      "title": "暴雪战斧 Lv.31–33 与铁匠铺 11 级",
-      "english": "Blizzard Axe Lv.31–33 & Blacksmith Lv.11",
-      "versionHint": "19.32.4 · character_items.csv",
-      "art": "assets/wiki/106000063.webp",
-      "summary": "国际服 19.32.4 原表已为传奇装备「暴雪战斧」预埋至 33 级，其中 31–33 级要求铁匠铺 11 级；但当前包内铁匠铺上限仍为 10 级，属后续版本预留等级。",
-      "facts": [
-        ["铁匠铺可支持等级", "Lv.30（需铁匠铺 9 级，HP +4,800 / DPS +252）"],
-        ["预埋 Lv.31–33", "HP +5,000 → +5,400 / DPS +261 → +280"],
-        ["Lv.32→33 消耗", "4,200 闪亮 · 790 璀璨 · 140 星辉"],
-        ["前置门槛", "RequiredBlacksmithLevel = 11（铁匠铺现限 10 级）"]
-      ],
-      "bullets": [
-        "31–33 级同样仅消耗现有三色矿石，不涉及第四种矿石。",
-        "在铁匠铺 11 级正式上线前，站内「村庄进度」仍严格按铁匠铺可达上限（Lv.30）测算，不会提前虚增矿石缺口。"
-      ],
-      "linkHash": "#wiki/upgrade/106000063",
-      "linkLabel": "查看暴雪战斧 1–30 级明细"
     },
     {
       "id": "upcoming-bash-buck",
@@ -105,29 +205,6 @@ globalThis.COCUpcomingCatalog = {
       "linkLabel": "查看全部 5 期 15 座精工防御"
     },
     {
-      "id": "upcoming-craft-event-materials",
-      "category": "活动与外观",
-      "status": "国服活动延期",
-      "cnScheduleFor": "106000063",
-      "statusTone": "soon",
-      "title": "暴雪战斧铸造活动与专属材料",
-      "english": "Craft Event Materials & Crafting Points",
-      "versionHint": "19.32.4 · resources.csv",
-      "art": "assets/wiki/106000063.webp",
-      "summary": "国服原定 12 月 9 日开启铸造活动。12 月 8 日，运营团队公告称，测试中发现了可能影响活动正常进行的问题，将在修复和复测后开放。具体开启时刻和结束日期待公布。",
-      "facts": [
-        ["4 种材料", "木材（Wood）/ 石材（Rock）/ 黏土（Clay）/ 符石（Rune）"],
-        ["活动货币", "铸造积分（CraftingCurrency）"],
-        ["国际服原定日程", "2026-12-09 至 2026-12-23"],
-        ["活动目标", "完成订单锻造并解锁传奇装备「暴雪战斧」"]
-      ],
-      "bullets": [
-        "这 4 种材料与「电涌灵石（SparkyStone）」均为活动/系统专属资源，不会替代铁匠铺的闪亮 / 璀璨 / 星辉矿石。"
-      ],
-      "linkHash": "#wiki/upgrade/106000063",
-      "linkLabel": "查看暴雪战斧详情"
-    },
-    {
       "id": "upcoming-furnace-lv5",
       "category": "防御与建筑",
       "status": "测试服追踪 · 暂未实装",
@@ -136,15 +213,13 @@ globalThis.COCUpcomingCatalog = {
       "english": "Furnace Level 5",
       "versionHint": "社区测试服爆料 · 2026-12-02",
       "art": "assets/wiki/4000150.webp",
-      "summary": "19.32.4 主包内烈焰熔炉上限仍为 4 级；12 月初国际服测试服拆包已出现 5 级外观与数值调整，预计随后续 19 本增量更新实装。",
+      "summary": "国服 19.100.1 和国际服 19.32.18 安装包里，烈焰熔炉最高都是 4 级。此前社区测试服资料曾出现 5 级模型和数值，正式开放时间待确认。",
       "facts": [
-        ["当前实装上限", "Lv.4（19.100.1 与 19.32.4 均为 4 级）"],
+        ["已收录上限", "国服 19.100.1 与国际服 19.32.18 均为 4 级"],
         ["前瞻动态", "测试服已出现 5 级模型与数值拆包"],
         ["入库策略", "待正式版客户端实装后合入升级图鉴与实验室工期"]
       ],
-      "bullets": [
-        "在未进入正式服配置表前不提前计入 19 本实验室剩余工期，保持测算严谨。"
-      ],
+      "bullets": ["在未进入正式服配置表前不提前计入 19 本实验室剩余工期，保持测算严谨。"],
       "linkHash": "#wiki/upgrade/4000150",
       "linkLabel": "查看烈焰熔炉 1–4 级数据"
     },
@@ -163,9 +238,7 @@ globalThis.COCUpcomingCatalog = {
         ["冬日都城小屋", "PlayerHouse_Deco_Winter_Hunt / Roof_Winter_Hunt"],
         ["2027 新年都城", "PlayerHouse_Foot_lny27 / Ground_lny27"]
       ],
-      "bullets": [
-        "上述条目尚无正式公开透明立绘且未到开放窗口，暂留在前瞻区追踪，上线补图后再并入正式外观图鉴。"
-      ],
+      "bullets": ["上述条目尚无正式公开透明立绘且未到开放窗口，暂留在前瞻区追踪，上线补图后再并入正式外观图鉴。"],
       "linkHash": "#wiki/appearance",
       "linkLabel": "浏览已上线外观图鉴"
     },
@@ -186,9 +259,7 @@ globalThis.COCUpcomingCatalog = {
         ["当前状态", "联赛商店无购买入口，无正式获取途径"],
         ["入库策略", "待官方正式上架联赛商店或活动发放后移入外观图鉴"]
       ],
-      "bullets": [
-        "与正式外观图鉴严格分层，确保玩家在外观图鉴里查到的均为有明确实装/上线依据的条目。"
-      ],
+      "bullets": ["与正式外观图鉴严格分层，确保玩家在外观图鉴里查到的均为有明确实装/上线依据的条目。"],
       "linkHash": "#wiki/appearance",
       "linkLabel": "查看已收录村庄装饰"
     }
