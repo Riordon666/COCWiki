@@ -392,6 +392,7 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   assert.equal(releases[106000063], undefined, '原定日程不作为首次推出日期');
   assert.match(axeHead, /国际服铸造活动 <b>已延期，新日期待公布/);
   assert.ok(axeHead.includes(globalEvent.noticeUrl));
+  assert.match(axeHead, /href="#wiki\/upcoming\/upcoming-craft-event-materials">查看双服活动日程<\/a>/);
   for (const [id, compare] of Object.entries(sandbox.COCUpcomingCatalog.internationalComparisons)) {
     sandbox.COCWiki.navigate(id);
     const head = nodes.get('[data-wiki="detail-head"]').innerHTML;
@@ -426,7 +427,14 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   const path = require('node:path');
   const vm = require('node:vm');
   const site = path.join(__dirname, '..');
-  const sandbox = { document: new EventTarget(), addEventListener() {} };
+  const bodyClasses = new Set();
+  const doc = Object.assign(new EventTarget(), {
+    body: { classList: { add: name => bodyClasses.add(name), remove: name => bodyClasses.delete(name) } }
+  });
+  const sandbox = {
+    location: { hash: '#wiki/upcoming' },
+    history: { state: null, replaceState(state, _, url) { this.state = state; sandbox.location.hash = url; } }
+  };
   vm.runInNewContext(fs.readFileSync(path.join(site, 'data/upcoming.js'), 'utf8'), sandbox);
   vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/upcoming.js'), 'utf8'), sandbox);
 
@@ -446,9 +454,12 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   const nodes = new Map();
   const makeNode = () => Object.assign(new EventTarget(), {
     value: '', innerHTML: '', textContent: '', hidden: false,
-    closest() { return null; }, focus() {}
+    closest() { return null; }, focus() {}, querySelector() { return null; },
+    showModal() { this.open = true; }, close() { this.open = false; },
+    replaceChildren() { this.innerHTML = ''; }
   });
   const root = Object.assign(makeNode(), {
+    ownerDocument: doc,
     querySelector(sel) {
       if (!nodes.has(sel)) nodes.set(sel, makeNode());
       return nodes.get(sel);
@@ -469,22 +480,62 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   Object.defineProperty(regionalEv, 'target', { value: { dataset: { upcoming: 'search' }, value: '国际服 新日期待公布' } });
   root.dispatchEvent(regionalEv);
   assert.match(listNode.innerHTML, /upcoming-craft-event-materials/);
-  assert.match(listNode.innerHTML, /国服铸造活动<\/dt><dd>预计 2026-12-18 开启/);
-  assert.match(listNode.innerHTML, /国际服铸造活动<\/dt><dd>已延期，新日期待公布/);
-  assert.ok(listNode.innerHTML.includes(sandbox.COCUpcomingCatalog.internationalEventSchedules[106000063].noticeUrl));
+  assert.match(listNode.innerHTML, /href="#wiki\/upcoming\/upcoming-craft-event-materials"/);
+  assert.match(listNode.innerHTML, /国服预计 2026-12-18/);
+  assert.doesNotMatch(listNode.innerHTML, /<dl|<ul|target="_blank"/);
 
-  const focusCalls = [];
-  const comparisonCard = items.find(item => item.id === 'upcoming-blacksmith-11');
-  listNode.children = [{
-    dataset: { upcomingId: comparisonCard.id }, isConnected: true, closest() { return null; },
-    scrollIntoView() { focusCalls.push('scroll'); },
-    querySelector() { return { focus() { focusCalls.push('focus'); } }; }
-  }];
-  sandbox.requestAnimationFrame = cb => cb();
-  sandbox.COCUpcoming.navigate(comparisonCard.id);
-  assert.equal(nodes.get('[data-upcoming="search"]').value, '');
+  const modal = nodes.get('[data-upcoming="detail"]');
+  const search = root.querySelector('[data-upcoming="search"]');
+  function openDeepLink(id) {
+    sandbox.location.hash = '#wiki/upcoming/' + id;
+    sandbox.COCUpcoming.navigate(id);
+    assert.equal(modal.open, true);
+    assert.equal(bodyClasses.has('cc-modal-open'), true);
+  }
+  function pressRight(target) {
+    const event = new Event('keydown', { cancelable: true });
+    Object.defineProperty(event, 'key', { value: 'ArrowRight' });
+    if (target) Object.defineProperty(event, 'target', { value: target });
+    doc.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  openDeepLink('upcoming-craft-event-materials');
+  assert.match(modal.innerHTML, /国服铸造活动<\/dt><dd>预计 2026-12-18 开启/);
+  assert.match(modal.innerHTML, /国际服铸造活动<\/dt><dd>已延期，新日期待公布/);
+  const tracking = sandbox.COCUpcomingCatalog;
+  for (const url of [tracking.cnEventSchedules[106000063].noticeUrl, tracking.internationalEventSchedules[106000063].noticeUrl,
+    tracking.internationalEventSchedules[106000063].calendarUrl]) {
+    assert.ok(modal.innerHTML.includes(url + '" target="_blank" rel="noopener noreferrer"'));
+  }
+  assert.match(modal.innerHTML, /情报要点与说明/);
+  assert.match(modal.innerHTML, /href="#wiki\/upgrade\/106000063"/);
+  assert.doesNotMatch(listNode.innerHTML, /upcoming-blacksmith-11/);
+
+  openDeepLink('upcoming-blacksmith-11');
+  assert.equal(search.value, '');
   assert.match(listNode.innerHTML, /upcoming-blacksmith-11/);
-  assert.deepEqual(focusCalls, ['scroll', 'focus']);
+  assert.ok(modal.innerHTML.includes(items.find(item => item.id === 'upcoming-blacksmith-11').sourceUrl));
+  assert.match(modal.innerHTML, /国际服维护公告/);
+  const before = modal.innerHTML;
+  assert.equal(pressRight({ closest: sel => sel.includes('input') }), false);
+  assert.equal(modal.innerHTML, before);
+  assert.equal(pressRight(), true);
+  assert.notEqual(modal.innerHTML, before);
+
+  sandbox.location.hash = '#gifts';
+  assert.equal(pressRight(), false);
+  sandbox.COCUpcoming.navigate('');
+  assert.equal(modal.open, false);
+  assert.equal(bodyClasses.size, 0);
+  assert.equal(sandbox.location.hash, '#gifts');
+
+  openDeepLink('upcoming-fourth-ore');
+  const cancel = new Event('cancel', { cancelable: true });
+  modal.dispatchEvent(cancel);
+  assert.equal(cancel.defaultPrevented, true);
+  assert.equal(modal.open, false);
+  assert.equal(sandbox.location.hash, '#wiki/upcoming');
 });
 
 test('历期精工防御独立分片收录全部 5 期 15 座（每期 3 座为一套），且不污染常驻目录与村庄进度', () => {

@@ -772,14 +772,14 @@
   line-height: 1.45;
 }
 .cw-phase-pill.is-active {
-  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  background: linear-gradient(180deg, #1f8f3d 0%, #136832 100%);
   color: #ffffff;
-  box-shadow: 0 1px 0 #14532d;
+  box-shadow: 0 1px 0 #0c4720;
 }
 .cw-phase-pill.is-upcoming {
-  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  background: linear-gradient(180deg, #c26a08 0%, #9a4d04 100%);
   color: #ffffff;
-  box-shadow: 0 1px 0 #78350f;
+  box-shadow: 0 1px 0 #663102;
 }
 .cw-phase-pill.is-archive {
   background: #e2e8f0;
@@ -996,9 +996,9 @@
   font-weight: 850;
 }
 .cw-ref-pill.is-super {
-  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  background: linear-gradient(180deg, #c26a08 0%, #9a4d04 100%);
   color: #ffffff;
-  box-shadow: 0 1px 0 #78350f;
+  box-shadow: 0 1px 0 #663102;
 }
 .cw-ref-pill.is-temp {
   background: #e0f2fe;
@@ -1038,7 +1038,7 @@
   background: #fef3c7;
   border: 1px solid #f5b82e;
   color: #92400e;
-  font-size: .74rem;
+  font-size: .75rem;
   font-weight: 850;
   margin-top: 1px;
 }
@@ -1087,4 +1087,165 @@
 @media (max-width: 767px) {
   .cw-ref-partner { margin-left: 0; }
   .cw-ref-ability { flex-direction: column; gap: 6px; }
+}
+
+/* Per-level Building & Trap Appearance Evolution Gallery */
+.cw-hero-lv-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe27a 0%, #e59b12 100%);
+  border: 1.5px solid #fff7d6;
+  color: #3a1d02;
+  font-family: var(--cw-mono);
+  font-size: .75rem;
+  font-weight: 850;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .42);
+}
+
+.cw-lv-gallery {
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fcf7ea 0%, #f5ecda 100%);
+  border: 1.5px solid #dfd0b4;
+}
+.cw-lv-gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.cw-lv-gallery-head h4 {
+  margin: 0;
+  font-size: .98rem;
+  font-weight: 800;
+  color: #1f2937;
+}
+.cw-lv-gallery-head h4 small {
+  font-weight: 600;
+  font-size: .8rem;
+  color: #6b5e4b;
+}
+.cw-lv-gallery-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 1px solid #e6bd62;
+  font-size: .8rem;
+  font-weight: 700;
+  color: #7c4a08;
+}
+.cw-lv-gallery-cur b {
+  font-family: var(--cw-mono);
+  font-weight: 850;
+  color: #b45309;
+}
+
+.cw-lv-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #d4be93 transparent;
+}
+.cw-lv-tile {
+  flex: none;
+  width: 78px;
+  padding: 7px 6px 6px;
+  border-radius: 11px;
+  border: 1.5px solid #ddd0b7;
+  background: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform .12s, border-color .14s, background .14s, box-shadow .14s;
+}
+.cw-lv-tile:hover {
+  transform: translateY(-2px);
+  border-color: #d9971d;
+  background: #fff9e8;
+}
+.cw-lv-tile.is-active {
+  border-color: #d9820b;
+  background: linear-gradient(180deg, #fffbef 0%, #fef0c7 100%);
+  box-shadow: 0 0 0 2px rgba(217, 130, 11, .22), 0 3px 8px rgba(133, 77, 14, .14);
+}
+.cw-lv-tile.is-locked {
+  opacity: .56;
+  background: #f4efe4;
+}
+.cw-lv-tile-img {
+  width: 56px;
+  height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cw-lv-tile-img img {
+  max-width: 56px;
+  max-height: 56px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(30, 20, 8, .2));
+}
+.cw-lv-tile-lbl {
+  font-family: var(--cw-mono);
+  font-size: .75rem;
+  font-weight: 800;
+  color: #4a3f30;
+  white-space: nowrap;
+}
+.cw-lv-tile.is-active .cw-lv-tile-lbl {
+  color: #92400e;
+}
+
+/* Inline per-level icon button in the first table column */
+.cw-lv-row-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px 2px 2px;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .12s;
+}
+.cw-lv-row-btn:hover { background: rgba(217, 151, 29, .14); }
+.cw-lv-row-ico {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 1px 2px rgba(24, 18, 10, .18));
+}
+.cw-table-scroll tbody tr.is-preview,
+.cw-table-scroll tbody tr.is-preview th:first-child {
+  background: #fef7e0 !important;
+}
+.cw-table-scroll tbody tr.is-preview .cw-lv-tag {
+  background: #fde68a;
+  color: #78350f;
+}
+
+@media (max-width: 767px) {
+  .cw-lv-gallery { padding: 11px 12px; }
+  .cw-lv-tile { width: 70px; padding: 6px 4px; }
+  .cw-lv-tile-img { width: 48px; height: 48px; }
+  .cw-lv-tile-img img { max-width: 48px; max-height: 48px; }
+  .cw-lv-row-ico { width: 24px; height: 24px; }
 }

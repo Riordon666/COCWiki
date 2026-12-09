@@ -148,6 +148,7 @@
   }
   function renderHeader() {
     $('summary').innerHTML =
+      '<span><b>礼包性价比</b></span>' +
       '<span>收录 <b>' + state.packages.length + '</b> 档位</span>' +
       '<span><b>' + all.rows.length + '</b> 项排行</span>' +
       '<span>更新 <time>' + esc(state.dataAsOf) + '</time></span>';
@@ -314,13 +315,14 @@
       const markHtml = optMeta.tag ? '<span class="choice-mark ' + optMeta.cls + '">' + optMeta.tag + '</span>' : '';
       b.querySelector('.name-line').innerHTML = '<span class="pkg-name">' + esc(nameOf(r.pkg)) + '</span>' + markHtml;
 
-      const runes = ['goldRune', 'elixirRune', 'darkElixirRune'].map(k =>
-        '<span class="r-item' + (r.pkg.sharedItems[k] === 0 ? ' zero' : '') + '">' + icon(k, 16) + r.pkg.sharedItems[k] + '</span>'
-      ).join('');
+      const runes = ['goldRune', 'elixirRune', 'darkElixirRune']
+        .filter(k => r.pkg.sharedItems[k] > 0)
+        .map(k => '<span class="r-item">' + icon(k, 16) + r.pkg.sharedItems[k] + '</span>')
+        .join('');
       b.querySelector('.price-line').innerHTML =
         '<span class="coupon-txt">' + icon('ticket', 17) + '<b>' + esc(r.pkg.priceCoupons) + '</b></span>' +
         '<span class="cash">¥' + compact(r.priceYuan) + '</span>' +
-        '<span class="row-runes" aria-hidden="true">' + runes + '</span>';
+        (runes ? '<span class="row-runes" aria-hidden="true">' + runes + '</span>' : '');
 
       const chip = b.querySelector('.opt-chip');
       chip.className = 'opt-chip ' + optMeta.cls;

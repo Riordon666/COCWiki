@@ -72,13 +72,17 @@
   function iconMap() {
     return globalThis.COCWikiIcons || { entities: {}, resources: {} };
   }
-  function entitySrc(id) {
+  function entitySrc(id, level) {
     const key = String(id ?? '');
     if (key.startsWith('res:')) return iconMap().resources?.[key.slice(4)] || '';
+    if (level != null && globalThis.COCWikiLevelIcons?.get) {
+      const lvSrc = globalThis.COCWikiLevelIcons.get(key, level);
+      if (lvSrc) return lvSrc;
+    }
     return iconMap().entities?.[key] || '';
   }
-  function entityImg(id, size, cls) {
-    const src = entitySrc(id);
+  function entityImg(id, size, cls, level) {
+    const src = entitySrc(id, level);
     if (!src) return '';
     return '<img class="pv-entity-img ' + (cls || '') + '" src="' + esc(assetUrl(src)) + '" width="' + size + '" height="' + size + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
   }
@@ -123,10 +127,131 @@
 
   const itemCount = rows => rows.reduce((sum, row) => sum + (row.count ?? 1), 0);
   function storageKey(tag) { return prefix + encodeURIComponent(tag.trim().toUpperCase()); }
-  let currentReport = null, refreshAdvice;
+  const DEMO_TAG = '#DEMO19TH';
+
+  function buildDemoVillage(catalog) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const quotasFor = (village, hall) => {
+      const q = {};
+      const byHall = catalog.meta?.quotas?.[village] || {};
+      for (let h = 1; h <= hall; h++) {
+        const step = byHall[h];
+        if (!step) continue;
+        for (const [id, cnt] of Object.entries(step)) {
+          if (cnt != null) q[id] = cnt;
+        }
+      }
+      return q;
+    };
+    const homeQ = quotasFor('home', 19);
+    const bbQ = quotasFor('builder', 10);
+    const mergedUsed = {};
+    for (const e of catalog.entities || []) {
+      if (e.village !== 'home' || !Array.isArray(e.merge) || !e.merge.length) continue;
+      const cnt = homeQ[String(e.id)] || 0;
+      if (!cnt) continue;
+      for (const req of e.merge) {
+        mergedUsed[String(req.id)] = (mergedUsed[String(req.id)] || 0) + cnt;
+      }
+    }
+    const maxAt = (e, hall) => {
+      let best = 0;
+      for (const l of e.levels || []) {
+        if (l.th == null || l.th <= hall) best = Math.max(best, l.level);
+      }
+      return best || (e.levels?.at(-1)?.level ?? 1);
+    };
+    const keyMaxIds = new Set([1000001, 1000034, 1000007, 1000068, 1000070, 1000071, 1000006, 1000026, 1000020, 1000029, 1000059, 1000106, 1000014]);
+    const demo = {
+      tag: DEMO_TAG,
+      timestamp: nowSec - 5400,
+      buildings: [], traps: [], units: [], siege_machines: [], spells: [],
+      heroes: [], pets: [], equipment: [], helpers: [], guardians: [],
+      buildings2: [], traps2: [], units2: [], heroes2: []
+    };
+    let doneAssigned = false, bldTimerAssigned = false, heroTimerAssigned = false, labTimerAssigned = false, petTimerAssigned = false, bbTimerAssigned = false;
+
+    for (const e of catalog.entities || []) {
+      if (e.category === 'seasonal' || e.category === 'seasonalType' || e.category === 'seasonalModule') continue;
+      const isHome = e.village === 'home';
+      const hall = isHome ? 19 : 10;
+      const qMap = isHome ? homeQ : bbQ;
+      const maxLv = maxAt(e, hall);
+      if (!maxLv) continue;
+      const hasQuota = Object.prototype.hasOwnProperty.call(qMap, String(e.id));
+      let cnt = hasQuota ? (qMap[String(e.id)] || 0) : 1;
+      if (isHome && mergedUsed[String(e.id)]) cnt = Math.max(0, cnt - mergedUsed[String(e.id)]);
+      if (cnt <= 0) continue;
+
+      if (e.category === 'wall') {
+        const target = isHome ? demo.buildings : demo.buildings2;
+        const maxCnt = Math.min(cnt, isHome ? 80 : 40);
+        if (maxCnt > 0) target.push({ data: e.id, lvl: maxLv, cnt: maxCnt });
+        if (cnt > maxCnt) target.push({ data: e.id, lvl: Math.max(1, maxLv - 1), cnt: cnt - maxCnt });
+        continue;
+      }
+
+      const sec = isHome
+        ? ({ building: 'buildings', trap: 'traps', unit: 'units', squad: 'units', siege: 'siege_machines', spell: 'spells', hero: 'heroes', pet: 'pets', equipment: 'equipment', helper: 'helpers', guardian: 'guardians' }[e.category])
+        : ({ building: 'buildings2', trap: 'traps2', unit: 'units2', hero: 'heroes2' }[e.category]);
+      if (!sec) continue;
+
+      let lvl = keyMaxIds.has(e.id) ? maxLv : Math.max(1, maxLv - (e.id % 3 === 0 ? 0 : e.id % 3 === 1 ? 1 : 2));
+      if (e.category === 'equipment') lvl = Math.max(1, maxLv - (e.id % 2 === 0 ? 3 : 6));
+      if (e.category === 'helper') lvl = Math.max(1, Math.min(maxLv, 6));
+
+      const rec = { data: e.id, lvl };
+      if (cnt > 1) rec.cnt = cnt;
+      if (isHome && e.category === 'building' && !keyMaxIds.has(e.id) && lvl < maxLv && !doneAssigned && !e.gearUp) {
+        if (cnt > 1) {
+          demo[sec].push({ data: e.id, lvl, cnt: cnt - 1 });
+          demo[sec].push({ data: e.id, lvl, timer: 1800 });
+        } else {
+          rec.timer = 1800;
+          demo[sec].push(rec);
+        }
+        doneAssigned = true;
+        continue;
+      }
+      if (isHome && e.category === 'building' && !keyMaxIds.has(e.id) && lvl < maxLv && !bldTimerAssigned && !e.gearUp) {
+        if (cnt > 1) {
+          demo[sec].push({ data: e.id, lvl, cnt: cnt - 1 });
+          demo[sec].push({ data: e.id, lvl, timer: 192000 });
+        } else {
+          rec.timer = 192000;
+          demo[sec].push(rec);
+        }
+        bldTimerAssigned = true;
+        continue;
+      }
+      if (isHome && e.category === 'hero' && lvl < maxLv && !heroTimerAssigned) {
+        rec.timer = 135000;
+        heroTimerAssigned = true;
+      } else if (isHome && e.category === 'unit' && lvl < maxLv && !labTimerAssigned) {
+        rec.timer = 216000;
+        labTimerAssigned = true;
+      } else if (isHome && e.category === 'pet' && lvl < maxLv && !petTimerAssigned) {
+        rec.timer = 98000;
+        petTimerAssigned = true;
+      } else if (!isHome && e.category === 'building' && e.id !== 1000034 && lvl < maxLv && !bbTimerAssigned) {
+        if (cnt > 1) {
+          demo[sec].push({ data: e.id, lvl, cnt: cnt - 1 });
+          demo[sec].push({ data: e.id, lvl, timer: 54000 });
+          bbTimerAssigned = true;
+          continue;
+        }
+        rec.timer = 54000;
+        bbTimerAssigned = true;
+      }
+      demo[sec].push(rec);
+    }
+    return demo;
+  }
+
+  let readBookReport;
 
   function getBookAdvice() {
-    refreshAdvice?.();
+    const currentReport = readBookReport?.();
     const result = {};
     const keys = { building: 'buildingBook', hero: 'heroBook', fighting: 'fightingBook', spell: 'spellBook' };
     for (const [source, kind] of Object.entries(keys)) {
@@ -170,17 +295,24 @@
               '<button type="button" class="clash-btn pv-clip-primary" data-do="clipboard">' + clipIconSVG + '<span>一键从剪贴板导入</span></button>' +
               '<button type="button" class="secondary-btn" data-do="compute">计算粘贴内容</button>' +
               '<button type="button" class="secondary-btn" data-do="file">从本地文件导入 (.json / .txt)</button>' +
+              '<button type="button" class="secondary-btn pv-demo-btn" data-do="demo">载入 19 本示例村庄</button>' +
               '<span class="pv-privacy-note">本页临时使用 · 与外观图鉴联动 · 点保存才记在本机</span>' +
               '<input type="file" accept=".json,.txt,application/json,text/plain" id="pv-file" hidden>' +
             '</div>' +
           '</div>' +
         '</details>' +
       '</section>' +
+      '<section class="pv-card pv-events-card" id="pv-events-section" aria-label="部落常规日程倒计时">' +
+        '<div class="pv-events-head">' +
+          '<div class="pv-events-title"><h3>部落常规日程</h3><small>按常规固定周期推算（北京时间），特殊调整以游戏内为准</small></div>' +
+        '</div>' +
+        '<div id="pv-events" class="pv-events-grid"></div>' +
+      '</section>' +
       '<div id="pv-message" role="status" aria-live="polite"></div>' +
       '<section id="pv-results" hidden>' +
         '<div class="pv-card pv-banner">' +
           '<div class="pv-snapshot">' +
-            '<span class="pv-th-thumb">' + entityImg('1000001', 54) + '</span>' +
+            '<span class="pv-th-thumb" id="pv-th-thumb">' + entityImg('1000001', 54) + '</span>' +
             '<div class="pv-snap-copy">' +
               '<h3 id="pv-title">当前村庄</h3>' +
               '<div id="pv-mode-pill" class="pv-mode-row"></div>' +
@@ -211,6 +343,7 @@
         '<section class="pv-card pv-block" id="pv-queue-section">' +
           '<div class="pv-block-head"><div><h3>正在升级队列</h3><p id="pv-queue-desc">按当前时间自动扣减在建倒计时，已完工项目自动计入升级完成</p></div></div>' +
           '<div id="pv-completed"></div>' +
+          '<div id="pv-boost"></div>' +
           '<div id="pv-queue"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-costs-section">' +
@@ -247,7 +380,13 @@
     const entry = find('.pv-import');
     let snapshot = null, effectiveSnapshot = null, liveAdvance = null, report = null, inventory = {}, page = 0, confirmDelete = null, clockTimer;
     let timeMode = 'live';
-    let lastComputeAt = 0, importSequence = 0;
+    let lastComputeAt = 0, lastEventsAt = 0, importSequence = 0;
+    const defaultBoosts = () => ({
+      builderPotion: 0, strongBuilderPotion: 0, builderBite: 0,
+      researchPotion: 0, studySoup: 0, petPotion: 0, clockTowerPotion: 0,
+      builderHelper: false, labHelper: false
+    });
+    let boostState = defaultBoosts();
 
     function message(text, error = false) {
       field('message').textContent = text;
@@ -289,9 +428,7 @@
         b.disabled = mode === 'live' && !hasTs;
       }
     }
-    function computeWithMode(baseSnap, opts) {
-      const nowSec = Math.floor(Date.now() / 1000);
-      lastComputeAt = nowSec;
+    function computeWithMode(baseSnap, opts, nowSec) {
       const canLive = timeMode === 'live' && baseSnap.timestamp != null && typeof COCProgress.advanceSnapshot === 'function';
       if (canLive) {
         const adv = COCProgress.advanceSnapshot(baseSnap, nowSec, catalog);
@@ -309,8 +446,8 @@
     }
     function resetView(text, error = false) {
       importSequence++;
-      snapshot = effectiveSnapshot = liveAdvance = report = currentReport = null;
-      inventory = {}; page = 0;
+      snapshot = effectiveSnapshot = liveAdvance = report = null;
+      inventory = {}; boostState = defaultBoosts(); page = 0;
       field('json').value = '';
       field('results').hidden = true;
       btn('save').disabled = true;
@@ -324,13 +461,14 @@
     function accept(raw, collapse, { syncStore = true, statusText = '' } = {}) {
       importSequence++;
       const next = COCProgress.parse(raw);
-      const { effective, advance, computed } = computeWithMode(next, { ...options(), inventory: {} });
+      lastComputeAt = Math.floor(Date.now() / 1000);
+      const { effective, advance, computed } = computeWithMode(next, { ...options(), inventory: {} }, lastComputeAt);
       snapshot = next; effectiveSnapshot = effective; liveAdvance = advance;
-      report = computed; currentReport = computed; inventory = {}; page = 0;
+      report = computed; inventory = {}; boostState = defaultBoosts(); page = 0;
       field('group').value = ''; field('search').value = '';
       field('results').hidden = false;
-      btn('save').disabled = !snapshot.tag;
-      accounts(snapshot.tag ? storageKey(snapshot.tag) : '', true);
+      btn('save').disabled = !snapshot.tag || snapshot.tag === DEMO_TAG;
+      accounts(snapshot.tag && snapshot.tag !== DEMO_TAG ? storageKey(snapshot.tag) : '', true);
       if (collapse) entry.open = false;
       if (syncStore) {
         try { globalThis.COCVillageStore?.set(typeof raw === 'string' ? raw : next, { source: 'progress' }); }
@@ -382,11 +520,12 @@
     function refresh(preserveUi = false) {
       if (!snapshot) return;
       try {
-        const { effective, advance, computed } = computeWithMode(snapshot, options());
+        lastComputeAt = Math.floor(Date.now() / 1000);
+        const { effective, advance, computed } = computeWithMode(snapshot, options(), lastComputeAt);
         const costsUnchanged = preserveUi && JSON.stringify(report.costs) === JSON.stringify(computed.costs) &&
           report.targetTownHall === computed.targetTownHall && report.targetBuilderHall === computed.targetBuilderHall;
         effectiveSnapshot = effective; liveAdvance = advance;
-        report = computed; currentReport = computed;
+        report = computed;
         if (!preserveUi) page = 0;
         render(costsUnchanged, preserveUi);
       } catch (error) { message(error.message, true); }
@@ -401,6 +540,8 @@
         ? '<span class="pv-live-pill">● 实时推演' + (elapsedSec >= 60 ? ' · 已过 ' + esc(duration(elapsedSec)) : ' · 与导出同步') + '</span>'
         : '<span class="pv-snap-pill">导出快照 · 冻结于导出时刻</span>';
 
+      const thThumb = field('th-thumb');
+      if (thThumb) thThumb.innerHTML = entityImg('1000001', 54, '', report.townHall);
       field('title').textContent = '家乡 ' + (report.townHall ?? '—') + ' 本' + (report.builderHall ? ' · 夜世界 ' + report.builderHall + ' 本' : '');
       const modePillHost = field('mode-pill');
       if (modePillHost) modePillHost.innerHTML = modePill;
@@ -451,7 +592,8 @@
         '<button type="button" class="pv-jump-btn" data-jump="pv-costs-section">' + resImg('CommonOre', 15) + '<span>常驻成本与矿石</span></button>' +
         '<button type="button" class="pv-jump-btn" data-jump="pv-books-section"><span>魔法书建议</span></button>' +
         '<button type="button" class="pv-jump-btn" data-jump="pv-detail"><span>逐项明细</span></button>' +
-        '<a class="pv-jump-btn pv-jump-appearance" href="#wiki/appearance"><span>✨ 查看已点亮外观图鉴 →</span></a>';
+        '<a class="pv-jump-btn pv-jump-appearance" href="#wiki/appearance"><span>✨ 查看已点亮外观图鉴 →</span></a>' +
+        '<button type="button" class="pv-jump-btn pv-jump-share" data-do="share-progress"><span>📸 生成进度分享图</span></button>';
 
       const warnings = report.warnings || [];
       const warningsOpen = field('warnings').querySelector('details')?.open;
@@ -477,7 +619,7 @@
             const pct = Number.isFinite(g.progress) ? Math.max(0, Math.min(100, g.progress)) : null;
             const tone = pctTone(pct);
             let detail = '剩余 ' + days(g.seconds);
-            if (g.category === 'wall') detail = '已满 ' + intFmt(g.completeCount) + ' / ' + intFmt(g.count) + ' 块';
+            if (g.category === 'wall') detail = '满级 ' + intFmt(g.completeCount) + ' / ' + intFmt(g.count) + ' 块（进度按等级折算）';
             else if (g.category === 'squad' || (g.category === 'supercharge' && g.lockedSeconds)) {
               detail = '已解锁 ' + days(g.unlockedSeconds) + ' · 未解锁 ' + days(g.lockedSeconds);
             } else if (!g.totalSeconds && g.category !== 'wall') {
@@ -487,10 +629,11 @@
               detail = '已建 / 已解锁 ' + intFmt(g.count) + ' 项';
             }
             const iconKey = groupIcons[g.key] || '1000001';
+            const iconLevel = g.key === 'home:building' ? report.townHall : g.key === 'builder:building' ? report.builderHall : null;
             const activeCls = typeSelect.value === g.key ? ' active' : '';
             return '<button type="button" class="pv-group-row ' + tone + activeCls + '" data-group="' + esc(g.key) + '">' +
               '<div class="pv-gr-head">' +
-                '<span class="pv-gr-ico">' + entityImg(iconKey, 30) + '</span>' +
+                '<span class="pv-gr-ico">' + entityImg(iconKey, 30, '', iconLevel) + '</span>' +
                 '<span class="pv-gr-name">' + esc(g.name) + '</span>' +
                 '<span class="pv-num">' + (pct === null ? '—' : number(pct) + '%') + '</span>' +
               '</div>' +
@@ -545,6 +688,91 @@
       }
     }
 
+    function renderEvents() {
+      const host = field('events');
+      const engine = globalThis.COCQueueBoost;
+      if (!host || !engine?.getClanEvents) return;
+      lastEventsAt = Math.floor(Date.now() / 1000);
+      const events = engine.getClanEvents(Date.now());
+      host.innerHTML = events.map(ev => {
+        const cls = ev.status === 'signup' ? ' is-signup' : ev.status === 'active' ? ' is-active' : '';
+        return '<div class="pv-ev-card' + cls + '" title="' + esc(ev.scheduleNote) + '">' +
+          '<img class="pv-ev-ico" src="' + esc(assetUrl(ev.icon)) + '" width="30" height="30" alt="" aria-hidden="true" decoding="async">' +
+          '<div class="pv-ev-body">' +
+            '<div class="pv-ev-top"><strong>' + esc(ev.name) + '</strong><span class="pv-ev-badge">' + esc(ev.badgeText) + '</span></div>' +
+            '<div class="pv-ev-time">' + esc(duration(ev.remainingSeconds)) + '</div>' +
+            '<small class="pv-ev-note">' + esc(ev.scheduleNote) + '</small>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderBoostBar(queue, sim) {
+      const host = field('boost');
+      const engine = globalThis.COCQueueBoost;
+      if (!host || !engine || !queue.length) {
+        if (host) host.innerHTML = '';
+        return;
+      }
+      const roles = new Set(sim.items.map(x => x.role));
+      const relevant = engine.BOOST_DEFS.filter(def =>
+        (def.scope === 'builder' && roles.has('builder')) ||
+        (def.scope === 'lab' && roles.has('lab')) ||
+        (def.scope === 'pet' && roles.has('pet')) ||
+        (def.scope === 'labPet' && (roles.has('lab') || roles.has('pet'))) ||
+        (def.scope === 'bb' && roles.has('bb'))
+      );
+      const bRate = Math.round((report.helpers?.builderSecondsPerDay || 0) / 3600);
+      const lRate = Math.round((report.helpers?.researchSecondsPerDay || 0) / 3600);
+      const showBHelper = roles.has('builder') && bRate > 0;
+      const showLHelper = roles.has('lab') && lRate > 0;
+      if (!relevant.length && !showBHelper && !showLHelper) {
+        host.innerHTML = '';
+        return;
+      }
+      const wasOpen = host.querySelector('details')?.open || sim.hasAnyBoost;
+      const summaryStatus = sim.hasAnyBoost
+        ? '<span class="pv-boost-saved-pill">试算共省 ' + esc(duration(sim.totalSavedSeconds)) + '</span>'
+        : '<small>点开模拟喝药水 / 吃零食 / 派学徒后的新完工时间（不改原数据）</small>';
+
+      const itemControls = relevant.map(def => {
+        const val = boostState[def.id] || 0;
+        return '<div class="pv-boost-chip' + (val ? ' is-on' : '') + '" title="' + esc(def.note) + '">' +
+          '<img src="' + esc(assetUrl(def.icon)) + '" width="24" height="24" alt="" aria-hidden="true">' +
+          '<div class="pv-boost-meta"><b>' + esc(def.short) + (def.cnOnly ? '<em>国服</em>' : '') + '</b><small>' + esc(def.sub || def.note.split('（')[0]) + '</small></div>' +
+          '<div class="pv-stepper">' +
+            '<button type="button" data-boost-step="' + esc(def.id) + '" data-delta="-1" aria-label="减少' + esc(def.name) + '"' + (val <= 0 ? ' disabled' : '') + '>−</button>' +
+            '<span>' + val + '</span>' +
+            '<button type="button" data-boost-step="' + esc(def.id) + '" data-delta="1" aria-label="增加' + esc(def.name) + '"' + (val >= def.max ? ' disabled' : '') + '>+</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      const helperControls =
+        (showBHelper ? '<button type="button" class="pv-boost-toggle' + (boostState.builderHelper ? ' is-on' : '') + '" data-boost-helper="builderHelper" aria-pressed="' + Boolean(boostState.builderHelper) + '">' +
+          entityImg('124000000', 22) + '<span>派建筑学徒 (-' + bRate + 'h)</span></button>' : '') +
+        (showLHelper ? '<button type="button" class="pv-boost-toggle' + (boostState.labHelper ? ' is-on' : '') + '" data-boost-helper="labHelper" aria-pressed="' + Boolean(boostState.labHelper) + '">' +
+          entityImg('124000001', 22) + '<span>派实验助手 (-' + lRate + 'h)</span></button>' : '');
+
+      host.innerHTML =
+        '<details class="pv-boost-box"' + (wasOpen ? ' open' : '') + '>' +
+          '<summary>' +
+            '<span class="pv-boost-title">⚡ 药水 / 零食加速试算</span>' +
+            summaryStatus +
+            '<span class="pv-boost-chevron" aria-hidden="true"></span>' +
+          '</summary>' +
+          '<div class="pv-boost-body">' +
+            '<div class="pv-boost-grid">' + itemControls + '</div>' +
+            (helperControls || sim.hasAnyBoost
+              ? '<div class="pv-boost-foot">' +
+                  '<div class="pv-boost-helpers">' + helperControls + '</div>' +
+                  (sim.hasAnyBoost ? '<button type="button" class="pv-btn pv-boost-reset" data-boost-reset>清空试算</button>' : '') +
+                '</div>'
+              : '') +
+          '</div>' +
+        '</details>';
+    }
+
     function renderQueue() {
       const isLive = timeMode === 'live' && snapshot?.timestamp != null;
       const doneList = isLive && liveAdvance?.completed ? liveAdvance.completed : [];
@@ -567,7 +795,7 @@
                   ? '<span class="pv-lv-pill pv-lv-charge">⚡ 超充 ' + esc(item.fromLevel) + ' → ' + esc(item.toLevel) + ' 阶</span>'
                   : '<span class="pv-lv-pill pv-lv-done">Lv.' + esc(item.fromLevel) + ' → Lv.' + esc(item.toLevel) + '</span>';
                 return '<li>' +
-                  '<span class="pv-comp-ico">' + entityImg(item.id, 28) + '</span>' +
+                  '<span class="pv-comp-ico">' + entityImg(item.id, 28, '', isCharge ? item.baseLevel : item.toLevel) + '</span>' +
                   '<strong>' + title + (item.count > 1 ? ' ×' + intFmt(item.count) : '') + '</strong>' +
                   badge +
                   '<small>预计完工于 ' + esc(stamp(item.finishedAt)) + '</small>' +
@@ -579,13 +807,24 @@
 
       const q = report.queue || [];
       if (!q.length) {
+        if (field('boost')) field('boost').innerHTML = '';
         field('queue').innerHTML = doneList.length
           ? '<p class="pv-empty-note pv-empty-done">本次导出时正在升级的项目已全部预计完工（详见上方自动完工列表）；如需同步游戏内新开升级，点右上角「剪贴板更新」即可。</p>'
           : '<p class="pv-empty-note">本次导出没有正在升级的项目。</p>';
         return;
       }
+
+      const nowSec = Math.floor(Date.now() / 1000);
+      const simRefSec = isLive ? nowSec : (report.timestamp ?? nowSec);
+      const sim = globalThis.COCQueueBoost?.simulateQueue
+        ? globalThis.COCQueueBoost.simulateQueue(q, boostState, simRefSec, report.helpers)
+        : { hasAnyBoost: false, totalSavedSeconds: 0, items: q.map((x, sourceIndex) => ({ sourceIndex, count: x.count ?? 1, savedSeconds: 0, newSeconds: x.seconds, newFinishAt: x.finishAt, helperApplied: '' })) };
+      renderBoostBar(q, sim);
+
       const remainPrefix = isLive ? '当前约剩' : '导出时剩';
-      field('queue').innerHTML = '<div class="pv-queue-grid">' + q.map(x => {
+      field('queue').innerHTML = '<div class="pv-queue-grid">' + sim.items.map(s => {
+        const x = q[s.sourceIndex];
+        const boosted = s.savedSeconds > 0;
         const isCharge = x.category === 'supercharge';
         const baseLv = isCharge
           ? (x.baseLevel ?? ((effectiveSnapshot || snapshot)?.buildings || []).find(b => b.data === x.id && b.timer === x.seconds)?.lvl ?? null)
@@ -598,21 +837,31 @@
           : (x.uncertain || x.nextLevel == null
             ? '<span class="pv-lv-pill pv-lv-warn">待确认</span>'
             : '<span class="pv-lv-pill">Lv.' + esc(x.level) + ' → Lv.' + esc(x.nextLevel) + '</span>');
-        return '<div class="pv-q-card' + (isCharge ? ' is-charge' : '') + '">' +
-          '<span class="pv-q-ico">' + entityImg(x.id, 42) + '</span>' +
+        const boostLine = boosted
+          ? '<span class="pv-q-boost-line">⚡ 加速后 <b>' + esc(stamp(s.newFinishAt)) + '</b>（提前 ' + esc(duration(s.savedSeconds)) + (s.helperApplied ? ' · 含' + esc(s.helperApplied) : '') + '）</span>'
+          : '';
+        return '<div class="pv-q-card' + (isCharge ? ' is-charge' : '') + (boosted ? ' is-boosted' : '') + '">' +
+          '<span class="pv-q-ico">' + entityImg(x.id, 42, '', isCharge ? baseLv : (x.nextLevel ?? x.level)) + '</span>' +
           '<div class="pv-q-main">' +
             '<div class="pv-q-top">' +
-              '<strong>' + heading + (x.count > 1 ? ' ×' + intFmt(x.count) : '') + '</strong>' +
+              '<strong>' + heading + (s.count > 1 ? ' ×' + intFmt(s.count) : '') + '</strong>' +
               pill +
-              (x.helperRecurrent ? '<span class="pv-helper-pill">⚡ 帮手绑定</span>' : '') +
+              (x.helperRecurrent && (s.count === (x.count ?? 1) || s.helperApplied) ? '<span class="pv-helper-pill">⚡ 帮手绑定</span>' : '') +
             '</div>' +
             '<div class="pv-q-meta">' +
               '<span>' + remainPrefix + ' <b>' + esc(duration(x.seconds)) + '</b></span>' +
-              '<span>预计完工 ' + esc(stamp(x.finishAt)) + '</span>' +
+              '<span>原预计完工 ' + esc(stamp(x.finishAt)) + '</span>' +
+              boostLine +
             '</div>' +
           '</div>' +
-          (isLive ? '<div class="pv-q-clock"><small>当前推算</small>' +
-            '<b data-finish="' + esc(x.finishAt ?? '') + '"></b></div>' : '') +
+          (isLive
+            ? '<div class="pv-q-clock">' +
+                '<small>' + (boosted ? '加速后剩余' : '当前推算') + '</small>' +
+                (boosted
+                  ? '<b class="pv-boost-clock">' + esc(s.newSeconds <= 0 ? '即将完工' : duration(s.newSeconds)) + '</b>'
+                  : '<b data-finish="' + esc(x.finishAt ?? '') + '"></b>') +
+              '</div>'
+            : (boosted ? '<div class="pv-q-clock"><small>加速后剩余</small><b class="pv-boost-clock">' + esc(duration(s.newSeconds)) + '</b></div>' : '')) +
         '</div>';
       }).join('') + '</div>';
       updateClock();
@@ -627,8 +876,10 @@
     }
 
     function updateClock() {
-      if (root.hidden || document.hidden || !snapshot || timeMode !== 'live' || snapshot.timestamp == null) return;
+      if (root.hidden || document.hidden) return;
       const nowSec = Math.floor(Date.now() / 1000);
+      if (nowSec - lastEventsAt >= 60) renderEvents();
+      if (!snapshot || timeMode !== 'live' || snapshot.timestamp == null) return;
       if (updateLiveReport(nowSec)) return;
       for (const cell of root.querySelectorAll('[data-finish]')) {
         const end = Number(cell.dataset.finish), left = end - nowSec;
@@ -646,7 +897,7 @@
           '<div class="pv-book-info">' +
             '<span class="pv-book-name">' + label + '</span>' +
             '<b>' + esc(b ? duration(b.seconds) : '暂无推荐') + '</b>' +
-            (b ? '<small class="pv-book-target">' + entityImg(b.id, 18) + '<span>' + esc(b.name) + ' Lv.' + esc(b.level) + '→' + esc(b.nextLevel) + '</span></small>' : '<small>当前无可推荐升级</small>') +
+            (b ? '<small class="pv-book-target">' + entityImg(b.id, 18, '', b.nextLevel ?? b.level) + '<span>' + esc(b.name) + ' Lv.' + esc(b.level) + '→' + esc(b.nextLevel) + '</span></small>' : '<small>当前无可推荐升级</small>') +
           '</div>' +
         '</div>';
       }).join('') + '</div>';
@@ -677,7 +928,7 @@
                 : '<span class="pv-lv-pill">Lv.' + esc(r.level) + ' → Lv.' + esc(r.targetLevel) + '</span>';
             return '<tr class="' + (r.complete ? 'pv-row-done' : r.timer ? 'pv-row-active' : '') + '">' +
               '<th><div class="pv-row-item">' +
-                '<span class="pv-row-ico">' + entityImg(r.id, 30) + '</span>' +
+                '<span class="pv-row-ico">' + entityImg(r.id, 30, '', isCharge ? r.baseLevel : (r.level > 0 ? r.level : 1)) + '</span>' +
                 '<span class="pv-row-label"><b>' + rowName + '</b>' +
                   (r.missing ? '<span class="pv-badge b-miss">未建/未解锁</span>' : '') +
                   (!r.missing && r.locked && isCharge ? '<span class="pv-badge b-miss">需本体满级</span>' : '') +
@@ -701,6 +952,14 @@
     btn('clipboard').addEventListener('click', importFromClipboard);
     btn('clipboard-top').addEventListener('click', importFromClipboard);
     btn('compute').addEventListener('click', () => applyInput());
+    btn('demo')?.addEventListener('click', () => {
+      try {
+        const sample = buildDemoVillage(catalog);
+        accept(sample, true, { syncStore: false, statusText: '已载入 19 本演示村庄（仅用于体验工期、队列加速与分享图，不会写入本机存档）。' });
+      } catch (error) {
+        message('示例村庄载入失败：' + error.message, true);
+      }
+    });
     field('json').addEventListener('paste', () => setTimeout(() => applyInput(true), 0));
     btn('file').addEventListener('click', () => field('file').click());
     field('file').addEventListener('change', async e => {
@@ -732,7 +991,7 @@
     }
     field('accounts').addEventListener('change', () => { resetDelete(); btn('load').disabled = btn('forget').disabled = !field('accounts').value; });
     btn('save').addEventListener('click', () => {
-      if (!snapshot?.tag) return;
+      if (!snapshot?.tag || snapshot.tag === DEMO_TAG) return;
       try {
         if (!globalThis.COCVillageStore.save(snapshot, { source: 'progress' })) {
           message('本机已保留该账号更新的快照。当前导入仍可用于计算。'); return;
@@ -792,8 +1051,47 @@
       }
     });
     field('quicknav').addEventListener('click', e => {
+      const shareBtn = e.target.closest('[data-do="share-progress"]');
+      if (shareBtn) {
+        if (snapshot && report && globalThis.COCShareCard?.openProgressCard) {
+          globalThis.COCShareCard.openProgressCard({
+            snapshot, report, catalog,
+            isLive: timeMode === 'live' && snapshot.timestamp != null,
+            elapsedSeconds: liveAdvance?.elapsedSeconds || 0,
+            builders: Number(field('builders').value),
+            target: field('target').value,
+            discount: globalThis.COCGoldPass?.get?.() ?? 0
+          });
+        }
+        return;
+      }
       const trigger = e.target.closest('[data-jump]'); if (!trigger) return;
       find('#' + trigger.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    field('boost').addEventListener('click', e => {
+      const stepBtn = e.target.closest('[data-boost-step]');
+      if (stepBtn) {
+        const id = stepBtn.dataset.boostStep;
+        const delta = Number(stepBtn.dataset.delta || 0);
+        const def = globalThis.COCQueueBoost?.BOOST_DEFS?.find(d => d.id === id);
+        if (!def) return;
+        boostState[id] = Math.max(0, Math.min(def.max, (boostState[id] || 0) + delta));
+        renderQueue();
+        return;
+      }
+      const helperBtn = e.target.closest('[data-boost-helper]');
+      if (helperBtn) {
+        const key = helperBtn.dataset.boostHelper;
+        if (key === 'builderHelper' || key === 'labHelper') {
+          boostState[key] = !boostState[key];
+          renderQueue();
+        }
+        return;
+      }
+      if (e.target.closest('[data-boost-reset]')) {
+        boostState = defaultBoosts();
+        renderQueue();
+      }
     });
     field('groups').addEventListener('click', e => {
       const button = e.target.closest('[data-group]'); if (!button) return;
@@ -808,13 +1106,24 @@
     btn('prev').addEventListener('click', () => { page--; renderRows(); });
     btn('next').addEventListener('click', () => { page++; renderRows(); });
     addEventListener('storage', e => { if (e.key === null || e.key.startsWith(prefix)) accounts(field('accounts').value, true); });
-    refreshAdvice = () => updateLiveReport(Math.floor(Date.now() / 1000));
+    readBookReport = () => {
+      const now = Math.floor(Date.now() / 1000);
+      if (snapshot?.tag !== DEMO_TAG) {
+        updateLiveReport(now);
+        return report;
+      }
+      // The example belongs to this preview. Gift estimates follow the player's active village.
+      const personal = globalThis.COCVillageStore?.get();
+      if (!personal || personal.tag === DEMO_TAG) return null;
+      return computeWithMode(personal, { ...options(), inventory: {} }, now).computed;
+    };
     function resumeClock() { clearInterval(clockTimer); clockTimer = setInterval(updateClock, 1000); updateClock(); }
     document.addEventListener('visibilitychange', updateClock);
     new MutationObserver(updateClock).observe(root, { attributes: true, attributeFilter: ['hidden'] });
     addEventListener('pagehide', () => clearInterval(clockTimer));
     addEventListener('pageshow', resumeClock);
     resumeClock();
+    renderEvents();
     accounts();
     const initialRaw = globalThis.COCVillageStore?.getRaw?.();
     if (initialRaw) {

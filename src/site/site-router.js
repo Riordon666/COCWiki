@@ -56,7 +56,7 @@
 
   async function loadUpgradeCatalog() {
     await load('data/meta.js');
-    await Promise.all(['buildings.js', 'lab.js', 'heroes.js', 'wiki-icons.js'].map(file => load('data/' + file)));
+    await Promise.all(['buildings.js', 'lab.js', 'heroes.js', 'wiki-icons.js', 'wiki-level-icons.js'].map(file => load('data/' + file)));
     const catalog = globalThis.COCCatalog;
     if (!catalog?.meta?.buildId || !['meta', 'buildings', 'lab', 'heroes'].every(name => catalog.loadedShards?.[name])) {
       throw new Error('国服数据分片不完整或版本不一致。请确认 data 目录来自同一次构建后刷新。');
@@ -108,6 +108,7 @@
     const view = module === 'wiki' ? 'src/wiki/wiki' : 'src/progress/progress-view';
     const [catalog] = await Promise.all([
       loadUpgradeCatalog(), load('src/progress/progress-engine.js'), load(view + '.css'),
+      ...(module === 'progress' ? [load('src/progress/queue-boost.js'), load('src/site/share-card.js'), load('src/site/share-card.css')] : []),
       ...(module === 'wiki' ? [load('src/wiki/cosmetics.css'), load('data/temp-troops.js'), load('data/crafted-defenses.js'), load('data/super-troops.js'), load('data/temp-extras.js'), load('data/wiki-releases.js'), load('data/upcoming.js')] : [])
     ]);
     await load(view + '.js');
@@ -155,6 +156,21 @@
     else {
       if (section === 'upgrade') component.mount(root, globalThis.COCCatalog, id);
       else component.mount(root, id);
+      const stats = root.querySelector('.cc-look-header > p');
+      if (stats) {
+        stats.id = 'wiki-stats-' + section;
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'cc-stats-toggle';
+        toggle.textContent = stats.textContent.split('·')[0].trim();
+        toggle.setAttribute('aria-label', sections[section].label + '统计，' + toggle.textContent);
+        toggle.setAttribute('aria-controls', stats.id);
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.addEventListener('click', () => {
+          toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+        });
+        stats.before(toggle);
+      }
       mountedSections.add(section);
     }
   }
@@ -167,6 +183,7 @@
     if (different) {
       if (current?.section === 'items') globalThis.COCItems?.navigate('');
       if (current?.section === 'appearance') globalThis.COCCosmetics?.navigate('');
+      if (current?.section === 'upcoming') globalThis.COCUpcoming?.navigate('');
       for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     }
     current = route;
@@ -174,7 +191,7 @@
     if (module !== 'gifts' && $('side').classList.contains('open')) $('close-side').click();
     document.documentElement.dataset.module = module;
     document.title = (wikiSection?.label || names[module]) + ' · 部落冲突国服工具站';
-    $('page-title').textContent = module === 'gifts' ? '部落冲突国服礼包性价比' : '部落冲突国服工具站';
+    $('page-title').textContent = '部落冲突国服工具站';
     $('summary').hidden = module !== 'gifts';
     $('module-summary').hidden = module === 'gifts';
     $('module-summary').textContent = wikiSection?.summary || '村庄导出数据 · 本机计算';
@@ -188,7 +205,22 @@
       else link.removeAttribute('aria-current');
     });
     const page = $(module + '-page');
-    for (const name of Object.keys(names)) $(name + '-page').hidden = name !== module || !ready.has(key);
+    for (const name of Object.keys(names)) {
+      const el = $(name + '-page');
+      const keepWikiShell = name === 'wiki' && module === 'wiki';
+      const hide = name !== module || (!ready.has(key) && !keepWikiShell);
+      el.hidden = hide;
+      el.inert = hide;
+      if (hide) el.setAttribute('aria-hidden', 'true');
+      else el.removeAttribute('aria-hidden');
+    }
+    if (module === 'wiki' && !ready.has(key)) {
+      for (const [secName, cfg] of Object.entries(sections)) $(cfg.root).hidden = true;
+      for (const link of document.querySelectorAll('[data-wiki-section]')) {
+        if (link.dataset.wikiSection === section) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+    }
     const skip = document.querySelector('.skip-link');
     skip.href = module === 'gifts' ? '#workspace' : '#' + module;
     showStatus(ready.has(key) ? '' : '正在加载' + (wikiSection?.label || names[module]) + '…');
@@ -197,6 +229,8 @@
       await init(route);
       if (turn !== ticket) return;
       page.hidden = false;
+      page.inert = false;
+      page.removeAttribute('aria-hidden');
       if (module === 'wiki') showWiki(route);
       showStatus('');
       if (different) window.scrollTo(0, 0);
@@ -206,7 +240,11 @@
       }
     } catch (error) {
       if (turn !== ticket) return;
-      page.hidden = true;
+      if (module !== 'wiki') {
+        page.hidden = true;
+        page.inert = true;
+        page.setAttribute('aria-hidden', 'true');
+      }
       showStatus(error.message || '模块加载失败', true);
     }
   }

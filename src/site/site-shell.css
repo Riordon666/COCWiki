@@ -3,17 +3,17 @@
 /* ==========================================================================
    1. Balanced Stage Clearance for Fixed Side Wings on Wide Screens
    ========================================================================== */
-@media (min-width: 1400px) {
+@media (min-width: 1500px) {
   .wrap {
     max-width: 1500px;
     padding-inline: 118px;
   }
 }
-@media (min-width: 1240px) and (max-width: 1399px) {
+@media (min-width: 1240px) and (max-width: 1499px) {
   .wrap {
     max-width: 1380px;
     padding-left: 112px;
-    padding-right: 20px;
+    padding-right: 24px;
   }
 }
 
@@ -100,9 +100,9 @@
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .48));
 }
 .coc-dock-crest span {
-  font-size: .6875rem;
+  font-size: .75rem;
   font-weight: 800;
-  letter-spacing: .08em;
+  letter-spacing: .06em;
   color: #fde68a;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
 }
@@ -115,12 +115,14 @@
 }
 
 .coc-dock a {
-  --plaque-top: #ffdf73;
-  --plaque-mid: #f09e15;
-  --plaque-bot: #c66a05;
+  --plaque-top: #ffe178;
+  --plaque-mid: #eca31c;
+  --plaque-bot: #c87408;
   --plaque-lip: #6c3702;
-  --plaque-glow: rgba(251, 191, 36, .52);
-  --plaque-text-shadow: 0 1.5px 0 #5b2c02, 0 0 8px rgba(91, 44, 2, .45);
+  --plaque-glow: rgba(251, 191, 36, .48);
+  --plaque-fg: #2b1400;
+  --plaque-sub: #4a2402;
+  --plaque-text-shadow: 0 1px 0 rgba(255, 248, 214, .45);
 
   position: relative;
   display: flex;
@@ -140,21 +142,25 @@
 }
 
 .coc-dock a[data-route="wiki"] {
-  --plaque-top: #d890ff;
-  --plaque-mid: #9637ee;
-  --plaque-bot: #6a1db8;
-  --plaque-lip: #390b6a;
-  --plaque-glow: rgba(168, 85, 247, .55);
-  --plaque-text-shadow: 0 1.5px 0 #31095c, 0 0 8px rgba(49, 9, 92, .45);
+  --plaque-top: #8f3be3;
+  --plaque-mid: #7023c0;
+  --plaque-bot: #531594;
+  --plaque-lip: #320961;
+  --plaque-glow: rgba(168, 85, 247, .52);
+  --plaque-fg: #ffffff;
+  --plaque-sub: rgba(255, 255, 255, .94);
+  --plaque-text-shadow: 0 1px 2px rgba(31, 6, 62, .55);
 }
 
 .coc-dock a[data-route="progress"] {
-  --plaque-top: #78ea58;
-  --plaque-mid: #24b637;
-  --plaque-bot: #138424;
-  --plaque-lip: #094913;
-  --plaque-glow: rgba(34, 197, 94, .54);
-  --plaque-text-shadow: 0 1.5px 0 #084110, 0 0 8px rgba(8, 65, 16, .42);
+  --plaque-top: #239444;
+  --plaque-mid: #177434;
+  --plaque-bot: #0f5625;
+  --plaque-lip: #083816;
+  --plaque-glow: rgba(34, 197, 94, .46);
+  --plaque-fg: #ffffff;
+  --plaque-sub: rgba(255, 255, 255, .94);
+  --plaque-text-shadow: 0 1px 2px rgba(5, 42, 16, .55);
 }
 
 .coc-dock a:focus:not(:focus-visible) { outline: none; }
@@ -214,10 +220,10 @@
   white-space: nowrap;
 }
 .coc-dock-copy small {
-  font-size: .6875rem;
+  font-size: .75rem;
   font-weight: 600;
   line-height: 1.15;
-  color: #93a6be;
+  color: #a6b7cc;
   white-space: nowrap;
 }
 
@@ -230,9 +236,9 @@
   border-radius: 999px;
   font-style: normal;
   font-family: var(--mono);
-  font-size: .6875rem;
+  font-size: .75rem;
   font-weight: 800;
-  color: #3d2002;
+  color: #2b1400;
   background: linear-gradient(180deg, #fff1a8 0%, #f5b423 100%);
   border: 1.5px solid #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
@@ -257,9 +263,9 @@
   top: 2px;
   left: 4px;
   right: 4px;
-  height: 46%;
+  height: 42%;
   border-radius: 11px 11px 14px 14px / 9px 9px 7px 7px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .05) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .24) 0%, rgba(255, 255, 255, .03) 100%);
   pointer-events: none;
   z-index: 1;
 }
@@ -268,12 +274,12 @@
   box-shadow: 0 1px 0 var(--plaque-lip), 0 4px 10px rgba(0, 0, 0, .35);
 }
 .coc-dock a[aria-current="page"] .coc-dock-copy strong {
-  color: #ffffff;
+  color: var(--plaque-fg, #ffffff);
   text-shadow: var(--plaque-text-shadow);
 }
 .coc-dock a[aria-current="page"] .coc-dock-copy small {
-  color: rgba(255, 255, 255, .94);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .38);
+  color: var(--plaque-sub, rgba(255, 255, 255, .94));
+  text-shadow: none;
 }
 .coc-dock a[aria-current="page"] .coc-dock-art::before { opacity: 1; transform: scale(1.18); }
 .coc-dock a[aria-current="page"] .coc-dock-art img {
@@ -287,7 +293,7 @@
 }
 
 /* ==========================================================================
-   4. Right Fixed Clash Tactical Wing (Symmetrical on >=1400px widescreen!)
+   4. Right Fixed Clash Tactical Wing (Symmetrical on >=1500px widescreen!)
    ========================================================================== */
 .coc-wing-right {
   position: fixed;
@@ -410,7 +416,7 @@
   background: linear-gradient(180deg, rgba(251, 191, 36, .2) 0%, rgba(168, 97, 12, .22) 100%);
 }
 
-/* Floating Back-to-Top FAB on <1400px viewports where right tactical wing is hidden */
+/* Floating Back-to-Top FAB on <1500px viewports where right tactical wing is hidden */
 .coc-scroll-fab {
   position: fixed;
   right: 16px;
@@ -439,20 +445,26 @@
   background: linear-gradient(180deg, #324867 0%, #1d2c42 100%);
   transform: translateY(-2px);
 }
-@media (min-width: 1400px) {
+@media (min-width: 1500px) {
   .coc-scroll-fab { display: none; }
 }
-@media (min-width: 1240px) and (max-width: 1399px) {
+@media (min-width: 1240px) and (max-width: 1499px) {
   .coc-scroll-fab { bottom: 24px; right: 20px; }
 }
 @media (max-width: 767px) {
-  .coc-scroll-fab { right: 12px; bottom: 84px; width: 40px; height: 40px; }
+  .coc-scroll-fab {
+    right: 12px;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
 }
 
-@media (max-width: 1399px) {
+@media (max-width: 1499px) {
   .coc-wing-right { display: none; }
 }
-@media (min-width: 1240px) and (max-width: 1399px) {
+@media (min-width: 1240px) and (max-width: 1499px) {
   .coc-dock-wrap { left: 10px; }
   .coc-dock { width: 88px; padding: 9px 7px; }
 }
@@ -592,8 +604,8 @@ select.coc-native-select {
 }
 .coc-dd-trigger.is-open .coc-dd-arrow {
   transform: rotate(180deg);
-  color: #ffffff;
-  background: linear-gradient(180deg, #f5b324 0%, #d47b08 100%);
+  color: #2b1400;
+  background: linear-gradient(180deg, #ffe27a 0%, #f0a418 100%);
   border-color: #b46104;
   box-shadow: inset 0 1px 0 rgba(255, 245, 200, .55);
 }
@@ -795,8 +807,18 @@ select.coc-native-select {
 }
 
 @media (max-width: 1239px) {
-  .site-disclaimer { padding-bottom: 104px; }
+  .main-wrap,
+  .feature-page {
+    padding-bottom: 112px;
+  }
+  .site-disclaimer { padding-bottom: 112px; }
   #toast { bottom: 96px; z-index: 85; }
+}
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .mast-inner { gap: 8px 12px; padding-block: 8px; min-height: 64px; }
+  .mast-versions { padding: 4px 10px; font-size: .8125rem; }
+  .side { top: 56px; }
+  .side-scroll { max-height: calc(100dvh - 186px); }
 }
 @media (max-width: 1023px) {
   .side.open { z-index: 75; }
@@ -839,8 +861,12 @@ select.coc-native-select {
     border: 0;
   }
   .mast .mast-actions { margin: 0; }
-  .site-disclaimer { font-size: .78rem; padding-bottom: 94px; }
-  .ribbon-actions { flex-wrap: wrap; }
+  .site-disclaimer {
+    font-size: .78rem;
+    padding-right: 48px;
+    padding-bottom: calc(136px + env(safe-area-inset-bottom));
+  }
+  .site-pass-pills button { min-height: 36px; height: 36px; }
   .pv-account-pick .coc-dd-trigger { flex: 1 1 180px; }
 
   /* Mobile Native Clash Game Bottom HUD Dock */
@@ -876,12 +902,11 @@ select.coc-native-select {
   .coc-dock-copy { align-items: center; text-align: center; }
   .coc-dock-copy strong { font-size: .84375rem; }
   .coc-dock-copy small { display: none; }
-  .coc-dock-pip { top: -10px; right: 4px; font-size: .625rem; padding: 0 5px; }
-  #toast { bottom: 86px; }
+  .coc-dock-pip { top: -10px; right: 4px; font-size: .75rem; padding: 0 6px; }
+  #toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 430px) {
   #gifts-page .ribbon { align-items: stretch; }
-  #gifts-page .ribbon-actions { flex-wrap: wrap; }
 }
 
 /* ==========================================================================
@@ -938,7 +963,7 @@ select.coc-native-select {
   gap: 1px;
 }
 .wiki-lib-text strong { font-size: .96875rem; font-weight: 800; }
-.wiki-lib-text small { font-size: .72rem; font-weight: 600; color: #7a6d59; }
+.wiki-lib-text small { font-size: .75rem; font-weight: 600; color: #675a47; }
 .wiki-library-nav > a:hover:not([aria-current="page"]) {
   background: rgba(255, 253, 248, .82);
   border-color: #d9971d;
@@ -1028,8 +1053,8 @@ select.coc-native-select {
   color: #ffffff;
 }
 .site-pass-pills button[aria-pressed="true"] {
-  background: linear-gradient(180deg, #ffe27a 0%, #f09e15 55%, #c96f06 100%);
-  color: #3d1e02;
+  background: linear-gradient(180deg, #ffe891 0%, #f5b82e 55%, #de9c12 100%);
+  color: #2b1400;
   font-weight: 850;
   box-shadow: 0 2px 0 #6c3702, inset 0 1px 0 rgba(255, 255, 255, .65);
 }

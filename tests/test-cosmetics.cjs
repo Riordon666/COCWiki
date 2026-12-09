@@ -78,8 +78,30 @@ function mountGallery(catalog) {
   const context = { document, window: new EventTarget(), COCCosmeticCatalog: catalog, requestAnimationFrame() {} };
   vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/cosmetics.js'), 'utf8'), context);
   context.COCCosmetics.mount(root);
-  return { controls, gallery: context.COCCosmetics };
+  return { root, controls, gallery: context.COCCosmetics };
 }
+
+test('关联缩略图失败时只请求一次村姑占位，占位也失败时收起图片', () => {
+  const fallback = 'assets/cosmetics/villager.webp';
+  const { root } = mountGallery({ items: [], placeholder: fallback });
+  const thumb = { dataset: {}, closest() {}, querySelector() {} };
+  const img = {
+    src: 'assets/cosmetics/missing.webp', dataset: {}, hidden: false,
+    closest: selector => selector.includes('.cc-rel-thumb') ? thumb : null,
+    getAttribute: key => img[key]
+  };
+  function failImage() {
+    const event = new Event('error');
+    Object.defineProperty(event, 'target', { value: img });
+    root.dispatchEvent(event);
+  }
+  failImage();
+  assert.equal(img.src, fallback);
+  assert.equal(thumb.dataset.missing, 'true');
+  assert.equal(img.hidden, false);
+  failImage();
+  assert.equal(img.hidden, true);
+});
 
 test('外观详情按日期来源显示标签，保留所属服，缺少日期时省略该行', () => {
   const { controls, gallery } = mountGallery({ items: [

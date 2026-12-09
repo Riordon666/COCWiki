@@ -24,6 +24,7 @@
 !/data/lab.js
 !/data/lab.json
 !/data/wiki-icons.js
+!/data/wiki-level-icons.js
 !/data/cosmetics.js
 !/data/cosmetics-game-ids.js
 !/data/temp-troops.js
@@ -43,6 +44,8 @@
 !/assets/wiki/temp-*.webp
 !/assets/wiki/items/
 !/assets/wiki/items/*.webp
+!/assets/wiki/levels/
+!/assets/wiki/levels/*.webp
 !/assets/cosmetics/
 !/assets/cosmetics/**/
 !/assets/cosmetics/**/*.webp
@@ -58,6 +61,8 @@
 !/tests/test-projection-fixes.cjs
 !/tests/test-ownership-fixes.cjs
 !/tests/test-village-store-fixes.cjs
+!/tests/test-queue-boost.cjs
+!/tests/test-level-icons.cjs
 !/tests/fixtures/
 !/tests/fixtures/synthetic-*.json
 

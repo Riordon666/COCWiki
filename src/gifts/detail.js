@@ -261,7 +261,7 @@
       const config = settings[item.type];
       const duration = COCEngine.formatDuration(COCEngine.getPotion(settings, item.type).minutes);
       return (item.type === 'builderPotion' ? '普通' : '强力') + '工人药水每瓶净省 ' + escape(duration) +
-        '（' + settings.activeBuilders + ' 工人 × ' + config.durationMinutes + ' 分钟 × (' + config.speedMultiplier + ' − 1)）';
+        ' <span class="dt-calc-term">（' + settings.activeBuilders + ' 工人 × ' + config.durationMinutes + ' 分钟 × (' + config.speedMultiplier + ' − 1)）</span>';
     });
     if (potions.length && !result.pending) {
       const minutes = result.option.items.reduce((sum, item) =>
@@ -271,7 +271,7 @@
     const diff = result.pending ? null : result.totalValue - result.priceYuan;
     return '<section class="dt-section dt-ledger"><h3>道具折算明细</h3>' +
       '<table><thead><tr><th scope="col">道具</th><th scope="col">数量</th><th scope="col">单价</th><th scope="col">价值</th></tr></thead><tbody>' + list + '</tbody></table>' +
-      (formulaNotes.length ? '<p class="dt-calc-note">' + formulaNotes.join('；') + '</p>' : '') +
+      (formulaNotes.length ? '<div class="dt-calc-note">' + formulaNotes.map(note => '<p>' + note + '</p>').join('') + '</div>' : '') +
       '<div class="dt-summary-card">' +
         '<div class="dt-total-row"><span>折算总值</span><b class="dt-num">' + (result.pending ? '待估价' : money(result.totalValue)) + '</b></div>' +
         (result.pending ? '' : '<div class="dt-paid-row"><span>实付 ' + money(result.priceYuan) + '</span><span class="dt-diff' + (diff >= 0 ? ' pos' : ' neg') + '">估值差额 <b class="dt-num">' + signedMoney(diff) + '</b></span></div>') +
@@ -333,7 +333,7 @@
       '<header class="dt-head">' +
         chestArt(pkg.category) +
         '<div class="dt-id-text">' +
-          '<div class="dt-kicker"><span class="dt-cat-pill" style="--cat:' + catColor + '"><i></i>' + escape(pkg.category) + '</span>' +
+          '<div class="dt-kicker">' + (name !== pkg.category ? '<span class="dt-cat-pill" style="--cat:' + catColor + '"><i></i>' + escape(pkg.category) + '</span>' : '') +
           '<span class="dt-tier-pill t-' + tier.id + '">' + escape(tier.label) + '</span></div>' +
           '<h2>' + escape(name) + '</h2>' +
           '<div class="dt-price"><b class="dt-num">' + money(chosen.priceYuan) + '</b><span>' + icon('ticket', 17) + escape(pkg.priceCoupons) + ' 点券</span></div>' +

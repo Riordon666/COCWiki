@@ -16,45 +16,37 @@ body.cc-modal-open {
 }
 .cc-look h2, .cc-look h3, .cc-look h4, .cc-look p, .cc-look dl, .cc-look dd { margin: 0; }
 
-/* ─── Forged Clash Fortress Header Banner ─── */
+/* Gallery heading and filters share one sandstone toolbar. */
 .cc-look-header {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 16px;
-  padding: 12px clamp(15px, 2.2vw, 24px);
-  color: #fffbeb;
-  background:
-    radial-gradient(circle at 90% 15%, rgba(251, 191, 36, 0.22), transparent 46%),
-    repeating-linear-gradient(135deg, rgba(255, 213, 128, 0.03) 0 2px, transparent 2px 11px),
-    linear-gradient(120deg, #1b283b 0%, #131e2d 62%, #1d2834 100%);
-  border: 2px solid var(--cl-gold);
-  border-bottom: 4px solid var(--cl-gold-lo);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 6px 18px rgba(24, 18, 10, 0.14), inset 0 1px 0 rgba(255, 236, 179, 0.3);
+  gap: 4px 12px;
+  padding: 7px clamp(13px, 2.2vw, 20px);
+  background: linear-gradient(180deg, #f8f0df, #f3e8d2);
+  border: 1.5px solid #dec9a0;
+  border-bottom: 1px solid #e6d8bc;
+  border-radius: 14px 14px 0 0;
 }
 .cc-look-header h2 {
-  font-size: clamp(1.24rem, 2.2vw, 1.56rem);
-  font-weight: 850;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  color: #2b2113;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
 }
 .cc-look-header p {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
+  padding: 2px 10px;
   border-radius: 12px;
-  background: rgba(255, 248, 230, 0.09);
-  border: 1px solid rgba(251, 191, 36, 0.34);
-  color: #f6e3ba;
-  font-size: 0.83rem;
+  background: rgba(255, 253, 248, .78);
+  border: 1px solid #dfd0b2;
+  color: #63533b;
+  font-size: .8rem;
   font-weight: 650;
+  line-height: 1.35;
 }
+
+.cc-stats-toggle { display: none; }
 
 /* ─── Sandstone Control Shelf (Sticky on Desktop) ─── */
 .cc-look-controls {
@@ -114,11 +106,17 @@ body.cc-modal-open {
   width: 100%;
   padding: 8px 40px 8px 38px;
 }
-.cc-look-searcher input::placeholder { color: #9c8a6e; font-weight: 500; }
-.cc-look-searcher input:focus, .cc-look-region:focus, .cc-look-sort:focus {
+.cc-look-searcher input::placeholder { color: #6e6454; font-weight: 500; }
+.cc-look-searcher input:focus-visible, .cc-look-region:focus-visible, .cc-look-sort:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-color: #d4961f;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16), inset 0 2px 4px rgba(56, 38, 12, 0.04);
+}
+.cc-look-searcher input:focus:not(:focus-visible), .cc-look-region:focus:not(:focus-visible), .cc-look-sort:focus:not(:focus-visible) {
   outline: none;
   border-color: #d4961f;
-  box-shadow: 0 0 0 3px rgba(223, 160, 37, 0.22), inset 0 2px 4px rgba(56, 38, 12, 0.04);
+  box-shadow: 0 0 0 3px rgba(223, 160, 37, 0.24), inset 0 2px 4px rgba(56, 38, 12, 0.04);
 }
 .cc-look-searcher input::-webkit-search-cancel-button { appearance: none; }
 .cc-look-searcher button {
@@ -146,9 +144,9 @@ body.cc-modal-open {
   border-radius: 6px;
   border: 1px solid #d7c39d;
   background: linear-gradient(180deg, #fffefb, #f2e7d0);
-  color: #877150;
+  color: #655236;
   font-family: var(--mono, ui-monospace, Consolas, monospace);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 750;
   line-height: 1;
   box-shadow: 0 1.5px 0 #dfd0b1;
@@ -620,11 +618,19 @@ body.cc-modal-open {
   box-shadow: 0 2px 0 #e2d1b1, 0 4px 10px rgba(48, 35, 15, 0.06);
   transition: transform 0.15s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
-.cc-look-card:hover, .cc-look-card:focus-visible {
+.cc-look-card:hover {
   transform: translateY(-2px);
   border-color: #d99b26;
   background: linear-gradient(180deg, #fffdf7 0%, #fff4d6 100%);
   box-shadow: 0 4px 0 #c68d21, 0 10px 20px rgba(145, 96, 18, 0.16);
+}
+.cc-look-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: #2563eb;
+  outline: 2.5px solid #2563eb;
+  outline-offset: 2px;
+  background: linear-gradient(180deg, #fffdf7 0%, #fff4d6 100%);
+  box-shadow: 0 4px 0 #c68d21, 0 10px 20px rgba(37, 99, 235, 0.2);
 }
 .cc-look-card[data-missing-card="true"] {
   opacity: 0.84;
@@ -673,11 +679,11 @@ body.cc-modal-open {
   z-index: 3;
   padding: 1.5px 6px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  background: linear-gradient(180deg, #1f8f3d 0%, #136832 100%);
   border: 1px solid rgba(255, 255, 255, 0.72);
   color: #ffffff;
-  font-size: 0.63rem;
-  font-weight: 820;
+  font-size: 0.75rem;
+  font-weight: 800;
   line-height: 1.25;
   letter-spacing: 0.01em;
   box-shadow: 0 2px 5px rgba(5, 46, 22, 0.34);
@@ -715,9 +721,9 @@ body.cc-modal-open {
 }
 .cc-look-record {
   margin-top: auto;
-  color: #7d6b52;
+  color: #6b5b43;
   font-family: var(--mono, ui-monospace, Consolas, monospace);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 660;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -775,8 +781,8 @@ body.cc-modal-open {
   border: 1px solid #cbbba0;
   border-radius: 5px;
   background: rgba(255, 251, 240, 0.94);
-  color: #74552c;
-  font-size: 0.68rem;
+  color: #634923;
+  font-size: 0.75rem;
   font-weight: 720;
   line-height: 1.35;
   text-align: center;
@@ -796,13 +802,13 @@ body.cc-modal-open {
   pointer-events: none;
 }
 .cc-card-flag {
-  padding: 1.5px 5px;
+  padding: 1.5px 6px;
   border-radius: 5px;
-  font-size: 0.64rem;
-  font-weight: 820;
+  font-size: 0.75rem;
+  font-weight: 800;
   line-height: 1.25;
   letter-spacing: 0.02em;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
 }
 .cc-card-flag.is-cn {
   background: linear-gradient(135deg, #991b1b, #c22727);
@@ -1276,8 +1282,8 @@ body.cc-modal-open {
 }
 .cc-look-unverified {
   margin-top: 10px;
-  color: #8a7961;
-  font-size: 0.78rem;
+  color: #65553e;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -1448,11 +1454,37 @@ body.cc-modal-open {
 /* ─── Mobile Single-Column Horizontal Category Strip & Modal (<= 767px) ─── */
 @media (max-width: 767px) {
   .cc-look-header {
-    padding: 13px 14px;
-    border-radius: 14px 14px 0 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
   }
-  .cc-look-header h2 { font-size: 1.25rem; }
-  .cc-look-header p { font-size: 0.76rem; padding: 4px 10px; border-radius: 10px; }
+  .cc-stats-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+    gap: 7px;
+    padding: 2px 10px;
+    border: 1px solid #dfd0b2;
+    border-radius: 12px;
+    color: #63533b;
+    background: #fffaf0;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 650;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+  .cc-stats-toggle::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+  .cc-stats-toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+  .cc-stats-toggle[aria-expanded="false"] + p { display: none; }
+  .cc-look-header p { grid-column: 1 / -1; }
 
   .cc-look-controls {
     padding: 10px 12px;

@@ -122,3 +122,58 @@ test('本机限制持久化时可预览与清除，保存错误会明确返回',
   tab.store.clear();
   assert.equal(tab.store.get(), null);
 });
+
+test('进度示例与个人礼包用书建议隔离，空账号保持无建议，个人草稿仍可使用', () => {
+  const storage = testStorage();
+  const controls = new Map();
+  const root = new EventTarget();
+  Object.assign(root, {
+    dataset: {}, classList: { add() {} }, querySelectorAll: () => [],
+    querySelector(key) {
+      if (!controls.has(key)) controls.set(key, Object.assign(new EventTarget(), {
+        value: '', options: [], classList: { toggle() {} }, querySelector: () => null,
+        replaceChildren(...items) { this.options = items; this.value = ''; },
+        add(item) { this.options.push(item); }
+      }));
+      return controls.get(key);
+    }
+  });
+  const ctx = {
+    COCProgress, localStorage: storage, addEventListener() {}, setInterval() {}, clearInterval() {},
+    document: { addEventListener() {}, getElementById: () => null },
+    Option: class { constructor(text, value) { this.text = text; this.value = value; } },
+    MutationObserver: class { observe() {} }
+  };
+  const site = path.join(__dirname, '..');
+  for (const file of ['data/meta.js', 'data/buildings.js', 'data/lab.js', 'data/heroes.js',
+    'src/site/village-store.js', 'src/progress/progress-view.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(site, file), 'utf8'), ctx);
+  }
+  root.querySelector('#pv-builders').value = '6';
+  root.querySelector('#pv-target').value = 'current';
+  ctx.COCVillage.mount(root, ctx.COCCatalog);
+  function click(action) {
+    root.querySelector('[data-do="' + action + '"]').dispatchEvent(new Event('click'));
+  }
+  const advice = () => ({ ...ctx.COCVillage.getBookAdvice() });
+  click('demo');
+  assert.match(root.querySelector('#pv-title').textContent, /19 本/);
+  assert.deepEqual(advice(), {});
+  assert.equal(ctx.COCVillageStore.get(), null);
+  assert.equal(root.querySelector('[data-do="save"]').disabled, true);
+  click('save');
+  assert.equal(storage.length, 0);
+
+  const personal = village('#PERSONAL', Math.floor(Date.now() / 1000));
+  personal.buildings.push({ data: 1000008, lvl: 5 });
+  root.querySelector('#pv-json').value = JSON.stringify(personal);
+  click('compute');
+  assert.equal(ctx.COCVillageStore.get().tag, personal.tag);
+  const expected = advice();
+  assert.ok(expected.buildingBook > 0);
+  click('demo');
+  assert.match(root.querySelector('#pv-title').textContent, /19 本/);
+  assert.equal(ctx.COCVillageStore.get().tag, personal.tag);
+  assert.deepEqual(advice(), expected);
+  assert.equal(storage.length, 0);
+});

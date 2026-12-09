@@ -607,7 +607,7 @@
       const sub = other.group && other.group !== item.group ? other.group : other.category;
       return '<button type="button" class="cc-rel-item" data-modal-jump="' + escape(other.id) + '" title="' + escape(other.name) + '">'
         + '<span class="cc-rel-thumb"' + (hasImg ? "" : ' data-missing="true"') + '>'
-        + (src ? '<img src="' + escape(src) + '" alt="" loading="lazy" decoding="async">' : "")
+        + (src ? '<img src="' + escape(src) + '" alt="" decoding="async"' + (hasImg ? '' : ' data-placeholder="true"') + '>' : "")
         + "</span>"
         + '<span class="cc-rel-name">' + escape(other.name) + "</span>"
         + '<small class="cc-rel-sub">' + escape(sub) + "</small>"
@@ -764,7 +764,7 @@
 
   function recoverImage(event, state) {
     const img = event.target;
-    const media = img.closest?.(".cc-look-media");
+    const media = img.closest?.(".cc-look-media, .cc-rel-thumb");
     if (!media || img.hidden) return;
     const source = img.getAttribute("src");
     if (source && !img.dataset.placeholder && !state.brokenImages.has(source)) {

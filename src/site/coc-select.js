@@ -58,7 +58,7 @@
     trigger.disabled = isDisabled;
     trigger.classList.toggle('is-disabled', isDisabled);
     trigger.classList.toggle('is-placeholder', Boolean(opt && opt.value === ''));
-    trigger.classList.toggle('is-dark', Boolean(select.closest('.pv-banner, .pv-setup-head')));
+    trigger.classList.toggle('is-dark', Boolean(select.closest('.pv-banner')));
     trigger.hidden = select.hidden;
     if (isDisabled && active?.select === select) closeMenu(false);
     if (active?.select === select) renderMenuOptions();
@@ -322,6 +322,7 @@
     select.classList.add('coc-native-select');
     select.tabIndex = -1;
     select.setAttribute('aria-hidden', 'true');
+    select.inert = true;
     select.insertAdjacentElement('afterend', trigger);
 
     registry.set(select, { trigger, labelEl });

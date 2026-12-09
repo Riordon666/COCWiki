@@ -26,7 +26,10 @@
     const categories = catalog.categories?.length
       ? catalog.categories
       : Array.from(new Set(items.map(item => item.category).filter(Boolean)));
-    const s = { category: '', query: '' };
+    const s = { category: '', query: '', visible: [], openId: '', opener: null };
+    const byId = new Map(items.map(item => [item.id, item]));
+    const indexHash = '#wiki/upcoming';
+    const itemHash = id => indexHash + '/' + encodeURIComponent(id);
 
     function scheduleFacts(item) {
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
@@ -55,10 +58,6 @@
           '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> 两服公告与客户端配置' +
           (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : '') + '</p>' +
         '</header>' +
-        '<div class="cu-banner" role="note">' +
-          '<span class="cu-banner-tag">前瞻说明</span>' +
-          '<p>' + escape(catalog.disclaimer || '以下为尚未正式实装或尚未开放获取的前瞻情报，不计入常驻图鉴与村庄进度。') + '</p>' +
-        '</div>' +
         '<div class="cc-look-controls cu-controls">' +
           '<div class="cc-look-searcher" role="search">' +
             '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
@@ -69,60 +68,132 @@
           '<div class="cu-chips" data-upcoming="cats" role="group" aria-label="前瞻分类筛选"></div>' +
           '<div class="cu-meta"><button type="button" class="cc-look-reset-chip" data-upcoming="reset" hidden>重置筛选</button><span data-upcoming="count" aria-live="polite"></span></div>' +
         '</div>' +
+        '<details class="cu-banner"><summary><span class="cu-banner-tag">前瞻说明</span>' +
+          '<span>双服日程以各自公告为准</span></summary>' +
+          '<p>' + escape(catalog.disclaimer || '以下为尚未正式实装或尚未开放获取的前瞻情报，不计入常驻图鉴与村庄进度。') + '</p>' +
+        '</details>' +
         '<div class="cu-grid" data-upcoming="list" aria-label="未来前瞻条目"></div>' +
+        '<dialog class="cc-look-modal cc-modal cu-modal" data-upcoming="detail" aria-labelledby="cu-modal-title"></dialog>' +
       '</section>';
 
     const node = key => container.querySelector('[data-upcoming="' + key + '"]');
 
+    const modal = node('detail');
+    const doc = container.ownerDocument;
+
     function renderMedia(item) {
       if (item.art) {
-        return '<div class="cu-thumb"><img src="' + escape(assetUrl(item.art)) + '" alt="' + escape(item.title) + '" loading="lazy" decoding="async"></div>';
+        return '<div class="cu-thumb"><img src="' + escape(assetUrl(item.art)) + '" alt="" loading="lazy" decoding="async"></div>';
       }
       return '<div class="cu-thumb is-placeholder" aria-hidden="true"><b>' + escape(item.artBadge || '待定') + '</b>' +
         (item.artSub ? '<small>' + escape(item.artSub) + '</small>' : '') + '</div>';
     }
 
+    function badges(item) {
+      return '<div class="cu-pills"><span class="cu-status is-' + escape(item.statusTone || 'datamine') + '">' +
+        escape(item.status) + '</span><span class="cu-cat">' + escape(item.category) + '</span></div>';
+    }
+
     function renderCard(item) {
-      const tone = item.statusTone || 'datamine';
-      const cnEvent = catalog.cnEventSchedules?.[item.cnScheduleFor];
-      const intlEvent = catalog.internationalEventSchedules?.[item.cnScheduleFor];
-      const facts = [...scheduleFacts(item), ...(item.facts || [])];
-      const factsHtml = facts.length
-        ? '<dl class="cu-facts">' + facts.map(([k, v]) =>
-            '<div><dt>' + escape(k) + '</dt><dd>' + escape(v) + '</dd></div>'
-          ).join('') + '</dl>'
-        : '';
-      const bulletsHtml = (item.bullets || []).length
-        ? '<ul class="cu-bullets">' + item.bullets.map(b => '<li>' + escape(b) + '</li>').join('') + '</ul>'
-        : '';
-      const links = [];
-      const sources = [
-        [cnEvent?.noticeUrl, '国服延期公告'], [intlEvent?.noticeUrl, '国际服延期公告'],
-        [intlEvent?.calendarUrl, '国际服原活动日历'], [item.sourceUrl, item.sourceLabel || '查看来源']
-      ];
-      for (const [url, label] of sources) {
-        if (url) links.push('<a class="cu-jump" href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label) + '</a>');
-      }
-      if (item.linkHash) links.push('<a class="cu-jump" href="' + escape(item.linkHash) + '">' + escape(item.linkLabel || '查看关联条目') + ' →</a>');
-      const linkHtml = links.length ? '<div class="cu-card-foot">' + links.join('') + '</div>' : '';
-      return '<article class="cu-card is-tone-' + escape(tone) + '" data-upcoming-id="' + escape(item.id) + '">' +
-        '<div class="cu-card-head">' +
-          renderMedia(item) +
-          '<div class="cu-head-copy">' +
-            '<div class="cu-pills">' +
-              '<span class="cu-status is-' + escape(tone) + '">' + escape(item.status) + '</span>' +
-              '<span class="cu-cat">' + escape(item.category) + '</span>' +
-            '</div>' +
-            '<h3 tabindex="-1">' + escape(item.title) + '</h3>' +
-            (item.english ? '<p class="cu-en" lang="en">' + escape(item.english) + '</p>' : '') +
-            (item.versionHint ? '<p class="cu-ver">' + escape(item.versionHint) + '</p>' : '') +
-          '</div>' +
-        '</div>' +
+      const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
+      const meta = cn?.expectedStart ? '国服预计 ' + cn.expectedStart :
+        item.versionHint?.split(' · ')[0] || '共 ' + (item.facts?.length || 0) + ' 项数据对照';
+      return '<a class="cu-card is-tone-' + escape(item.statusTone || 'datamine') + '" href="' +
+        itemHash(item.id) + '" data-upcoming-id="' + escape(item.id) + '">' +
+        '<div class="cu-card-head">' + renderMedia(item) + '<div class="cu-head-copy">' +
+        badges(item) + '<h3>' + escape(item.title) + '</h3></div></div>' +
         '<p class="cu-summary">' + escape(item.summary) + '</p>' +
-        factsHtml +
-        bulletsHtml +
-        linkHtml +
-      '</article>';
+        '<div class="cu-card-foot"><span>' + escape(meta) + '</span><b>查看详情 →</b></div></a>';
+    }
+
+    function factRows(rows) {
+      return rows.map(([label, text]) => '<div><dt>' + escape(label) + '</dt><dd>' +
+        escape(text) + '</dd></div>').join('');
+    }
+
+    function detailContent(item) {
+      const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
+      const intl = catalog.internationalEventSchedules?.[item.cnScheduleFor];
+      const schedules = scheduleFacts(item);
+      const scheduleCards = ['国服', '国际服'].map(region => {
+        const rows = schedules.filter(([label]) => label.startsWith(region));
+        return rows.length ? '<dl class="cu-modal-facts cu-schedule">' + factRows(rows) + '</dl>' : '';
+      }).join('');
+      const sources = [
+        [cn?.noticeUrl, '国服延期公告'], [intl?.noticeUrl, '国际服延期公告'],
+        [intl?.calendarUrl, '国际服原活动日历'], [item.sourceUrl, item.sourceLabel || '查看来源']
+      ];
+      const links = sources.filter(([url]) => url).map(([url, label]) =>
+        '<a class="cu-jump" href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label) + '</a>');
+      if (item.linkHash) links.push('<a class="cu-jump" data-cu-leave href="' + escape(item.linkHash) +
+        '">' + escape(item.linkLabel || '查看关联条目') + ' →</a>');
+      return '<div class="cu-detail-head">' + renderMedia(item) + '<div class="cu-head-copy">' + badges(item) +
+        '<h3 id="cu-modal-title" tabindex="-1">' + escape(item.title) + '</h3>' +
+        (item.english ? '<p class="cu-en" lang="en">' + escape(item.english) + '</p>' : '') +
+        (item.versionHint ? '<p class="cu-ver">' + escape(item.versionHint) + '</p>' : '') + '</div></div>' +
+        '<p class="cu-detail-summary">' + escape(item.summary) + '</p>' +
+        (scheduleCards ? '<section><h4>双服日程</h4><div class="cu-schedules">' + scheduleCards + '</div></section>' : '') +
+        (item.facts?.length ? '<section><h4>数据对照</h4><dl class="cu-modal-facts">' + factRows(item.facts) + '</dl></section>' : '') +
+        (item.bullets?.length ? '<section><h4>情报要点与说明</h4><ul class="cu-bullets">' +
+          item.bullets.map(text => '<li>' + escape(text) + '</li>').join('') + '</ul></section>' : '') +
+        (links.length ? '<div class="cu-links">' + links.join('') + '</div>' : '');
+    }
+
+    function neighbor(step) {
+      const index = s.visible.findIndex(item => item.id === s.openId);
+      return index < 0 || s.visible.length < 2 ? null : s.visible[(index + step + s.visible.length) % s.visible.length];
+    }
+
+    function pageButton(step, label) {
+      const item = neighbor(step);
+      if (!item) return '';
+      return '<button type="button" class="cc-modal-step' + (step > 0 ? ' is-next' : '') +
+        '" data-cu-jump="' + escape(item.id) + '"><span><small>' + label + '</small><b>' + escape(item.title) + '</b></span></button>';
+    }
+
+    function openItem(id, syncHash) {
+      const item = byId.get(id);
+      if (item && !s.visible.includes(item)) {
+        s.query = '';
+        s.category = '';
+        node('search').value = '';
+        paint();
+      }
+      const opening = !modal.open;
+      if (opening) s.opener = node('list').querySelector('[href="' + itemHash(id) + '"]');
+      s.openId = id;
+      const position = item ? '第 ' + (s.visible.indexOf(item) + 1) + ' / ' + s.visible.length + ' 项 · 未来前瞻' : '未来前瞻';
+      const pages = pageButton(-1, '← 上一条') + pageButton(1, '下一条 →');
+      modal.innerHTML = '<div class="cc-modal-dialog"><div class="cc-modal-topbar"><span class="cc-modal-pos">' + position +
+        '</span><div class="cc-modal-actions"><span class="cc-modal-kbd-hint">← / → 切换 · Esc 关闭</span>' +
+        '<button type="button" data-cu-copy class="cc-modal-copy">复制链接</button>' +
+        '<button type="button" data-cu-close class="cc-modal-close" aria-label="关闭详情">✕</button></div></div>' +
+        '<div class="cc-modal-body">' + (item ? detailContent(item) : '<h3 id="cu-modal-title" tabindex="-1">未找到这条前瞻情报</h3>') +
+        (pages ? '<nav class="cc-modal-stepbar" aria-label="前瞻翻页">' + pages + '</nav>' : '') + '</div></div>';
+      if (opening) modal.showModal();
+      doc.body.classList.add('cc-modal-open');
+      if (syncHash && location.hash !== itemHash(id)) {
+        if (opening) history.pushState({ ...history.state, wikiUpcomingModal: true }, '', itemHash(id));
+        else history.replaceState(history.state, '', itemHash(id));
+      }
+      modal.querySelector('#cu-modal-title')?.focus({ preventScroll: true });
+    }
+
+    function closeModal(syncHash, restoreFocus) {
+      if (!s.openId) return;
+      s.openId = '';
+      if (modal.open) modal.close();
+      modal.replaceChildren();
+      doc.body.classList.remove('cc-modal-open');
+      if (syncHash && location.hash.startsWith(indexHash + '/')) {
+        if (history.state?.wikiUpcomingModal) history.back();
+        else history.replaceState(history.state, '', indexHash);
+      }
+      if (restoreFocus && !container.closest('[hidden]')) {
+        const target = s.opener?.isConnected ? s.opener : node('search');
+        target.focus({ preventScroll: true });
+      }
+      s.opener = null;
     }
 
     function paint() {
@@ -139,6 +210,7 @@
         categories.map(cat => chip(cat, cat, counts.get(cat) || 0)).join('');
 
       const visible = s.category ? searched.filter(item => item.category === s.category) : searched;
+      s.visible = visible;
       node('count').textContent = '共 ' + visible.length + ' 项';
       node('clear').hidden = !s.query;
       node('reset').hidden = !(s.query || s.category);
@@ -156,7 +228,14 @@
         paint();
       }
     });
+    const plainClick = e => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     container.addEventListener('click', e => {
+      const card = e.target.closest('a[data-upcoming-id]');
+      if (card && plainClick(e)) {
+        e.preventDefault();
+        openItem(card.dataset.upcomingId, true);
+        return;
+      }
       if (e.target.closest('[data-upcoming="clear"]')) {
         s.query = '';
         node('search').value = '';
@@ -178,21 +257,45 @@
       }
     });
 
-    function navigate(id) {
-      if (!id || !items.some(item => item.id === id)) return;
-      if (s.category || s.query) {
-        s.category = '';
-        s.query = '';
-        node('search').value = '';
-        paint();
+    modal.addEventListener('click', async event => {
+      if (event.target === modal || event.target.closest('[data-cu-close]')) {
+        closeModal(true, true);
+        return;
       }
-      const card = Array.from(node('list').children).find(el => el.dataset.upcomingId === id);
-      if (!card) return;
-      requestAnimationFrame(() => {
-        if (!card.isConnected || card.closest('[hidden]')) return;
-        card.scrollIntoView({ block: 'start' });
-        card.querySelector('h3').focus({ preventScroll: true });
-      });
+      if (event.target.closest('[data-cu-leave]') && plainClick(event)) {
+        closeModal(false, false);
+        return;
+      }
+      const jump = event.target.closest('[data-cu-jump]');
+      if (jump) openItem(jump.dataset.cuJump, true);
+      const copy = event.target.closest('[data-cu-copy]');
+      if (!copy) return;
+      try {
+        await navigator.clipboard.writeText(location.href);
+        copy.textContent = '已复制 ✓';
+      } catch {
+        copy.textContent = '请从地址栏复制';
+      }
+    });
+    modal.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeModal(true, true);
+    });
+    doc.addEventListener('keydown', event => {
+      if (!modal.open || !location.hash.startsWith(indexHash + '/') || container.closest('[hidden]') ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ||
+          event.target?.isContentEditable || event.target?.closest?.('input, textarea, select, [role="textbox"]')) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const item = neighbor(event.key === 'ArrowLeft' ? -1 : 1);
+      if (item) {
+        event.preventDefault();
+        openItem(item.id, true);
+      }
+    });
+
+    function navigate(id) {
+      if (!id) closeModal(false, location.hash === indexHash);
+      else if (s.openId !== id) openItem(id, false);
     }
 
     paint();

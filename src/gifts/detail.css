@@ -121,8 +121,8 @@
   font-weight: 800;
   color: #0f172a;
 }
-.dt-score.t-super b { color: #0f8a5f; }
-.dt-score.t-good b { color: #16a36a; }
+.dt-score.t-super b { color: #0b754f; }
+.dt-score.t-good b { color: #0f764b; }
 .dt-score.t-consider b { color: #2563eb; }
 .dt-score.t-maybe b { color: #b45309; }
 .dt-score.t-need b { color: #c2410c; }
@@ -221,7 +221,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #16a36a;
+  background: #0f764b;
   color: #ffffff;
   flex: none;
 }
@@ -290,6 +290,10 @@
   line-height: 1.55;
 }
 
+.dt-calc-note p { margin: 0; }
+.dt-calc-note p + p { margin-top: 2px; }
+.dt-calc-term { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+
 .dt-summary-card {
   margin-top: 8px;
   padding: 10px 12px;
@@ -305,7 +309,7 @@
   font-size: 1rem;
   font-weight: 700;
 }
-.dt-total-row b { font-size: 1.5rem; color: #0f8a5f; letter-spacing: -.03em; }
+.dt-total-row b { font-size: 1.5rem; color: #0b754f; letter-spacing: -.03em; }
 .dt-paid-row {
   display: flex;
   flex-wrap: wrap;
@@ -464,8 +468,8 @@
 .cmp-card.is-win { background: #f0fdf6; border-color: #86efac; }
 .cmp-card small { font-size: .8125rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-card b { font-size: 1.625rem; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; }
-.cmp-card b.t-super { color: #0f8a5f; }
-.cmp-card b.t-good { color: #16a36a; }
+.cmp-card b.t-super { color: #0b754f; }
+.cmp-card b.t-good { color: #0f764b; }
 .cmp-card b.t-consider { color: #2563eb; }
 .cmp-card b.t-maybe { color: #b45309; }
 .cmp-card b.t-need { color: #c2410c; }
@@ -477,7 +481,7 @@
 .cmp-table thead th { font-size: .8125rem; color: #615849; background: #f6efe0; font-weight: 650; }
 .cmp-table th:first-child { text-align: left; color: #4b3d28; font-weight: 600; }
 .cmp-table tr.cmp-hi { background: #fcf8ef; }
-.cmp-table td.win { color: #0f8a5f; font-weight: 800; }
+.cmp-table td.win { color: #0b754f; font-weight: 800; }
 .cmp-runes { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .cmp-runes span { display: inline-flex; align-items: center; gap: 2px; }
 .cmp-hint { margin: 10px 0 0; font-size: .8125rem; color: #64748b; line-height: 1.5; }
