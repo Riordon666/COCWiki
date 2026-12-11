@@ -6,6 +6,11 @@
 !/docs/2026-12-09-client-update.md
 !/index.html
 
+!/server/
+!/server/village-sync.cjs
+!/server/cocwiki-sync.service
+!/server/village-sync.nginx.conf
+
 !/src/
 !/src/site/
 !/src/gifts/
@@ -77,3 +82,6 @@ credentials.*
 *.pfx
 id_rsa*
 id_ed25519*
+
+# 本地安装包、解包素材、构建工具和私有村庄资料。
+/COC开发工具/

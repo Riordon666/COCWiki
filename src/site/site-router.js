@@ -41,6 +41,9 @@
   function readRoute() {
     const hash = location.hash.slice(1);
     const [sectionName, subpage, entry] = hash.split('/');
+    if (sectionName === 'progress' && subpage === 'share') {
+      return { hash, module: 'progress', key: 'progress', shareCode: entry || 'invalid' };
+    }
     if (sectionName !== 'wiki') {
       const module = Object.hasOwn(names, hash) ? hash : 'gifts';
       return { hash, module, key: module };
@@ -108,7 +111,7 @@
     const view = module === 'wiki' ? 'src/wiki/wiki' : 'src/progress/progress-view';
     const [catalog] = await Promise.all([
       loadUpgradeCatalog(), load('src/progress/progress-engine.js'), load(view + '.css'),
-      ...(module === 'progress' ? [load('src/progress/queue-boost.js'), load('src/site/share-card.js'), load('src/site/share-card.css')] : []),
+      ...(module === 'progress' ? [load('src/progress/queue-boost.js'), load('src/progress/village-sync.js'), load('src/progress/village-sync.css'), load('src/site/share-card.js'), load('src/site/share-card.css')] : []),
       ...(module === 'wiki' ? [load('src/wiki/cosmetics.css'), load('data/temp-troops.js'), load('data/crafted-defenses.js'), load('data/super-troops.js'), load('data/temp-extras.js'), load('data/wiki-releases.js'), load('data/upcoming.js')] : [])
     ]);
     await load(view + '.js');
@@ -181,6 +184,7 @@
     const ticket = ++turn;
     const different = current?.key !== key;
     if (different) {
+      if (current?.module === 'progress') globalThis.COCVillageSync?.navigate('', true);
       if (current?.section === 'items') globalThis.COCItems?.navigate('');
       if (current?.section === 'appearance') globalThis.COCCosmetics?.navigate('');
       if (current?.section === 'upcoming') globalThis.COCUpcoming?.navigate('');
@@ -232,6 +236,7 @@
       page.inert = false;
       page.removeAttribute('aria-hidden');
       if (module === 'wiki') showWiki(route);
+      if (module === 'progress') globalThis.COCVillageSync?.navigate(route.shareCode || '');
       showStatus('');
       if (different) window.scrollTo(0, 0);
       if (module === 'gifts' && (hash === 'rules' || hash === 'workspace')) {

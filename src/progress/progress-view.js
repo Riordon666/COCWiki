@@ -286,6 +286,11 @@
             '<button type="button" data-do="save" class="pv-save clash-btn" disabled>保存当前村庄到本机</button>' +
           '</div>' +
         '</div>' +
+        '<div class="vs-strip"><strong>跨设备进度</strong><div class="vs-buttons">' +
+          '<button type="button" class="pv-btn" data-do="sync-create" disabled>分享进度</button>' +
+          '<button type="button" class="pv-btn" data-do="sync-read">用码导入</button>' +
+          '<button type="button" class="pv-btn" data-do="sync-saved" hidden>同步进度</button>' +
+        '</div></div><div id="pv-sync-preview" class="vs-preview" hidden></div>' +
         '<details class="pv-import" open>' +
           '<summary><span>导入 / 更换村庄 JSON</span><small>支持一键读取剪贴板、直接粘贴或选取 .json / .txt 文件</small></summary>' +
           '<div class="pv-entry">' +
@@ -380,6 +385,7 @@
     const btn = key => find('[data-do="' + key + '"]');
     const entry = find('.pv-import');
     let snapshot = null, effectiveSnapshot = null, liveAdvance = null, report = null, inventory = {}, page = 0, confirmDelete = null, clockTimer;
+    let transfer, remotePreview = false;
     let timeMode = 'live';
     let lastComputeAt = 0, lastEventsAt = 0, importSequence = 0;
     const defaultBoosts = () => ({
@@ -447,7 +453,9 @@
     }
     function resetView(text, error = false) {
       importSequence++;
+      transfer?.detach(); remotePreview = false; root.dataset.syncPreview = 'no';
       snapshot = effectiveSnapshot = liveAdvance = report = null;
+      transfer?.updateButtons();
       inventory = {}; boostState = defaultBoosts(); page = 0;
       field('json').value = '';
       field('results').hidden = true;
@@ -459,16 +467,19 @@
       syncModeButtons();
       message(text, error);
     }
-    function accept(raw, collapse, { syncStore = true, statusText = '' } = {}) {
+    function accept(raw, collapse, { syncStore = true, statusText = '', remote = false, publish = false } = {}) {
       importSequence++;
       const next = COCProgress.parse(raw);
       lastComputeAt = Math.floor(Date.now() / 1000);
       const { effective, advance, computed } = computeWithMode(next, { ...options(), inventory: {} }, lastComputeAt);
+      if (!remote) transfer?.detach();
+      remotePreview = remote; root.dataset.syncPreview = remote ? 'yes' : 'no';
       snapshot = next; effectiveSnapshot = effective; liveAdvance = advance;
+      transfer?.updateButtons();
       report = computed; inventory = {}; boostState = defaultBoosts(); page = 0;
       field('group').value = ''; field('search').value = '';
       field('results').hidden = false;
-      btn('save').disabled = !snapshot.tag || snapshot.tag === DEMO_TAG;
+      btn('save').disabled = remote || !snapshot.tag || snapshot.tag === DEMO_TAG;
       accounts(snapshot.tag && snapshot.tag !== DEMO_TAG ? storageKey(snapshot.tag) : '', true);
       if (collapse) entry.open = false;
       if (syncStore) {
@@ -476,6 +487,7 @@
         catch { /* Storage may be restricted. */ }
       }
       render();
+      if (publish && snapshot.tag !== DEMO_TAG) void transfer?.publish(next);
       if (statusText) {
         message(statusText);
       } else if (liveAdvance && liveAdvance.elapsedSeconds > 0) {
@@ -489,7 +501,7 @@
       }
     }
     function applyInput(collapse = true) {
-      try { accept(field('json').value, collapse); }
+      try { accept(field('json').value, collapse, { publish: true }); }
       catch (error) { message('无法导入：' + error.message + (snapshot ? '。下方仍显示上次成功导入的村庄。' : ''), true); }
     }
     async function importFromClipboard() {
@@ -511,7 +523,7 @@
       }
       try {
         field('json').value = res.text;
-        accept(res.text, true);
+        accept(res.text, true, { publish: true });
       } catch (error) {
         entry.open = true;
         field('json').focus();
@@ -970,7 +982,7 @@
       try {
         const text = await file.text();
         if (sequence !== importSequence) return;
-        field('json').value = text; accept(text, true);
+        field('json').value = text; accept(text, true, { publish: true });
       } catch (error) { if (sequence === importSequence) message('文件读取失败：' + error.message, true); }
     });
     for (const modeBtn of root.querySelectorAll('[data-time-mode]')) {
@@ -993,7 +1005,7 @@
     }
     field('accounts').addEventListener('change', () => { resetDelete(); btn('load').disabled = btn('forget').disabled = !field('accounts').value; });
     btn('save').addEventListener('click', () => {
-      if (!snapshot?.tag || snapshot.tag === DEMO_TAG) return;
+      if (remotePreview || !snapshot?.tag || snapshot.tag === DEMO_TAG) return;
       try {
         if (!globalThis.COCVillageStore.save(snapshot, { source: 'progress' })) {
           message('本机已保留该账号更新的快照。当前导入仍可用于计算。'); return;
@@ -1024,7 +1036,7 @@
     });
     addEventListener('coc:gold-pass-change', () => refresh());
     addEventListener('coc:village-change', e => {
-      if (e.detail?.source === 'progress') return;
+      if (remotePreview || e.detail?.source === 'progress') return;
       const incoming = e.detail?.village;
       if (!incoming) { resetView('已清除当前村庄。'); return; }
       const raw = globalThis.COCVillageStore.getRaw();
@@ -1055,7 +1067,7 @@
     field('quicknav').addEventListener('click', e => {
       const shareBtn = e.target.closest('[data-do="share-progress"]');
       if (shareBtn) {
-        if (snapshot && report && globalThis.COCShareCard?.openProgressCard) {
+        if (!remotePreview && snapshot && report && globalThis.COCShareCard?.openProgressCard) {
           globalThis.COCShareCard.openProgressCard({
             snapshot, report, catalog,
             isLive: timeMode === 'live' && snapshot.timestamp != null,
@@ -1110,7 +1122,7 @@
     addEventListener('storage', e => { if (e.key === null || e.key.startsWith(prefix)) accounts(field('accounts').value, true); });
     readBookReport = () => {
       const now = Math.floor(Date.now() / 1000);
-      if (snapshot?.tag !== DEMO_TAG) {
+      if (!remotePreview && snapshot?.tag !== DEMO_TAG) {
         updateLiveReport(now);
         return report;
       }
@@ -1124,6 +1136,28 @@
     new MutationObserver(updateClock).observe(root, { attributes: true, attributeFilter: ['hidden'] });
     addEventListener('pagehide', () => clearInterval(clockTimer));
     addEventListener('pageshow', resumeClock);
+    transfer = globalThis.COCVillageSync?.mount(root, {
+      current: () => remotePreview || snapshot?.tag === DEMO_TAG ? null : snapshot,
+      notice: message,
+      cover(label) {
+        resetView(label); remotePreview = true; root.dataset.syncPreview = 'yes'; transfer?.updateButtons();
+      },
+      preview(village) {
+        accept(village, true, { syncStore: false, remote: true, statusText: '正在查看跨设备分享的游戏快照。' });
+        field('json').value = '';
+      },
+      use(village, statusText) {
+        accept(village, true, { statusText });
+        field('json').value = JSON.stringify(village);
+      },
+      restore(statusText) {
+        const raw = globalThis.COCVillageStore?.getRaw?.();
+        if (raw) {
+          accept(raw, true, { syncStore: false, statusText });
+          field('json').value = raw;
+        } else resetView(statusText);
+      }
+    });
     resumeClock();
     renderEvents();
     accounts();

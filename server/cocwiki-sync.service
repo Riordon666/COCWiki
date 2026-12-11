@@ -1,0 +1,24 @@
+[Unit]
+Description=COCWiki village snapshot sharing
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=cocwiki-sync
+StateDirectoryMode=0700
+UMask=0077
+Environment=COC_SYNC_DIR=/var/lib/cocwiki-sync/villages
+Environment=COC_SYNC_ENGINE=/www/wwwroot/COCWiki/src/progress/progress-engine.js
+Environment=COC_SYNC_ORIGIN=https://coc.riordon.xyz
+Environment=COC_SYNC_PORT=18765
+ExecStart=/usr/local/bin/node /opt/cocwiki-sync/village-sync.cjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
