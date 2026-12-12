@@ -61,7 +61,7 @@
         '<div class="cc-look-controls cu-controls">' +
           '<div class="cc-look-searcher" role="search">' +
             '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-            '<input data-upcoming="search" type="search" aria-label="搜索前瞻情报" placeholder="搜索矿石、暴雪战斧、精工防御、狂角公羊…" autocomplete="off">' +
+            '<input data-upcoming="search" type="search" aria-label="搜索前瞻情报" placeholder="搜索活动、版本、道具或建筑" autocomplete="off">' +
             '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>' +
             '<button type="button" data-upcoming="clear" aria-label="清空搜索" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></button>' +
           '</div>' +
@@ -151,7 +151,7 @@
         '" data-cu-jump="' + escape(item.id) + '"><span><small>' + label + '</small><b>' + escape(item.title) + '</b></span></button>';
     }
 
-    function openItem(id, syncHash) {
+    function openItem(id, syncHash, opener = null) {
       const item = byId.get(id);
       if (item && !s.visible.includes(item)) {
         s.query = '';
@@ -160,7 +160,7 @@
         paint();
       }
       const opening = !modal.open;
-      if (opening) s.opener = node('list').querySelector('[href="' + itemHash(id) + '"]');
+      if (opening) s.opener = opener;
       s.openId = id;
       const position = item ? '第 ' + (s.visible.indexOf(item) + 1) + ' / ' + s.visible.length + ' 项 · 未来前瞻' : '未来前瞻';
       const pages = pageButton(-1, '← 上一条') + pageButton(1, '下一条 →');
@@ -233,7 +233,7 @@
       const card = e.target.closest('a[data-upcoming-id]');
       if (card && plainClick(e)) {
         e.preventDefault();
-        openItem(card.dataset.upcomingId, true);
+        openItem(card.dataset.upcomingId, true, card);
         return;
       }
       if (e.target.closest('[data-upcoming="clear"]')) {

@@ -118,9 +118,9 @@
     if (changed) document.querySelector('.side-scroll').scrollTop = 0;
   }
   function compareWith(rowKey) {
-    compareA = rowKey;
-    const other = all.rows.find(r => r.key !== rowKey);
-    if (!compareB || compareB === rowKey) compareB = other?.key;
+    // 同分怀表在排行榜中共用一行，拆解页仍可选中第二种怀表。
+    compareA = all.rows.find(r => r.key === rowKey)?.key ?? all.rows.find(currentRow)?.key;
+    if (!compareB || compareB === compareA) compareB = all.rows.find(r => r.key !== compareA)?.key;
     showTab('compare');
   }
 
@@ -140,6 +140,12 @@
       const count = value === '全部' ? all.rows.length : all.rows.filter(r => r.pkg.category === value).length;
       button.querySelector('.filter-count').textContent = count;
       button.setAttribute('aria-pressed', String(value === category));
+      if (value === category) {
+        const picker = $('gift-category');
+        picker.textContent = value === '全部' ? '全部分类' : value.replace(/礼包$/, '');
+        picker.setAttribute('aria-label', '礼包分类，' + value + '，' + count + ' 项排行');
+        picker.classList.toggle('filtered', value !== '全部');
+      }
     }
   }
   function usesDefault(current, defaults) {
@@ -264,6 +270,29 @@
     return Math.max(110, Number.isFinite(rounded) ? rounded : peak);
   }
 
+  // 极高分把刻度挤在起点时，100 分仍应能读清，参考线的位置保持不变。
+  function fitAxis() {
+    const ruler = $('axis').querySelector('.ruler');
+    if (!ruler?.clientWidth) return;
+    const ticks = [...ruler.children].map(el => {
+      const w = el.offsetWidth;
+      const center = el.offsetLeft;
+      const start = el.classList.contains('first'), end = el.classList.contains('last');
+      let left = center - (start ? 0 : end ? w : w / 2);
+      const priority = el.classList.contains('hundred') ? 0 : start || end ? 1 : 2;
+      const shift = priority === 0 ? Math.max(-left, Math.min(ruler.clientWidth - w - left, 0)) : 0;
+      left += shift;
+      return { el, priority, left, right: left + w, shift };
+    });
+    const kept = [];
+    for (const tick of ticks.sort((a, b) => a.priority - b.priority)) {
+      const overlaps = kept.some(other => tick.left < other.right + 9 && tick.right + 9 > other.left);
+      tick.el.style.visibility = overlaps ? 'hidden' : '';
+      if (!tick.priority) tick.el.style.setProperty('--label-shift', tick.shift + 'px');
+      if (!overlaps) kept.push(tick);
+    }
+  }
+
   function setAxis(scale) {
     const ticks = [0];
     if (scale <= 180) ticks.push(25, 50, 75);
@@ -272,12 +301,11 @@
       for (const fraction of [.25, .5, .75]) ticks.push(Math.round(scale * fraction / step) * step);
     }
     const loc = (n, cls, label) => '<span class="' + cls + '" style="left:' + (n / scale * 100) + '%">' + label + '</span>';
-    const middle = [...new Set(ticks)].filter(n => n > 0 && Math.abs(n - 100) / scale > .09 && n / scale < .88);
-    const showEnd = (scale - 100) / scale >= .13;
+    const middle = [...new Set(ticks)].filter(n => n > 0 && n !== 100 && n < scale);
     const html = loc(0, 'first', '0') +
       middle.map(n => loc(n, '', compact(n))).join('') +
       loc(100, 'hundred', '100') +
-      (showEnd ? loc(scale, 'last', compact(scale)) : '');
+      loc(scale, 'last', compact(scale));
     $('axis').innerHTML = '<span>名次</span><span>礼包与符石折算</span><span class="ruler">' + html + '</span><span>' + modes[mode] + '</span>';
   }
 
@@ -359,7 +387,19 @@
     }
   }
 
-  function renderTable() {
+  function measureTable() {
+    const box = $('table-view');
+    $('table-hint').hidden = !box.clientWidth || box.scrollWidth <= box.clientWidth + 1;
+  }
+
+  function renderTable(reason) {
+    // 选择某一行无需重建整张表，保留横向滚动位置和键盘焦点。
+    if (reason === 'select' && !$('table-view').hidden) {
+      $('table-view').querySelectorAll('tbody tr').forEach((tr, i) => {
+        tr.classList.toggle('selected', currentRow(visible.rows[i]));
+      });
+      return;
+    }
     const box = $('table-view');
     const showSkin = visible.rows.some(row => row.skinValue > 0);
     box.innerHTML =
@@ -467,7 +507,9 @@
     $('chart').hidden = view !== 'chart' || !visible.rows.length;
     $('table-view').hidden = view !== 'table' || !visible.rows.length;
     document.querySelector('.chart-foot').hidden = view !== 'chart' || !visible.rows.length;
-    if (view === 'table') renderTable();
+    if (view === 'table') renderTable(reason);
+    else fitAxis();
+    measureTable();
     $('rank-empty').hidden = visible.rows.length > 0;
     if (!visible.rows.length) {
       $('rank-empty').innerHTML = visible.pending.length
@@ -482,14 +524,21 @@
   function openSheet() {
     if ($('side').classList.contains('open')) return;
     returnFocus = document.activeElement;
+    const sheet = $('gift-sheet');
+    sheet.append($('side'));
     $('side').classList.add('open');
+    sheet.showModal();
     document.body.classList.add('sheet-open');
-    if (small()) requestAnimationFrame(() => $('close-side').focus({preventScroll: true}));
+    $('close-side').focus({preventScroll: true});
   }
   function closeSheet() {
+    const sheet = $('gift-sheet');
+    if (!$('side').classList.contains('open')) return;
+    if (sheet.open) sheet.close();
+    sheet.after($('side'));
     $('side').classList.remove('open');
     document.body.classList.remove('sheet-open');
-    const back = returnFocus?.isConnected
+    const back = returnFocus?.isConnected && returnFocus !== document.body
       ? returnFocus
       : (view === 'table' ? document.querySelector('.data-table tr.selected') : document.querySelector('.rank-row.selected'));
     back?.focus({preventScroll: true});
@@ -510,20 +559,40 @@
 
   function wire() {
     for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon, 16);
+    const picker = $('gift-category');
+    const togglePicker = expanded => picker.setAttribute('aria-expanded', String(expanded));
+    picker.addEventListener('click', () => togglePicker(picker.getAttribute('aria-expanded') !== 'true'));
+    $('workspace').addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !picker.offsetWidth || picker.getAttribute('aria-expanded') !== 'true') return;
+      togglePicker(false);
+      picker.focus({preventScroll:true});
+    });
+    function revealRanking() {
+      const bar = $('workspace').querySelector('.ribbon-main');
+      const bottom = Math.max(bar.getBoundingClientRect().bottom, $('workspace').getBoundingClientRect().bottom);
+      const dy = $('benchmark').getBoundingClientRect().top - bottom - 6;
+      if (dy < -1) window.scrollBy({top:dy,behavior:'instant'});
+    }
     for (const c of ['全部', ...Object.keys(categories)]) {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.category = c;
       b.style.setProperty('--cat', categories[c] || '#64748b');
       b.innerHTML = (c === '全部' ? '' : '<i class="dot"></i>') + c.replace(/礼包$/, '') + ' <small class="filter-count"></small>';
-      b.addEventListener('click', () => { category = c; render('filter'); });
+      b.addEventListener('click', () => {
+        category = c;
+        togglePicker(false);
+        render('filter');
+        if (picker.offsetWidth) picker.focus({preventScroll:true});
+        revealRanking();
+      });
       $('filters').append(b);
     }
     document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
-      if (mode !== b.dataset.mode) { mode = b.dataset.mode; render('mode'); }
+      if (mode !== b.dataset.mode) { mode = b.dataset.mode; render('mode'); revealRanking(); }
     }));
     document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
-      view = b.dataset.view; render('view');
+      view = b.dataset.view; render('view'); revealRanking();
     }));
     document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
     $('mobile-settings').addEventListener('click', () => showTab('settings'));
@@ -535,14 +604,39 @@
     handle.addEventListener('click', closeSheet);
     handle.addEventListener('pointerdown', e => { y = e.clientY; handle.setPointerCapture(e.pointerId); });
     handle.addEventListener('pointerup', e => { if (e.clientY - y > 28) closeSheet(); });
-    smallQuery.addEventListener('change', () => {
-      $('side').classList.remove('open');
-      document.body.classList.remove('sheet-open');
-    });
+    smallQuery.addEventListener('change', closeSheet);
+    const sheet = $('gift-sheet');
+    sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+    sheet.addEventListener('close', () => { if (!sheet.open) closeSheet(); });
 
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]') && $('side').classList.contains('open')) closeSheet();
-    });
+    // 侧栏起始高度包含站头，吸顶后只剩筛选栏。两种状态都为页底导航留足空间。
+    const sideScroll = $('side').querySelector('.side-scroll');
+    function fitSide() {
+      if (small() || $('gifts-page').hidden) return;
+      const top = Math.ceil(sideScroll.getBoundingClientRect().top);
+      if (top > 0 && sideScroll.style.getPropertyValue('--side-offset') !== top + 'px') {
+        sideScroll.style.setProperty('--side-offset', top + 'px');
+      }
+    }
+    window.addEventListener('scroll', fitSide, { passive: true });
+    // 分类按钮、字体和缩放都会改变吸顶栏高度。
+    function measureWorkspace() {
+      const ribbon = $('workspace');
+      if (ribbon.offsetHeight) $('gifts-page').style.setProperty('--ribbon-height', ribbon.offsetHeight + 'px');
+      measureTable();
+      fitAxis();
+      fitSide();
+    }
+    if (globalThis.ResizeObserver) {
+      const sizes = new ResizeObserver(measureWorkspace);
+      sizes.observe($('axis'));
+      sizes.observe($('top'));
+      sizes.observe($('side').querySelector('.side-tabs'));
+      sizes.observe($('workspace'));
+      sizes.observe($('table-view'));
+    } else window.addEventListener('resize', measureWorkspace);
+    measureWorkspace();
+
     $('add').addEventListener('click', () => COCForms.openEditor(null));
     $('rank-empty').addEventListener('click', e => { if (e.target.closest('[data-empty-add]')) COCForms.openEditor(null); });
     $('rules-link').addEventListener('click', () => { $('rules').open = true; });

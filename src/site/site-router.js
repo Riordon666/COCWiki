@@ -146,6 +146,114 @@
     }
   }
 
+  // 四类图鉴共用窄屏分类入口，按钮与计数仍由各图鉴维护。
+  function installDirectory(root, section) {
+    const controls = root.querySelector('.cc-look-controls');
+    const nav = root.querySelector('.cc-look-nav, .ci-nav, .cu-chips');
+    if (!controls || !nav) return;
+    const compact = matchMedia('(max-width: 767px)');
+    const stickyOffset = () => {
+      const style = getComputedStyle(controls);
+      return style.position === 'sticky' ? (parseFloat(style.top) || 0) + controls.offsetHeight : 0;
+    };
+    const measure = () => {
+      if (controls.offsetHeight) root.style.setProperty('--wiki-shelf', stickyOffset() + 'px');
+    };
+    if (globalThis.ResizeObserver) new ResizeObserver(measure).observe(controls);
+    window.addEventListener('resize', measure);
+    measure();
+
+    const panel = document.createElement('div');
+    panel.className = 'wiki-nav-panel';
+    nav.before(panel);
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'wiki-nav-more';
+    nav.id ||= 'wiki-category-' + section;
+    more.setAttribute('aria-controls', nav.id);
+    function expand(open) {
+      panel.classList.toggle('is-open', open);
+      more.setAttribute('aria-expanded', String(open));
+      more.textContent = open ? '收起' : '分类';
+      more.setAttribute('aria-label', open ? '收起分类' : '展开全部分类');
+    }
+    panel.append(nav, more);
+    expand(false);
+    more.addEventListener('click', () => expand(more.getAttribute('aria-expanded') !== 'true'));
+    panel.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !compact.matches || !panel.classList.contains('is-open')) return;
+      expand(false);
+      more.focus({ preventScroll: true });
+    });
+    const shortcuts = () => {
+      if (!compact.matches) return;
+      const buttons = [...nav.querySelectorAll(':scope > button:not([hidden])')];
+      const selected = buttons.find(b => b.matches('[aria-pressed="true"], [data-current-branch]'));
+      const quick = new Set([selected || buttons[0]]);
+      for (const button of buttons) {
+        if (quick.size < 2) quick.add(button);
+        button.classList.toggle('is-quick', quick.has(button));
+      }
+      more.hidden = buttons.length <= 2;
+      if (more.hidden) expand(false);
+    };
+    new MutationObserver(shortcuts).observe(nav, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed', 'hidden', 'data-current-branch']
+    });
+    compact.addEventListener('change', () => { expand(false); shortcuts(); });
+    shortcuts();
+
+    // 只在用户改动检索条件时对齐结果，浏览器返回或关闭详情时保留原滚动位置。
+    function revealResults() {
+      const anchor = compact.matches ? panel : root.querySelector('.cc-look-content, .ci-content, .cu-banner');
+      if (!anchor?.getClientRects().length) return;
+      const delta = anchor.getBoundingClientRect().top - stickyOffset() - 12;
+      if (delta < -1) window.scrollBy({ top: delta, behavior: 'instant' });
+    }
+    root.addEventListener('input', event => {
+      if (event.target.matches('input[type="search"]') && controls.contains(event.target)) revealResults();
+    });
+    root.addEventListener('change', event => {
+      if (event.target.matches('select, input[type="checkbox"]') && controls.contains(event.target)) revealResults();
+    });
+    root.addEventListener('click', event => {
+      const category = event.target.closest('.cc-look-nav-button, .ci-nav-btn, .cu-chip');
+      if (!category) {
+        if (event.target.closest('.cc-look-reset-chip, .cc-look-empty button, .cc-look-searcher button, [data-village], [data-own-filter]')) revealResults();
+        return;
+      }
+      expand(false);
+      shortcuts();
+      revealResults();
+      if (event.composedPath().includes(nav) && !category.isConnected) {
+        nav.querySelector('button[aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
+    });
+
+    if (section === 'appearance') {
+      const filters = document.createElement('button');
+      filters.type = 'button';
+      filters.className = 'wiki-filter-toggle';
+      filters.setAttribute('aria-expanded', 'false');
+      filters.setAttribute('aria-controls', 'appearance-sort appearance-region appearance-images');
+      controls.querySelector('[data-has-image]').id = 'appearance-images';
+      controls.querySelector('.cc-look-searcher').after(filters);
+      filters.addEventListener('click', () => {
+        filters.setAttribute('aria-expanded', String(filters.getAttribute('aria-expanded') !== 'true'));
+      });
+      const display = () => {
+        const count = Number(controls.querySelector('[data-sort]').value !== 'time-desc') +
+          Number(Boolean(controls.querySelector('[data-region]').value)) +
+          Number(controls.querySelector('[data-has-image]').checked);
+        filters.classList.toggle('is-set', count > 0);
+        filters.textContent = count ? '筛选 ' + count : '筛选';
+      };
+      controls.addEventListener('change', display);
+      root.addEventListener('click', e => { if (e.target.closest('[data-reset-inline], [data-reset]')) display(); });
+      display();
+    }
+  }
+
   function showWiki({ section, id }) {
     for (const [name, config] of Object.entries(sections)) $(config.root).hidden = name !== section;
     for (const link of document.querySelectorAll('[data-wiki-section]')) {
@@ -174,6 +282,7 @@
         });
         stats.before(toggle);
       }
+      installDirectory(root, section);
       mountedSections.add(section);
     }
   }
@@ -198,7 +307,7 @@
     $('page-title').textContent = '部落冲突国服工具站';
     $('summary').hidden = module !== 'gifts';
     $('module-summary').hidden = module === 'gifts';
-    $('module-summary').textContent = wikiSection?.summary || '村庄导出数据 · 本机计算';
+    $('module-summary').textContent = wikiSection?.summary || '村庄进度 · 默认本机计算';
     $('gift-actions').hidden = module !== 'gifts';
     const passBar = $('site-pass-bar');
     if (passBar) passBar.hidden = !(module === 'progress' || section === 'upgrade');
@@ -276,7 +385,7 @@
       const res = $('pv-results');
       if (res && !res.hidden) input = $('pv-search');
     }
-    if (!input) return false;
+    if (!input || !input.getClientRects().length) return false;
     const rect = input.getBoundingClientRect();
     if (rect.top < 0 || rect.bottom > window.innerHeight) {
       input.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -314,17 +423,17 @@
 
   const scrollFab = $('coc-scroll-top');
   const wingTopBtn = document.querySelector('.coc-wing-top');
-  scrollFab?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  scrollFab?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
   const syncScrollIndicators = () => {
     const y = window.scrollY || 0;
-    scrollFab?.classList.toggle('is-visible', y > 440);
+    if (scrollFab) scrollFab.disabled = y < 4;
     wingTopBtn?.classList.toggle('is-scrolled', y > 220);
   };
   addEventListener('scroll', syncScrollIndicators, { passive: true });
   syncScrollIndicators();
 
   document.addEventListener('keydown', e => {
-    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.defaultPrevented || e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
     if (document.querySelector('dialog[open]')) return;

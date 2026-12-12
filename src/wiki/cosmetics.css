@@ -69,10 +69,6 @@ body.cc-modal-open {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
   }
-  .cc-look-nav {
-    top: 78px;
-    max-height: calc(100vh - 94px);
-  }
 }
 .cc-look-searcher {
   position: relative;
@@ -159,6 +155,7 @@ body.cc-modal-open {
 }
 @media (max-width: 899px) {
   .cc-search-kbd { display: none; }
+  .cc-look-searcher input:placeholder-shown { padding-right: 9px; }
 }
 
 .cc-look-controls .coc-dd-trigger {
@@ -217,6 +214,7 @@ body.cc-modal-open {
   box-shadow: 0 3px 0 #0b1c19, 0 8px 20px rgba(10, 28, 22, 0.16);
   color: #f0fdf4;
 }
+.cc-own-expand { display: none; }
 .cc-own-bar-inner {
   display: flex;
   flex-wrap: wrap;
@@ -713,8 +711,9 @@ body.cc-modal-open {
   display: block;
   padding: 0 2px;
   color: #251f17;
-  font-size: 0.845rem;
-  line-height: 1.28;
+  font-size: .9375rem;
+  line-height: 1.36;
+  text-wrap: pretty;
   font-weight: 760;
   text-align: center;
   overflow-wrap: anywhere;
@@ -1544,7 +1543,9 @@ body.cc-modal-open {
     background: rgba(255, 253, 248, 0.9);
     border-color: #e0cfa9;
   }
-  .cc-look-nav .cc-look-nav-button[aria-pressed="true"] {
+  .cc-look-nav .cc-look-nav-button[data-current-branch] { color: #fffbeb; font-weight: 800; }
+  .cc-look-nav .cc-look-nav-button[data-current-branch] .cc-look-count { color: #fde68a; background: #584b25; }
+  .cc-look-nav .cc-look-nav-button:is([aria-pressed="true"], [data-current-branch]) {
     background: linear-gradient(180deg, #27374e 0%, #162232 100%);
     border-color: var(--cl-gold);
   }
@@ -1572,7 +1573,7 @@ body.cc-modal-open {
     gap: 8px;
   }
   .cc-look-card { padding: 5px 5px 7px; border-radius: 11px; gap: 4px; }
-  .cc-look-name { font-size: 0.78rem; }
+  .cc-look-name { font-size: .9375rem; }
 
   /* Mobile Modal Layout */
   .cc-look-modal {
@@ -1634,4 +1635,255 @@ body.cc-modal-open {
   .cc-rel-item,
   .cc-modal-arrow,
   .cc-modal-step { transition: none; }
+}
+
+/* 分类按钮由每个目录维护，窄屏时保留常用和已选分类。 */
+/* 未筛选时导航已显示分类和数量。保留读屏状态及键盘焦点的落点。 */
+.wiki-page .cc-look-results-header:has(.cc-look-reset-chip[hidden]):not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.wiki-nav-panel { display: contents; }
+.wiki-nav-more, .wiki-filter-toggle { display: none; }
+@media (min-width: 768px) {
+  /* 给村庄切换、排序和大本筛选预留稳定列宽，切换后位置保持不变。 */
+  .wiki-page :is(#wiki-upgrade, #wiki-appearance) .cc-look-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto clamp(192px, 15vw, 244px) clamp(208px, 17vw, 272px);
+  }
+  .wiki-page #wiki-appearance .cc-look-controls {
+    grid-template-columns: minmax(0, 1fr) clamp(192px, 18vw, 280px) clamp(166px, 15vw, 250px) auto;
+  }
+  .wiki-page :is(#wiki-upgrade, #wiki-appearance, #wiki-upcoming) .cc-look-searcher { max-width: none; }
+  .wiki-page :is(#wiki-upgrade, #wiki-appearance) .cc-look-controls .coc-dd-trigger { width: 100%; min-width: 0; }
+  .cc-look-controls .cw-inline-select { min-width: 0; }
+  .cc-look-controls .cw-inline-select .coc-dd-trigger { flex: 1; }
+  .wiki-page .wiki-nav-panel > :is(.cc-look-nav, .ci-nav) {
+    position: sticky;
+    top: calc(var(--wiki-shelf, 0px) + 12px);
+    max-height: calc(100dvh - var(--wiki-shelf, 0px) - 30px - var(--dock-clearance, 0px));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .wiki-page #wiki-upgrade .cc-look-controls { grid-template-columns: minmax(0, 1fr) 224px; }
+  .wiki-page #wiki-appearance .cc-look-controls { padding-inline: 12px; gap: 8px; }
+  .cc-look-controls .cw-village-switch { grid-row: 2; }
+  .cc-look-controls .cw-village-switch button { flex: 1; justify-content: center; }
+}
+@media (max-width: 767px) {
+  .cc-look-controls .cw-inline-select:has(select:disabled) { display: none; }
+  .wiki-nav-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    align-items: start;
+    gap: 5px;
+    padding: 6px;
+    background: #fffaf1;
+    border: 1px solid #deccaa;
+    border-radius: 13px;
+    box-shadow: 0 2px 0 #e1d3b7;
+  }
+  .wiki-nav-panel > :is(.cc-look-nav, .ci-nav, .cu-chips) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .wiki-nav-panel:not(.is-open) > * > button:not(.is-quick) { display: none; }
+  .wiki-nav-panel.is-open {
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+    padding: 9px;
+    gap: 8px;
+  }
+  .wiki-nav-panel.is-open > :first-child {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+  }
+  .wiki-nav-panel.is-open > .wiki-nav-more {
+    grid-row: 1;
+    width: 100%;
+    justify-content: flex-end;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid #e5d6ba;
+    padding: 2px 6px 9px;
+    min-height: 34px;
+  }
+  .wiki-nav-panel.is-open > .wiki-nav-more::before {
+    content: "全部分类";
+    font-size: .9375rem;
+    font-weight: 800;
+    margin-right: auto;
+    color: #382c1c;
+  }
+  .wiki-nav-panel .cc-look-nav > button.cc-look-nav-button,
+  .wiki-nav-panel .ci-nav > button, .wiki-nav-panel .cu-chips > button {
+    margin: 0;
+    padding: 6px 4px;
+    gap: 5px;
+    width: 100%;
+    min-height: 39px;
+    height: 100%;
+    border-radius: 9px;
+    justify-content: center;
+    font-size: .875rem;
+    line-height: 1.3;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .wiki-nav-panel :is(.cc-look-count, .ci-nav-count, em) { flex: none; padding-inline: 5px; }
+  .wiki-nav-more, .wiki-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 39px;
+    padding: 7px 10px;
+    color: #59421d;
+    background: #faefd7;
+    border: 1px solid #ddc291;
+    border-radius: 9px;
+    font-size: .875rem;
+    font-weight: 700;
+  }
+  .wiki-nav-more::after, .wiki-filter-toggle::after, .cc-own-expand::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin: -3px 2px 0 0;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  :is(.wiki-nav-more, .wiki-filter-toggle, .cc-own-expand)[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 4px; }
+  .wiki-filter-toggle.is-set { background: #fce2a6; border-color: #d9a136; }
+  .wiki-nav-panel:has(.wiki-nav-more[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .wiki-nav-panel > :is(.cc-look-nav, .ci-nav) > button:only-child { grid-column: 1 / -1; }
+  /* 搜索和村庄常驻，排序及外观条件按需展开。 */
+  .wiki-page :is(#wiki-upgrade, #wiki-appearance) .cc-look-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 10px;
+  }
+  .wiki-page .cc-look-searcher input { font-size: 1rem; padding-left: 34px; }
+  .wiki-page .cc-look-searcher input:placeholder-shown:not(:focus) { padding-right: 7px; }
+  .wiki-page .cc-look-searcher input::placeholder { font-size: .875rem; }
+  .wiki-page .cc-look-searcher .cc-search-ico { left: 11px; }
+  .wiki-page .cc-look-controls .cw-village-switch {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .cc-look-controls .cw-village-switch button { padding-inline: 3px; justify-content: center; }
+  .cc-look-controls .cw-inline-select { grid-column: 1 / -1; justify-content: space-between; }
+  .cc-look-controls .cw-inline-select .coc-dd-trigger { flex: 1; }
+  [data-wiki="directory-controls"] > .coc-dd-trigger {
+    gap: 6px;
+    min-width: 0;
+    width: auto;
+    padding-inline: 10px 6px;
+  }
+  [data-wiki="directory-controls"] > .coc-dd-trigger .coc-dd-value { font-size: 0; }
+  [data-wiki="directory-controls"] > .coc-dd-trigger .coc-dd-value::before { content: "排序"; font-size: .875rem; }
+  [data-wiki="directory-controls"] > select:has(option:not([value="id-desc"]):checked) + .coc-dd-trigger {
+    background: #fce2a6;
+    border-color: #d9a136;
+  }
+  #wiki-appearance .wiki-filter-toggle[aria-expanded="false"] ~ :is(.coc-dd-trigger, select, .cc-look-toggle) { display: none; }
+  #wiki-appearance .cc-look-controls > .coc-dd-trigger { grid-column: 1 / -1; width: 100%; }
+  #wiki-appearance [data-region] + .coc-dd-trigger { grid-column: 1; }
+  #wiki-appearance .cc-look-toggle { padding-inline: 9px; }
+  .cc-own-expand {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 43px;
+    padding: 8px 13px;
+    gap: 8px;
+    color: #674407;
+    background: linear-gradient(110deg, #fffdf5, #fff0ce);
+    font-size: .9375rem;
+    border: 0;
+  }
+  .cc-own-expand:focus-visible { outline-offset: -4px; }
+  .cc-own-expand > span { margin-left: auto; font-size: .875rem; font-weight: 650; }
+  .cc-own-expand[aria-expanded="false"] + #cc-own-import,
+  .cc-own-bar[data-active="false"] .cc-own-copy strong { display: none; }
+  .cc-own-bar[data-active="false"] .cc-own-bar-inner { padding: 10px 11px; gap: 8px; }
+  .cc-own-copy span { font-size: .8125rem; }
+  .cc-own-copy { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+  .cc-own-bar .cc-own-btn { min-height: 38px; font-size: .875rem; }
+  .cc-look-subbar:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+    overflow: visible;
+    gap: 6px;
+  }
+  .cc-look-subbar:not([hidden]) > .cc-look-nav-button {
+    justify-content: center;
+    padding: 6px 4px;
+    border-radius: 9px;
+    height: 100%;
+    white-space: normal;
+  }
+  .wiki-page .cc-look-results-header { gap: 6px; padding: 2px 2px 8px; }
+  .wiki-page .cc-look-results-meta { gap: 6px; }
+  .wiki-page .cc-look-results-meta p { font-size: .8125rem; }
+  .wiki-page .cu-controls { gap: 9px; }
+  .wiki-page .cu-controls .wiki-nav-panel { border: 0; background: transparent; box-shadow: none; padding: 0; }
+  .wiki-page .cu-meta:has([data-upcoming="reset"][hidden]) { display: none; }
+}
+@media (max-width: 359px) {
+  .wiki-nav-panel { padding: 4px; gap: 4px; }
+  .wiki-nav-panel .cc-look-nav > button.cc-look-nav-button, .wiki-nav-panel .ci-nav > button, .wiki-nav-panel .cu-chips > button {
+    padding: 5px 2px;
+    font-size: .8125rem;
+    gap: 3px;
+  }
+  .wiki-nav-more { padding-inline: 7px; }
+  .cc-look-controls .cw-village-switch button { gap: 3px; }
+  .wiki-page .cc-look-searcher input::placeholder { font-size: .8125rem; }
+  .wiki-page .cc-look-searcher input { padding-left: 29px; }
+  .wiki-page .cc-look-searcher .cc-search-ico { left: 8px; }
+}
+
+@media (min-width: 541px) and (max-height: 540px) {
+  .cc-look-modal { padding: 7px; align-items: center; }
+  .cc-modal-dialog { max-height: calc(100dvh - 16px); }
+  .cc-modal-topbar { padding: 6px 10px; }
+  .cc-modal-body { padding: 9px; gap: 10px; }
+  .cc-look-detail-card { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+  .cc-look-media-large {
+    min-height: clamp(150px, 56dvh, 260px);
+    padding: 10px 40px;
+    border-bottom: 0;
+    border-right: 2px solid rgba(223, 160, 37, .35);
+  }
+  .cc-look-stage-wrap .cc-look-media-large[data-kind]:not([data-missing]) img {
+    min-height: 0;
+    max-height: min(54dvh, 260px);
+  }
+  .cc-modal-arrow.is-prev { left: 4px; }
+  .cc-modal-arrow.is-next { right: 4px; }
+  .cc-look-details { padding: 12px; }
 }

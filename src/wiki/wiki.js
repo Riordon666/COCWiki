@@ -461,7 +461,7 @@
           '<div class="cc-look-controls" data-wiki="directory-controls">' +
             '<div class="cc-look-searcher" role="search">' +
               '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-              '<input data-wiki="search" type="search" aria-label="查找升级条目" placeholder="搜索中文名、英文名或 ID…" autocomplete="off">' +
+              '<input data-wiki="search" type="search" aria-label="查找升级条目" placeholder="搜中文名、英文名或 ID" autocomplete="off">' +
               '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>' +
               '<button type="button" data-wiki="clear" aria-label="清空搜索" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></button>' +
             '</div>' +
@@ -485,7 +485,7 @@
         '</div>' +
         '<article class="cw-detail" data-wiki="detail" aria-label="升级明细" hidden>' +
           '<div class="cw-detail-topbar">' +
-            '<a class="cc-look-back" href="' + catalogRoute + '" data-wiki="back">' + prevChevronSVG + '<span>返回升级图鉴</span></a>' +
+            '<a class="cc-look-back" href="' + catalogRoute + '" data-wiki="back">' + prevChevronSVG + '<span>返回<span class="cw-back-more">升级图鉴</span></span></a>' +
             '<div class="cw-detail-nav" data-wiki="detail-nav"></div>' +
           '</div>' +
           '<div data-wiki="detail-head"></div>' +
@@ -694,7 +694,7 @@
       node('count').textContent = '共 ' + matches.length + ' 项';
       node('clear').hidden = !s.query;
       const resetInline = node('reset-filters');
-      if (resetInline) resetInline.hidden = !(s.query || s.village || s.category || s.th);
+      if (resetInline) resetInline.hidden = !(s.query || s.village || s.category || s.th || s.sort !== 'id-desc');
       if (!matches.length) {
         visibleOrdered = [];
         resultBox.innerHTML = '<div class="cc-look-empty"><p>未找到匹配条目，可调整关键词或筛选条件。</p>' +
@@ -850,8 +850,8 @@
         } else {
           const { prev, next } = getDetailNeighbors(entity);
           detailNav.innerHTML =
-            (prev ? '<button type="button" class="cw-step-btn" data-step-entity="' + escape(prev.id) + '" title="上一项：' + escape(prev.name) + ' (←)">' + prevChevronSVG + '<span>' + escape(prev.name) + '</span></button>' : '') +
-            (next ? '<button type="button" class="cw-step-btn" data-step-entity="' + escape(next.id) + '" title="下一项：' + escape(next.name) + ' (→)"><span>' + escape(next.name) + '</span>' + nextChevronSVG + '</button>' : '') +
+            (prev ? '<button type="button" class="cw-step-btn" data-step-entity="' + escape(prev.id) + '" aria-label="上一项，' + escape(prev.name) + '" title="上一项：' + escape(prev.name) + ' (←)">' + prevChevronSVG + '<span class="cw-peer-name">' + escape(prev.name) + '</span><span class="cw-peer-short">上一项</span></button>' : '') +
+            (next ? '<button type="button" class="cw-step-btn" data-step-entity="' + escape(next.id) + '" aria-label="下一项，' + escape(next.name) + '" title="下一项：' + escape(next.name) + ' (→)"><span class="cw-peer-short">下一项</span><span class="cw-peer-name">' + escape(next.name) + '</span>' + nextChevronSVG + '</button>' : '') +
             '<button type="button" class="cw-step-btn is-copy" data-wiki="copy-link">复制链接</button>';
         }
       }
@@ -994,7 +994,7 @@
           '<div class="cw-range-fields">' +
             (modules.length ? '<label><span>试算模块</span><select data-wiki="module">' +
               option('', '全部模块合计', s.moduleId) + modules.map(part => option(part.id, moduleLabel(entity, part), s.moduleId)).join('') + '</select></label>' : '') +
-            '<label><span>当前等级</span><select data-wiki="from">' + option(0, s.charge ? '未充能' : '未解锁 (0)', s.from) +
+            '<label><span>当前等级</span><select data-wiki="from">' + option(0, s.charge ? '未充能' : '未解锁', s.from) +
               levelIds.slice(0, -1).map(n => option(n, 'Lv.' + n, s.from)).join('') + '</select></label>' +
             '<span class="cw-range-arrow" aria-hidden="true">→</span>' +
             '<label><span>目标等级</span><select data-wiki="to">' + destinations.map(n => option(n, 'Lv.' + n, s.to)).join('') + '</select></label>' +
@@ -1078,10 +1078,10 @@
       const levelGallery = levelStages.length >= 2
         ? '<section class="cw-lv-gallery" aria-label="各等级建筑外观演变">' +
             '<div class="cw-lv-gallery-head">' +
-              '<h4>各等级外观 <small>(' + levelStages.length + ' 阶造型 · 点击任意等级切换顶部预览)</small></h4>' +
+              '<h4>各等级外观 <small>· ' + levelStages.length + ' 种造型</small></h4>' +
               (activePreviewLevel != null ? '<span class="cw-lv-gallery-cur">当前预览 <b>Lv.' + escape(activePreviewLevel) + '</b></span>' : '') +
             '</div>' +
-            '<div class="cw-lv-strip">' +
+            '<div class="cw-lv-strip" role="group" aria-label="选择等级预览外观，可用左右方向键切换">' +
               levelStages.map(st => {
                 const label = st.from === st.to ? 'Lv.' + st.from : 'Lv.' + st.from + '–' + st.to;
                 const isCur = activePreviewLevel != null && activePreviewLevel >= st.from && activePreviewLevel <= st.to;
@@ -1237,6 +1237,14 @@
           '<th>升至</th><th>解锁条件</th><th>工时</th><th>费用</th>' +
           varyingStats.map(k => '<th class="cw-stat-th" title="' + escape(title(stats, k)) + '">' + escape(shortStatLabel(k)) + '</th>').join('') +
         '</tr></thead><tbody>' + resourceTable + '</tbody></table></div>';
+      const activeTile = detailBody.querySelector?.('.cw-lv-tile.is-active');
+      if (activeTile?.parentElement) {
+        const strip = activeTile.parentElement;
+        // 只滚动缩略图条，避免把页面从计算器或明细表拉回顶部。
+        const center = activeTile.getBoundingClientRect().left - strip.getBoundingClientRect().left +
+          (activeTile.offsetWidth - strip.clientWidth) / 2;
+        strip.scrollLeft += center;
+      }
     }
 
     container.addEventListener('input', e => {
@@ -1300,6 +1308,9 @@
         s.village = '';
         s.category = '';
         s.th = '';
+        s.sort = 'id-desc';
+        node('sort').value = s.sort;
+        globalThis.COCSelect?.sync?.(node('sort'));
         node('search').value = '';
         container.querySelectorAll('button[data-village]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.village === '')));
         configureHallSelect();
@@ -1366,8 +1377,6 @@
       if (cBtn) {
         s.category = cBtn.dataset.cat;
         paintMatches();
-        const headingTop = node('category-title').getBoundingClientRect().top;
-        if (headingTop < 12) window.scrollTo({ top: window.scrollY + headingTop - 12, behavior: 'instant' });
         return;
       }
       const prevBtn = e.target.closest('[data-preview-level]');
@@ -1376,6 +1385,7 @@
         if (Number.isFinite(lv) && lv > 0) {
           s.previewLevel = lv;
           paintDetail();
+          detailBody.querySelector?.('.cw-lv-tile.is-active')?.focus({ preventScroll: true });
         }
         return;
       }
@@ -1439,6 +1449,14 @@
       const tag = event.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
       if (document.querySelector?.('dialog[open]')) return;
+      if (event.target?.closest?.('[role="combobox"], [role="listbox"], .cw-table-scroll')) return;
+      const tile = event.target?.closest?.('[data-preview-level]');
+      if (tile) {
+        event.preventDefault();
+        const peer = event.key === 'ArrowLeft' ? tile.previousElementSibling : tile.nextElementSibling;
+        peer?.click();
+        return;
+      }
       const { prev, next } = getDetailNeighbors(s.entity);
       const target = event.key === 'ArrowLeft' ? prev : next;
       if (target) {

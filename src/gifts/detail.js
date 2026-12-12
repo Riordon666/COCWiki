@@ -438,12 +438,12 @@
       '<div class="cmp-verdict">' + icon('trophy', 18) + '<span>' + verdict + '</span></div>' +
       '<div class="cmp-cards">' +
         '<div class="cmp-card' + (winner === a ? ' is-win' : '') + '">' +
-          '<small>' + escape(a.pkg.category) + ' · ' + a.pkg.priceCoupons + '点券</small>' +
+          '<small>' + escape(a.pkg.name || a.pkg.category) + '<em>' + a.pkg.priceCoupons + ' 点券</em></small>' +
           '<b class="dt-num t-' + tierFor(a[mode]).id + '">' + scoreText(a[mode]) + '</b>' +
           '<span>' + escape(optText(a)) + '</span>' +
         '</div>' +
         '<div class="cmp-card' + (winner === b ? ' is-win' : '') + '">' +
-          '<small>' + escape(b.pkg.category) + ' · ' + b.pkg.priceCoupons + '点券</small>' +
+          '<small>' + escape(b.pkg.name || b.pkg.category) + '<em>' + b.pkg.priceCoupons + ' 点券</em></small>' +
           '<b class="dt-num t-' + tierFor(b[mode]).id + '">' + scoreText(b[mode]) + '</b>' +
           '<span>' + escape(optText(b)) + '</span>' +
         '</div>' +

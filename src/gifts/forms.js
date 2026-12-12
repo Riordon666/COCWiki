@@ -86,6 +86,7 @@
   function labelFor(items) {
     const parts = items.map(it=>{
       if (Object.hasOwn(watchNames,it.type)) return durationText(it.minutes) + watchNames[it.type];
+      if (it.type==='skin') return (it.name || '皮肤') + (it.quantity>1?' ×'+it.quantity:'');
       if (Object.hasOwn(potions,it.type)) return it.type==='resourcePotion'?'':it.quantity + '瓶' + potions[it.type];
       if (Object.hasOwn(books,it.type)) return it.quantity + '本' + (it.type==='unknownBook'?'魔法书（类型待确认）':books[it.type]);
       return '';
@@ -158,6 +159,8 @@
         const base = [...primaryFields,...potionFields].find(f=>f[0]===path)[5];
         slider.max=Math.max(base,value);
         if (slider!==editingInput) slider.value=value;
+        const fraction=(slider.valueAsNumber-slider.min)/(slider.max-slider.min);
+        slider.style.setProperty('--filled', (100*fraction)+'%');
       }
       row.classList.toggle('cf-changed',value!==getSetting(defaults(),path));
       find(row,'button').disabled=value===getSetting(defaults(),path);
@@ -182,24 +185,53 @@
       <p class="cf-error" data-cf-error aria-live="polite" hidden></p>
       <div class="cf-resetbar"><button type="button" data-restore>恢复全部默认估值</button><button type="button" data-cancel-restore hidden>取消</button></div></div>`;
     const root = find(container,'.cf-settings');
+    const error=find(root,'[data-cf-error]');
+    error.id='cf-setting-error';
+    function clearIssue() {
+      for (const el of all(root,'[aria-invalid="true"]')) {
+        el.removeAttribute('aria-invalid');
+        el.removeAttribute('aria-describedby');
+      }
+      error.hidden=true;
+      error.textContent='';
+    }
+    function showIssue(input,text) {
+      clearIssue();
+      if (input) {
+        input.closest('[data-setting]').append(error);
+        input.setAttribute('aria-invalid','true');
+        input.setAttribute('aria-describedby',error.id);
+      } else find(root,'.cf-resetbar').before(error);
+      error.textContent=text;
+      error.hidden=false;
+    }
     function persist(s,editingInput) {
-      const error=find(root,'[data-cf-error]');
       try {
         globalThis.COCEngine.validateSettings(s);
         if(app().saveSettings(s)===false) throw new Error('估值未能保存。');
-        error.hidden=true;
+        clearIssue();
         syncSettings(root,editingInput);
-      } catch(e) {error.hidden=false;error.textContent=e.message;}
+      } catch(e) {
+        if (editingInput?.type==='range') syncSettings(root);
+        showIssue(editingInput,e.message);
+      }
     }
     root.addEventListener('input',event=>{
       const input=event.target.closest('[data-role]'); if (!input) return;
-      const error=find(root,'[data-cf-error]');
       if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) {
-        error.textContent='请输入范围内的有效数值。'; error.hidden=false;return;
+        const limit = input.max ? input.min+' 至 '+input.max : '不小于 '+input.min;
+        showIssue(input, '请输入'+limit+' 的'+(input.step==='1'?'整数':'数值')+'。沿用上次估值。');
+        return;
       }
       const next=clone(app().state.settings);
       setSetting(next,input.closest('[data-setting]').dataset.setting,input.valueAsNumber);
       persist(next,input);
+    });
+    root.addEventListener('focusout',event=>{
+      const input=event.target.closest('[data-role][aria-invalid="true"]');
+      if (!input) return;
+      input.value=getSetting(app().state.settings,input.closest('[data-setting]').dataset.setting);
+      clearIssue();
     });
     let timer;
     const restore=find(root,'[data-restore]'), cancel=find(root,'[data-cancel-restore]');
@@ -248,7 +280,7 @@
   const title=trial?'礼包临时试算':existing?'编辑礼包':'新增礼包';
   dialog.innerHTML=`<form class="cf-form" novalidate>
     <header class="cf-editor-head"><h2 id="cf-editor-heading">${title}</h2><button type="button" class="cf-close" data-action="close" aria-label="关闭礼包编辑"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></button></header>
-    <div class="cf-preview"><div><small>综合评分预估</small><strong data-preview="combinedScore">—</strong></div><div><small>纯加速评分预估</small><strong data-preview="speedScore">—</strong></div><div><small>${trial?(app().mode==='speedScore'?'纯加速预计排名':'综合预计排名'):'预计最佳排名'}</small><strong data-preview="rank">—</strong></div></div>
+    <div class="cf-preview"><div><small>综合预估</small><strong data-preview="combinedScore">—</strong></div><div><small>纯加速预估</small><strong data-preview="speedScore">—</strong></div><div><small>${trial?(app().mode==='speedScore'?'纯加速排名':'综合排名'):'预计最佳排名'}</small><strong data-preview="rank">—</strong></div></div>
     <div class="cf-editor-scroll"><section class="cf-section"><h3>${trial?'试算价格':'基础信息'}</h3><div data-identity>
       <label>礼包名称<input data-pkg="name" autocomplete="off" required value="${html(draft.name ?? draft.category)}"></label>
       <fieldset class="cf-category"><legend>所属类别</legend>${categories.map(cat=>`<label><input type="radio" name="cf-cat" value="${cat}" ${cat===draft.category?'checked':''}><span style="--dot:${categoryColors[cat]}">${cat.replace('礼包','')}</span></label>`).join('')}</fieldset>
@@ -473,7 +505,14 @@
     const bounds=dialog.getBoundingClientRect();
     if (event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom) dialog.close();
   });
-  dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus({preventScroll:true});},{once:true});
+  dialog.addEventListener('close',()=>{
+    dialog.remove();
+    const back = opener?.isConnected && opener !== document.body ? opener :
+      document.querySelector('#detail-body:not([hidden]) [data-dt-edit]') || document.querySelector('.rank-row.selected');
+    if (!back) return;
+    back.focus({preventScroll:true});
+    if (back !== opener) back.scrollIntoView({block:'nearest',behavior:'instant'});
+  },{once:true});
   paintOptions();preview();dialog.showModal();field(trial?'priceCoupons':'name').focus({preventScroll:true});
 }
   globalThis.COCForms = {renderSettings,openEditor,openTrial:() => openEditor(null,true)};

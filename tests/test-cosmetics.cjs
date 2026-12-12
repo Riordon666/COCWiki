@@ -137,12 +137,14 @@ test('默认按推出时间新→旧排列，两个方向统一按日期排序�
   assert.match(results.innerHTML, />2026-11-09</);
   assert.doesNotMatch(results.innerHTML, /发行待核|发行日期待核/);
   const sort = controls.get('[data-sort]');
+  const reset = controls.get('[data-reset-inline]');
   for (const [direction, first, second, third, fourth] of [
     ['time-desc', 'late', 'midRec', 'early', 'oldest'],
     ['time-asc', 'oldest', 'early', 'midRec', 'late']
   ]) {
     sort.value = direction;
     sort.dispatchEvent(new Event('change'));
+    assert.equal(reset.hidden, direction === 'time-desc');
     const cards = Array.from(results.innerHTML.matchAll(/data-item="([^"]+)"/g), match => match[1]);
     assert.deepEqual(cards, [first, second, third, fourth, 'undated']);
     assert.match(results.innerHTML, />2026-11-09</);
@@ -358,4 +360,24 @@ test('分享图只允许导出当前隐私设置对应的成图，重开时恢�
   assert.equal(save.href, expected);
   assert.equal(dialog.querySelector('[data-share-img]').src, expected);
   assert.equal(copy.disabled, false);
+});
+
+test('选中场景子分类时保留主分类位置，重置后清除两级选中状态', () => {
+  const { controls } = mountGallery({ items: items.filter(item => /场景/.test(item.category)) });
+  const nav = controls.get('[data-nav]'), subnav = controls.get('[data-subnav]');
+  const reset = controls.get('[data-reset-inline]');
+  controls.get('[data-search]').focus = () => {};
+  subnav.querySelector = () => null;
+  const event = new Event('click');
+  Object.defineProperty(event, 'target', {
+    value: { closest: () => ({ dataset: { category: '场景', group: '家乡场景' } }) }
+  });
+  subnav.dispatchEvent(event);
+  assert.match(nav.innerHTML, /data-current-branch data-category="场景"/);
+  assert.match(subnav.innerHTML, /data-group="家乡场景" aria-pressed="true"/);
+  assert.equal(reset.hidden, false);
+  reset.dispatchEvent(new Event('click'));
+  assert.equal(subnav.hidden, true);
+  assert.equal(reset.hidden, true);
+  assert.doesNotMatch(nav.innerHTML, /data-current-branch/);
 });

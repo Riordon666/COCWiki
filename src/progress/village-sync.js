@@ -36,8 +36,8 @@
     catch { fallback.set(record.code, record); return false; }
   }
   function forget(code) {
-    try { localStorage.removeItem(prefix + code); fallback.delete(code); }
-    catch { fallback.set(code, null); }
+    try { localStorage.removeItem(prefix + code); fallback.delete(code); return true; }
+    catch { fallback.set(code, null); return false; }
   }
   function linkFor(code) {
     const url = new URL(location.pathname, location.origin);
@@ -69,6 +69,7 @@
     const pick = selector => root.querySelector(selector);
     const share = pick('[data-do="sync-create"]'), openRead = pick('[data-do="sync-read"]');
     const shortcuts = pick('[data-do="sync-saved"]'), banner = pick('#pv-sync-preview');
+    const manage = pick('[data-do="sync-manage"]'), syncState = pick('#pv-sync-state');
     const dialog = document.createElement('dialog');
     dialog.className = 'vs-dialog';
     dialog.setAttribute('aria-labelledby', 'vs-title');
@@ -80,9 +81,20 @@
     const body = dialog.querySelector('.vs-body'), status = dialog.querySelector('.vs-status');
     const text = (msg, error = false) => { status.textContent = msg; status.classList.toggle('is-error', error); };
     let pane = '', view = null, timer = 0, requestId = 0, scene = 0, route = '';
+    const pairedFor = (tag, list = records()) => list.filter(r => r.paired && !r.expiresAt && r.tag === tag);
     function updateButtons() {
-      share.disabled = !opts.current();
-      shortcuts.hidden = !records().some(r => r.paired && !r.expiresAt);
+      const village = opts.current(), saved = records();
+      const paired = saved.filter(r => r.paired && !r.expiresAt);
+      const linked = village ? pairedFor(tagOf(village), paired).length : 0;
+      share.disabled = !village;
+      manage.hidden = !saved.length;
+      shortcuts.hidden = !paired.length;
+      syncState.hidden = !paired.length;
+      syncState.classList.remove('is-error');
+      const count = new Set(paired.map(r => r.tag)).size;
+      syncState.textContent = !paired.length ? '' : (linked && count === 1
+        ? '当前村庄已绑定 ' + linked + ' 个长期码，导入新快照会自动上传。'
+        : '本机有 ' + count + ' 个村庄已开启长期同步，导入匹配的村庄会自动上传。') + '可在「我的同步码」关闭。';
     }
     function detach() {
       requestId++; clearTimeout(timer); view = null; banner.hidden = true; banner.replaceChildren();
@@ -120,6 +132,19 @@
         tab.setAttribute('aria-pressed', String(tab.dataset.pane === which));
         tab.disabled = tab.dataset.pane === 'create' && !opts.current();
       }
+      if (location.protocol === 'file:' && which !== 'saved') {
+        const hint = document.createElement('p');
+        hint.className = 'vs-disclosure';
+        hint.textContent = '本地文件仅支持本机计算。';
+        const online = document.createElement('a');
+        online.href = 'https://coc.riordon.xyz/#progress';
+        online.textContent = '前往在线版使用跨设备同步';
+        online.rel = 'noreferrer noopener';
+        online.target = '_blank';
+        hint.append(online);
+        body.append(hint);
+        return;
+      }
       if (which === 'create') createForm();
       if (which === 'read') readForm();
       if (which === 'saved') savedList();
@@ -127,11 +152,14 @@
     for (const tab of dialog.querySelectorAll('[data-pane]')) tab.addEventListener('click', () => draw(tab.dataset.pane));
     share.addEventListener('click', () => open('create'));
     openRead.addEventListener('click', () => open('read'));
+    manage.addEventListener('click', () => open('saved'));
     shortcuts.addEventListener('click', () => {
       const all = records().filter(r => r.paired && !r.expiresAt);
       const mine = all.filter(r => r.tag === tagOf(opts.current()));
       const candidates = mine.length ? mine : all;
-      if (candidates.length === 1) load(candidates[0].code); else open('saved');
+      // 在另一个村庄中操作时，先让用户选择要取回的村庄。
+      if (candidates.length === 1 && (!opts.current() || mine.length)) load(candidates[0].code);
+      else open('saved');
     });
     window.addEventListener('storage', e => {
       if (!e.key || e.key.startsWith(prefix)) { updateButtons(); if (dialog.open && pane === 'saved') draw('saved'); }
@@ -177,8 +205,8 @@
       const explain = () => {
         const long = form.elements.keep.value === 'long';
         body.querySelector('.vs-disclosure').textContent = long
-          ? '同意将本村庄的完整游戏 JSON（含标签、升级和外观）保留在本站服务器，直到你撤销。本机今后导入同一村庄的新快照时会自动更新。长期码仅用于自己的设备。'
-          : '同意将本次完整游戏 JSON（含标签、升级和外观）上传到本站。持码人可查看这份快照，服务到期停止读取并清理文件。';
+          ? '完整村庄 JSON（含标签、升级和外观）会保存在本站服务器，直到你撤销。本机再次导入同一村庄时会自动上传。持有长期码或链接的人可以查看和更新进度，请只在自己的设备间使用。'
+          : '将本次完整村庄 JSON（含标签、升级和外观）上传到本站。拿到临时码或链接的人可只读查看。到期后自动清理，也可在「我的同步码」提前撤销。';
       };
       form.addEventListener('change', explain); explain();
       form.addEventListener('submit', async e => {
@@ -187,7 +215,7 @@
         const current = opts.current();
         if (current !== village) { draw('create'); text('当前村庄已变更，请重新确认。'); return; }
         if (duration === 'long') {
-          const linked = records().find(r => r.paired && r.tag === tagOf(village) && !r.expiresAt);
+          const [linked] = pairedFor(tagOf(village));
           if (linked) {
             const generation = scene;
             submit.disabled = true;
@@ -218,7 +246,7 @@
     }
     function readForm() {
       body.innerHTML = '<form><label class="vs-label" for="vs-input">分享码或本站进度链接</label>' +
-        '<input id="vs-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="500" required>' +
+        '<input id="vs-input" placeholder="输入 T / S 开头的码或粘贴链接" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="500" required>' +
         '<p>临时码可只读查看。长期码由你选择是否记在这台设备。</p><button type="submit" class="clash-btn">查看进度</button></form>';
       const form = body.querySelector('form'), input = body.querySelector('input');
       input.focus();
@@ -227,19 +255,30 @@
     function activate(village, info) {
       detach(); clearLink(); opts.use(village, info); updateButtons(); close();
     }
-    function preview(data, code) {
+    function preview(data, code, newerLocal = false) {
       const village = data.village, expiresAt = data.expiresAt;
       const deadline = expiresAt ? Date.now() + Math.max(0, expiresAt - data.serverNow) : 0;
-      opts.preview(village); view = { code, deadline }; banner.replaceChildren(); banner.hidden = false;
+      if (deadline && deadline <= Date.now()) throw new Error('临时分享已到期。');
+      // 新快照成功解析后才撤掉上一份临时预览的失效计时器。
+      opts.preview(village);
+      clearTimeout(timer);
+      view = { code, deadline }; banner.replaceChildren(); banner.hidden = false;
       const note = document.createElement('span');
       note.textContent = expiresAt ? '只读分享 · 到 ' + time(expiresAt) + ' 结束' : '长期进度预览 · 绑定后可在本机同步此村庄';
       const buttons = document.createElement('div'); buttons.className = 'vs-buttons';
       banner.append(note, buttons);
-      if (!expiresAt) buttons.append(button('记住并启用同步', () => {
-        const permitted = window.confirm('允许本机保存此长期码？以后在村庄页导入同一村庄的新快照时，会上传并替换服务器上的旧快照。');
+      if (newerLocal) note.textContent = '本机有较新的进度，当前只读预览服务器上的旧快照。';
+      if (!expiresAt && !newerLocal) buttons.append(button('记住并启用同步', () => {
+        const localAhead = globalThis.COCVillageStore?.hasNewerSnapshot(village);
+        const permitted = window.confirm((localAhead ? '本机快照更新，将保留本机进度。' : '') +
+          '允许本机保存此长期码？以后在村庄页导入同一村庄的新快照时，会上传并替换服务器上的旧快照。');
         if (!permitted) return;
         const existing = records().find(r => r.code === code);
         const durable = keep({ ...existing, code, tag: tagOf(village), expiresAt: 0, paired: true });
+        if (localAhead) {
+          leave(durable ? '已启用长期同步，已保留较新的本机进度。' : '仅本次会话启用同步，已保留较新的本机进度。');
+          return;
+        }
         activate(village, durable ? '长期码已记在本机。可随时点「同步进度」获取最新快照。' : '本次会话已绑定。浏览器限制了长期码的本机保存。');
       }, true));
       buttons.append(button('退出预览', () => leave('已退出跨设备预览。')));
@@ -250,15 +289,18 @@
       try { code = normalize(input); }
       catch (err) { if (fromDialog) text(err.message, true); else if (route) covered(err.message); else opts.notice(err.message, true); return; }
       const token = ++requestId, step = scene;
-      if (fromDialog) text('正在读取进度…'); else opts.notice('正在读取分享进度…');
+      if (fromDialog) text('正在读取进度…'); else if (!route) opts.notice('正在读取分享进度…');
       try {
         const data = await api({ action: 'read', code });
         if (token !== requestId || (fromDialog && (step !== scene || !dialog.open))) return;
-        if (fromDialog) clearLink();
-        clearTimeout(timer);
         const linked = !data.expiresAt && records().some(r => r.code === code && r.paired);
-        if (linked) activate(data.village, '已取回服务器最新的游戏快照。');
-        else { preview(data, code); close(); }
+        const newerLocal = linked && globalThis.COCVillageStore?.hasNewerSnapshot(data.village);
+        if (linked && !newerLocal) activate(data.village, '已取回服务器最新的游戏快照。');
+        else {
+          preview(data, code, newerLocal);
+          if (fromDialog) clearLink();
+          close();
+        }
       } catch (err) {
         if (token !== requestId || (fromDialog && step !== scene)) return;
         if (err.status === 404) forget(code);
@@ -279,8 +321,11 @@
         actions.append(button(r.expiresAt ? '查看' : '同步进度', () => load(r.code, true), !r.expiresAt));
         controls(r, actions);
         if (r.paired) actions.append(button('关闭本机同步', () => {
-          if (r.owner) keep({ ...r, paired: false }); else forget(r.code);
-          draw('saved'); updateButtons(); text('本机已停止自动上传。');
+          const durable = r.owner ? keep({ ...r, paired: false }) : forget(r.code);
+          const remaining = pairedFor(r.tag).length;
+          draw('saved'); updateButtons();
+          text((durable ? '本机已停止向此码自动上传。' : '仅当前页面关闭成功，刷新后请复查绑定。') +
+            (remaining ? '此村庄仍有 ' + remaining + ' 个长期码会自动上传。' : ''), !durable);
         }));
         if (r.owner) {
           const backup = button('备份管理凭证', () => copy(r.code + '/' + r.owner, backup));
@@ -308,15 +353,30 @@
       });
     }
     async function publish(village) {
-      const matches = records().filter(r => r.paired && !r.expiresAt && r.tag === tagOf(village));
+      const tag = tagOf(village);
+      const matches = pairedFor(tag);
+      if (!matches.length) return;
+      let error = '';
+      syncState.textContent = '本机计算完成，正在同步这份村庄快照…';
       for (const r of matches) {
+        // 等待上一个请求时，用户可能已在任一标签页解除其余绑定或切换村庄。
+        if (opts.current() !== village) return;
+        if (!pairedFor(tag).some(active => active.code === r.code)) continue;
         try { await api({ action: 'update', code: r.code, consent: true, village }); }
         catch (err) {
           if (err.status === 404) forget(r.code);
-          if (opts.current() === village) opts.notice('本机已载入，长期同步未完成。' + err.message, true);
+          error = '本机已载入，长期同步未完成。' + err.message;
         }
       }
+      if (opts.current() !== village) return;
       updateButtons();
+      if (error) {
+        syncState.hidden = false;
+        syncState.classList.add('is-error');
+        syncState.textContent = error;
+      } else if (pairedFor(tag).some(r => matches.some(m => m.code === r.code))) {
+        syncState.textContent = '本次导入已同步。' + syncState.textContent;
+      }
     }
     routeToShare = (input, leaving) => {
       if (!leaving && route === input) return;

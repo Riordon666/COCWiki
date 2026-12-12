@@ -535,12 +535,16 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   assert.equal(bodyClasses.size, 0);
   assert.equal(sandbox.location.hash, '#gifts');
 
+  let focus = '';
+  search.focus = () => { focus = 'search'; };
+  listNode.querySelector = () => ({ isConnected: true, focus() { focus = 'offscreen-card'; } });
   openDeepLink('upcoming-fourth-ore');
   const cancel = new Event('cancel', { cancelable: true });
   modal.dispatchEvent(cancel);
   assert.equal(cancel.defaultPrevented, true);
   assert.equal(modal.open, false);
   assert.equal(sandbox.location.hash, '#wiki/upcoming');
+  assert.equal(focus, 'search');
 });
 
 test('历期精工防御独立分片收录全部 5 期 15 座（每期 3 座为一套），且不污染常驻目录与村庄进度', () => {

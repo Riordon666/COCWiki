@@ -52,7 +52,7 @@
     const { trigger, labelEl } = entry;
     const opt = getSelectedOption(select);
     const text = opt ? opt.textContent.trim() : '';
-    labelEl.textContent = text || '请选择';
+    labelEl.textContent = opt?.dataset.caption || text || '请选择';
     trigger.title = text;
     const isDisabled = select.disabled || !select.options.length;
     trigger.disabled = isDisabled;

@@ -4,8 +4,9 @@
    1. Balanced Stage Clearance for Fixed Side Wings on Wide Screens
    ========================================================================== */
 @media (min-width: 1500px) {
+  :root { --stage-width: 1720px; }
   .wrap {
-    max-width: 1500px;
+    max-width: var(--stage-width);
     padding-inline: 118px;
   }
 }
@@ -41,7 +42,7 @@
 .coc-dock-wrap {
   position: fixed;
   top: 50%;
-  left: max(12px, calc(50% - 740px));
+  left: max(12px, calc((100% - var(--stage-width, 1500px)) / 2 + 10px));
   transform: translateY(-50%);
   z-index: 55;
   pointer-events: none;
@@ -298,7 +299,7 @@
 .coc-wing-right {
   position: fixed;
   top: 50%;
-  right: max(12px, calc(50% - 740px));
+  right: max(12px, calc((100% - var(--stage-width, 1500px)) / 2 + 10px));
   transform: translateY(-50%);
   z-index: 50;
   pointer-events: none;
@@ -416,49 +417,33 @@
   background: linear-gradient(180deg, rgba(251, 191, 36, .2) 0%, rgba(168, 97, 12, .22) 100%);
 }
 
-/* Floating Back-to-Top FAB on <1500px viewports where right tactical wing is hidden */
-.coc-scroll-fab {
-  position: fixed;
-  right: 16px;
-  bottom: 92px;
-  z-index: 48;
-  display: inline-grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  color: #fde68a;
-  background: linear-gradient(180deg, #273850 0%, #162132 100%);
-  border: 2px solid #dfa025;
-  box-shadow: 0 3px 0 #5b3305, 0 10px 24px rgba(15, 23, 42, .34);
-  opacity: 0;
-  transform: translateY(12px) scale(.92);
-  pointer-events: none;
-  transition: opacity .18s ease, transform .18s cubic-bezier(.22, 1.2, .36, 1), background .15s;
+/* 回顶与导航共用位置，避免盖住数据和表格。 */
+.coc-dock-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 42px;
+  padding: 5px;
+  color: #ffe09a;
+  background: #0c172656;
+  border: 1px solid #ffd67854;
+  border-radius: 11px;
+  font-size: .8125rem;
+  font-weight: 700;
+  transition: color .15s, background .15s;
 }
-.coc-scroll-fab.is-visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
-}
-.coc-scroll-fab:hover {
-  background: linear-gradient(180deg, #324867 0%, #1d2c42 100%);
-  transform: translateY(-2px);
-}
+.coc-dock-top:not(:disabled):hover { background: #384962; color: white; }
+.coc-dock-top:disabled { cursor: default; color: #a4b2c2; border-color: #ffffff1c; }
 @media (min-width: 1500px) {
-  .coc-scroll-fab { display: none; }
+  .coc-dock-top { display: none; }
 }
-@media (min-width: 1240px) and (max-width: 1499px) {
-  .coc-scroll-fab { bottom: 24px; right: 20px; }
+@media (min-width: 1240px) and (max-height: 550px) {
+  .coc-dock-top { display: none; }
 }
-@media (max-width: 767px) {
-  .coc-scroll-fab {
-    right: 12px;
-    bottom: calc(96px + env(safe-area-inset-bottom));
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
-  }
+@media (max-width: 1239px) {
+  html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  .coc-dock-top { flex-direction: column; width: 46px; height: 50px; gap: 2px; }
 }
 
 @media (max-width: 1499px) {
@@ -807,18 +792,15 @@ select.coc-native-select {
 }
 
 @media (max-width: 1239px) {
-  .main-wrap,
-  .feature-page {
-    padding-bottom: 112px;
-  }
-  .site-disclaimer { padding-bottom: 112px; }
+  .wiki-page { --dock-clearance: 92px; }
+  .main-wrap { padding-bottom: 32px; }
+  .site-disclaimer { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
   #toast { bottom: 96px; z-index: 85; }
 }
 @media (min-width: 1024px) and (max-width: 1239px) {
   .mast-inner { gap: 8px 12px; padding-block: 8px; min-height: 64px; }
   .mast-versions { padding: 4px 10px; font-size: .8125rem; }
-  .side { top: 56px; }
-  .side-scroll { max-height: calc(100dvh - 186px); }
+  #gifts-page { --dock-clearance: 92px; }
 }
 @media (max-width: 1023px) {
   .side.open { z-index: 75; }
@@ -847,24 +829,54 @@ select.coc-native-select {
   .mast-inner { gap: 10px; }
   .mast-actions { gap: 5px; }
   #trial.trial-btn { padding-inline: 10px; }
-  #gifts-page .ribbon { flex-wrap: wrap; row-gap: 8px; }
+  #gifts-page .ribbon { flex-wrap: wrap; gap: 8px; }
+  .ribbon-main { gap: 8px; }
+  .filters { gap: 5px; }
+  .filters button { padding-inline: 7px; gap: 4px; }
+  .views button { padding-inline: 8px; }
+}
+@media (min-width: 1024px) and (max-width: 1100px) {
+  .ribbon .views i, .ribbon .trial-prefix { display: none; }
+  .score-switch button { min-width: 100px; padding-inline: 6px; }
+}
+@media (min-width: 768px) and (max-width: 1359px) {
+  .mast-inner { min-height: 70px; padding-block: 9px; gap: 8px; }
+  .mast-versions { flex-shrink: 0; padding: 4px 10px; }
+  #client-version-label { display: none; }
+  #client-version-pair { display: grid; font-size: 0; }
+  #client-version-pair > span { font-size: .8125rem; line-height: 1.55; }
+}
+@media (min-width: 768px) and (max-width: 1149px) {
+  #summary > span:last-child { display: none; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mast-actions .storage-state:not(.failed), #summary > span:nth-child(2) { display: none; }
+  .mast-actions { gap: 6px; }
+  .mast-actions .ghost-btn { padding-inline: 9px; }
+  .mast-actions .clash-btn { padding-inline: 12px; }
+}
+@media (min-width: 768px) and (max-width: 859px) {
+  .mast-actions .ghost-btn i { display: none; }
+  .mast-versions { padding-inline: 7px; }
+  .mast .brand { gap: 8px; }
+  .mast .brand-title-row h1 { font-size: 1.1875rem; }
+  #module-summary { font-size: .8125rem; }
 }
 
 @media (max-width: 767px) {
-  .mast .mast-inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .mast-versions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
-    padding: 0;
-    border: 0;
-  }
-  .mast .mast-actions { margin: 0; }
+  .mast .mast-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px 4px; }
+  .mast .brand { gap: 8px; }
+  .mast .mast-actions, .mast .site-pass { grid-column: 1 / -1; margin: 0; }
+  .mast .brand-group, .mast .mast-versions { grid-row: 1; }
+  .mast .mast-versions { grid-column: 2; padding: 0; border: 0; }
+  #client-version-label, #module-summary, #summary > span:nth-child(even) { display: none; }
+  #summary { gap: 4px; font-size: .8125rem; }
+  #summary > span + span::before { margin-right: 4px; }
+  #client-version-pair { display: grid; text-align: right; font-size: 0; }
+  #client-version-pair > span { font-size: .8125rem; line-height: 1.55; }
   .site-disclaimer {
     font-size: .78rem;
-    padding-right: 48px;
-    padding-bottom: calc(136px + env(safe-area-inset-bottom));
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
   }
   .site-pass-pills button { min-height: 36px; height: 36px; }
   .pv-account-pick .coc-dd-trigger { flex: 1 1 180px; }
@@ -877,13 +889,14 @@ select.coc-native-select {
   }
   .coc-dock {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
     width: 100%;
-    gap: 6px;
+    gap: 5px;
     padding: 5px 6px;
     border-radius: 18px;
   }
   .coc-dock-sep { display: none; }
+  .coc-dock-top { width: 100%; }
   .coc-dock a {
     min-width: 0;
     height: 52px;
@@ -905,15 +918,19 @@ select.coc-native-select {
   .coc-dock-pip { top: -10px; right: 4px; font-size: .75rem; padding: 0 6px; }
   #toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
-@media (max-width: 430px) {
-  #gifts-page .ribbon { align-items: stretch; }
+@media (max-width: 359px) {
+  .mast .brand { gap: 5px; }
+  .mast .brand img { width: 25px; height: 31px; }
+  .mast .brand-title-row h1 { font-size: 1rem; }
+  #client-version-pair > span { font-size: .75rem; }
 }
 
 /* ==========================================================================
    7. Wiki Dual-Library Switcher & Global Clash Gold Pass Selector
    ========================================================================== */
 .wiki-library-nav {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   gap: 5px;
   padding: 4px;
@@ -928,9 +945,10 @@ select.coc-native-select {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  padding: 4px 15px 4px 7px;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 9px;
   border: 1.5px solid transparent;
   border-radius: 10px;
   color: #534736;
@@ -962,8 +980,8 @@ select.coc-native-select {
   line-height: 1.2;
   gap: 1px;
 }
-.wiki-lib-text strong { font-size: .96875rem; font-weight: 800; }
-.wiki-lib-text small { font-size: .75rem; font-weight: 600; color: #675a47; }
+.wiki-lib-text strong { font-size: 1.0625rem; font-weight: 800; line-height: 1.35; }
+.wiki-lib-text small { font-size: .8125rem; font-weight: 600; color: #675a47; }
 .wiki-library-nav > a:hover:not([aria-current="page"]) {
   background: rgba(255, 253, 248, .82);
   border-color: #d9971d;
@@ -987,11 +1005,11 @@ select.coc-native-select {
 .wiki-library-nav > a:focus:not(:focus-visible) { outline: none; }
 
 @media (max-width: 767px) {
-  .wiki-library-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 6px; padding: 5px; }
-  .wiki-library-nav > a { padding: 6px 8px; gap: 7px; justify-content: center; background: rgba(255, 253, 248, .66); border-color: rgba(205, 187, 154, .7); }
+  .wiki-library-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 4px; padding: 4px; }
+  .wiki-library-nav > a { flex-direction: column; padding: 5px 0; gap: 3px; justify-content: center; background: rgba(255, 253, 248, .66); border-color: rgba(205, 187, 154, .7); }
   .wiki-lib-ico { width: 26px; height: 26px; }
   .wiki-lib-ico img { width: 20px; height: 20px; }
-  .wiki-lib-text strong { font-size: .84rem; }
+  .wiki-lib-text strong { font-size: .875rem; }
   .wiki-lib-text small { display: none; }
 }
 
@@ -1062,4 +1080,38 @@ select.coc-native-select {
   .site-pass { width: 100%; justify-content: space-between; padding: 5px 6px 5px 10px; }
   .site-pass-pills { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 240px; }
   .site-pass-pills button { min-width: 0; height: 32px; padding: 0 4px; }
+}
+
+/* 手机上横屏时把图标和导航文字并排，给表格及弹窗留出高度。 */
+@media (min-width: 541px) and (max-width: 1239px) and (max-height: 540px) {
+  html { scroll-padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .coc-dock-wrap { width: min(430px, 92vw); bottom: max(6px, env(safe-area-inset-bottom)); }
+  .coc-dock {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 68px;
+    padding: 4px 6px;
+    border-radius: 15px;
+  }
+  .coc-dock a, .coc-dock-top {
+    width: auto;
+    min-width: 0;
+    height: 40px;
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    padding: 2px;
+    border-radius: 10px;
+  }
+  .coc-dock-copy small, .coc-dock-sep { display: none; }
+  .coc-dock-art, .coc-dock-art img { margin: 0; width: 28px; height: 28px; }
+  .coc-dock-pip { right: -2px; top: -8px; font-size: .6875rem; padding: 0 4px; }
+  .coc-dock a[aria-current="page"] { transform: translateY(-2px); }
+  .wiki-page, #gifts-page { --dock-clearance: 70px; }
+}
+@media (min-width: 1240px) and (max-height: 450px) {
+  .coc-dock-crest, .coc-wing-crest { display: none; }
+  .coc-dock a { height: clamp(76px, 23dvh, 92px); }
+  .coc-wing-btn { height: clamp(50px, 18dvh, 70px); }
+  .coc-dock-copy small { display: none; }
 }

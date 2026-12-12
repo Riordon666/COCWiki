@@ -65,6 +65,8 @@ test('迁移旧版 latest 时只保留一次临时预览，旧副本不会在刷
   db.setItem(latest, JSON.stringify(old));
   const a = newTab(db);
   assert.equal(a.store.get().timestamp, 12);
+  assert.equal(a.store.hasNewerSnapshot(saved), true);
+  assert.equal(a.store.hasNewerSnapshot(old), false);
   assert.equal(db.getItem(latest), null);
   assert.equal(a.store.get().timestamp, 12);
   assert.equal(newTab(db).store.get(), null);
@@ -72,6 +74,9 @@ test('迁移旧版 latest 时只保留一次临时预览，旧副本不会在刷
   db.setItem(key('#OLD'), JSON.stringify(saved));
   const b = newTab(db);
   assert.equal(b.store.get().timestamp, 11);
+  assert.equal(b.store.hasNewerSnapshot(old), false);
+  assert.equal(b.store.hasNewerSnapshot({ tag: '#old', timestamp: 10 }), true);
+  assert.equal(b.store.hasNewerSnapshot({ tag: '#OTHER', timestamp: 10 }), false);
   assert.equal(db.getItem(latest), key('#OLD'));
   b.store.forget(key('#OLD'));
   assert.equal(b.store.get(), null);
@@ -123,7 +128,7 @@ test('本机限制持久化时可预览与清除，保存错误会明确返回',
   assert.equal(tab.store.get(), null);
 });
 
-test('进度示例与个人礼包用书建议隔离，空账号保持无建议，个人草稿仍可使用', () => {
+function mountProgress() {
   const storage = testStorage();
   const controls = new Map();
   const root = new EventTarget();
@@ -156,6 +161,11 @@ test('进度示例与个人礼包用书建议隔离，空账号保持无建议�
     root.querySelector('[data-do="' + action + '"]').dispatchEvent(new Event('click'));
   }
   const advice = () => ({ ...ctx.COCVillage.getBookAdvice() });
+  return { root, ctx, click, storage, advice };
+}
+
+test('进度示例与个人礼包用书建议隔离，空账号保持无建议，个人草稿仍可使用', () => {
+  const { root, ctx, click, storage, advice } = mountProgress();
   click('demo');
   assert.match(root.querySelector('#pv-title').textContent, /19 本/);
   assert.deepEqual(advice(), {});
@@ -174,6 +184,52 @@ test('进度示例与个人礼包用书建议隔离，空账号保持无建议�
   click('demo');
   assert.match(root.querySelector('#pv-title').textContent, /19 本/);
   assert.equal(ctx.COCVillageStore.get().tag, personal.tag);
+  root.querySelector('#pv-target').value = 'max';
+  root.querySelector('#pv-builders').value = '2';
+  root.querySelector('#pv-helpers').checked = true;
+  assert.deepEqual(advice(), expected);
+  click('exit-demo');
+  assert.equal(root.dataset.villageKind, 'personal');
+  assert.equal(root.querySelector('#pv-target').value, 'current');
+  assert.equal(root.querySelector('#pv-builders').value, '6');
+  assert.ok(!root.querySelector('#pv-helpers').checked);
   assert.deepEqual(advice(), expected);
   assert.equal(storage.length, 0);
+});
+
+test('文件能读但内容无效时说明错误，保留上一次结果，不把文件正文放进输入框', async () => {
+  const { root, ctx, click, storage } = mountProgress();
+  const file = root.querySelector('#pv-file');
+  const message = root.querySelector('#pv-message');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  file.files = [{ text: async () => source }];
+  for (const preview of [false, true]) {
+    if (preview) click('demo');
+    file.dispatchEvent(new Event('change'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(message.textContent, /文件内容无法导入/);
+    assert.equal(root.dataset.villageKind, preview ? 'demo' : 'empty');
+    if (preview) assert.match(message.textContent, /仍为示例村庄/);
+    assert.equal(root.querySelector('#pv-json').value, '');
+  }
+  click('exit-demo');
+  assert.equal(root.dataset.villageKind, 'empty');
+  assert.equal(root.querySelector('#pv-results').hidden, true);
+  assert.equal(ctx.COCVillageStore.get(), null);
+  assert.equal(storage.length, 0);
+});
+
+test('较迟返回的文件读取不能覆盖新打开的村庄结果和提示', async () => {
+  const { root, click } = mountProgress();
+  const file = root.querySelector('#pv-file');
+  let finish;
+  file.files = [{ text: () => new Promise(resolve => { finish = resolve; }) }];
+  file.dispatchEvent(new Event('change'));
+  click('demo');
+  const notice = root.querySelector('#pv-message').textContent;
+  finish('内容无效');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(root.dataset.villageKind, 'demo');
+  assert.equal(root.querySelector('#pv-message').textContent, notice);
+  assert.equal(root.querySelector('#pv-json').value, '');
 });

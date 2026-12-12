@@ -313,14 +313,17 @@
     const draft = state.pasteOpen ? (state.ownBar.querySelector?.("[data-own-textarea]")?.value || "") : "";
     if (!state.owned.active) {
       if (state.ownBar.dataset) state.ownBar.dataset.active = "false";
+      const expanded = state.importExpanded || state.pasteOpen || state.ownStatusError;
       state.ownBar.innerHTML =
-        '<div class="cc-own-bar-inner">'
+        '<button class="cc-own-expand" type="button" data-own-expand aria-controls="cc-own-import" aria-expanded="' + Boolean(expanded) + '">'
+        + clipIconSVG + '<strong>点亮我的外观</strong><span>导入村庄</span></button>'
+        + '<div id="cc-own-import"><div class="cc-own-bar-inner">'
         + '<div class="cc-own-copy">'
-        + '<strong>✨ 一键点亮我的已拥有外观</strong>'
-        + '<span>导入游戏村庄导出 JSON，自动点亮皮肤、场景、村庄装饰与表情（纯本机解析）</span>'
+        + '<strong>点亮我的外观</strong>'
+        + '<span>导入村庄 JSON，在本机标记已拥有的外观。</span>'
         + '</div>'
         + '<div class="cc-own-actions">'
-        + '<button type="button" class="cc-own-btn is-primary" data-own-clipboard>' + clipIconSVG + '<span>一键从剪贴板导入</span></button>'
+        + '<button type="button" class="cc-own-btn is-primary" data-own-clipboard>' + clipIconSVG + '<span>从剪贴板导入</span></button>'
         + '<button type="button" class="cc-own-btn" data-own-paste-toggle>手动粘贴</button>'
         + '</div></div>'
         + '<div class="cc-own-paste-box" data-own-paste-box' + (state.pasteOpen ? "" : " hidden") + '>'
@@ -329,7 +332,8 @@
         + '<button type="button" class="cc-own-btn is-primary" data-own-paste-apply>立即点亮</button>'
         + '<button type="button" class="cc-own-btn" data-own-paste-cancel>收起</button>'
         + '</div></div>'
-        + (state.ownStatus ? '<p role="status" class="cc-own-status' + (state.ownStatusError ? ' is-err' : '') + '">' + escape(state.ownStatus) + '</p>' : "");
+        + (state.ownStatus ? '<p role="status" class="cc-own-status' + (state.ownStatusError ? ' is-err' : '') + '">' + escape(state.ownStatus) + '</p>' : "")
+        + '</div>';
       return;
     }
 
@@ -443,7 +447,8 @@
 
   function navButton(category, group, title, count, state) {
     const active = state.category === category && state.group === group;
-    return '<button type="button" class="cc-look-nav-button" data-category="' + escape(category)
+    const branch = !group && title === category && state.category === category && state.group;
+    return '<button type="button" class="cc-look-nav-button"' + (branch ? ' data-current-branch' : '') + ' data-category="' + escape(category)
       + '" data-group="' + escape(group) + '" aria-pressed="' + active + '"><span>'
       + escape(title) + '</span><span class="cc-look-count">' + count + "</span></button>";
   }
@@ -475,7 +480,7 @@
       const rows = state.groups.get(state.category);
       const totalInCat = counts.get(state.category) || 0;
       const subScrollLeft = state.subnav.scrollLeft;
-      state.subnav.innerHTML = navButton(state.category, "", "全部" + state.category, totalInCat, state)
+      state.subnav.innerHTML = navButton(state.category, "", "全部", totalInCat, state)
         + rows.map(group => navButton(state.category, group, group, groupCounts.get(group) || 0, state)).join("");
       state.subnav.hidden = false;
       state.subnav.scrollLeft = subScrollLeft;
@@ -501,7 +506,7 @@
       + (state.owned.active && state.ownFilter === "all" && anyTrackable ? " · 已拥有 " + ownedCount : "")
       + (withImgCount < visible.length ? " · 有图 " + withImgCount : "");
     state.clear.hidden = !state.search.value;
-    const hasFilter = Boolean(state.queryTokens.length || state.region || state.withImage || state.category !== all || state.group || state.ownFilter !== "all");
+    const hasFilter = Boolean(state.queryTokens.length || state.region || state.withImage || state.category !== all || state.group || state.ownFilter !== "all" || state.sort !== "time-desc");
     if (state.resetInline) state.resetInline.hidden = !hasFilter;
 
     if (!visible.length) {
@@ -859,7 +864,7 @@
       + ' <span aria-hidden="true">·</span> 已收录图 ' + withImageTotal + " 款"
       + (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : "") + "</p></header>"
       + '<div class="cc-look-controls"><div class="cc-look-searcher" role="search">' + searchIconSVG
-      + '<input type="search" aria-label="搜索外观" placeholder="搜索皮肤、场景或英雄名称..." data-search>'
+      + '<input type="search" aria-label="搜索外观" placeholder="搜皮肤、场景或英雄" data-search>'
       + '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>'
       + '<button type="button" aria-label="清空搜索" data-clear hidden>' + closeIconSVG + '</button></div>'
       + '<select id="appearance-sort" class="cc-look-sort" aria-label="外观排序方式" data-sort>' + sortOptionsHtml + "</select>"
@@ -938,6 +943,12 @@
     state.ownBar?.addEventListener("click", async event => {
       const target = event.target;
       if (!target || typeof target.closest !== "function") return;
+      const toggle = target.closest("[data-own-expand]");
+      if (toggle) {
+        state.importExpanded = toggle.getAttribute("aria-expanded") !== "true";
+        toggle.setAttribute("aria-expanded", String(state.importExpanded));
+        return;
+      }
       const filterBtn = target.closest("[data-own-filter]");
       if (filterBtn) {
         state.ownFilter = filterBtn.dataset.ownFilter || "all";
@@ -1026,8 +1037,6 @@
       updateGallery(state);
       const host = event.currentTarget;
       host.querySelector("[aria-pressed='true']")?.focus({ preventScroll: true });
-      const titleTop = state.galleryTitle.getBoundingClientRect().top;
-      if (titleTop < 12) window.scrollTo({ top: Math.max(0, window.scrollY + titleTop - 12), behavior: "instant" });
     };
     state.nav.addEventListener("click", onNavClick);
     state.subnav.addEventListener("click", onNavClick);

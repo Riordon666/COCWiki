@@ -181,4 +181,13 @@ test('道具图鉴紧凑卡片网格与黑金灯箱支持直链打开、冗余�
   doc.dispatchEvent(stale);
   assert.equal(stale.defaultPrevented, false);
   assert.equal(ctx.location.hash, '#gifts');
+  const search = nodes.get('[data-items="search"]');
+  search.focus = () => { doc.activeElement = search; };
+  ctx.COCItems.navigate('');
+  assert.notEqual(doc.activeElement, search);
+  ctx.location.hash = '#wiki/items/boostbuildersstrong';
+  ctx.COCItems.navigate('boostbuildersstrong');
+  modal.dispatchEvent(new Event('cancel', { cancelable: true }));
+  assert.equal(ctx.location.hash, '#wiki/items');
+  assert.equal(doc.activeElement, search);
 });

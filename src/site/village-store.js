@@ -110,6 +110,19 @@
     catch { return null; }
   }
 
+  // 比较服务器快照时，同时保护未保存的草稿和这个标签下的本机存档。
+  function hasNewerSnapshot(incoming) {
+    const key = savedKey(incoming?.tag);
+    if (!key) return false;
+    const later = village => savedKey(village?.tag) === key && (village?.timestamp ?? -1) > (incoming.timestamp ?? -1);
+    if (later(get())) return true;
+    try {
+      const storage = getStorage();
+      const raw = storage && savedRaw(storage, key);
+      return !!raw && later(validateVillageJson(raw));
+    } catch { return false; }
+  }
+
   function notify(village, opts = {}) {
     if (!opts.silent && typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') {
       globalThis.dispatchEvent(new CustomEvent('coc:village-change', { detail: { village, source: opts.source || 'store' } }));
@@ -278,6 +291,7 @@
     validateVillageJson,
     getRaw,
     get,
+    hasNewerSnapshot,
     set,
     save,
     selectSaved,

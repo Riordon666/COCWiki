@@ -275,7 +275,7 @@
 .dt-ledger tbody tr + tr { border-top: 1px solid #efe6d6; }
 .dt-ledger tbody th { font-weight: 600; font-size: .9375rem; color: #1e293b; }
 .dt-ledger tbody th > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.dt-ledger tbody th > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-ledger tbody th > span > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; line-height: 1.4; }
 .dt-ledger tbody td { font-size: .875rem; color: #475569; }
 .dt-ledger tbody td:last-child { font-size: .9375rem; color: #0f172a; font-weight: 700; }
 
@@ -400,7 +400,7 @@
   gap: 6px;
   min-width: 0;
 }
-.cmp-selects span {
+.cmp-selects label > span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -452,9 +452,10 @@
   font-size: .875rem;
   line-height: 1.5;
 }
-.cmp-verdict svg { color: #d97706; margin-top: 2px; }
+.cmp-verdict svg { flex: none; color: #d97706; margin-top: 2px; }
+.cmp-verdict > span { min-width: 0; overflow-wrap: anywhere; }
 
-.cmp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.cmp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .cmp-card {
   padding: 10px 11px;
   border-radius: 10px;
@@ -466,8 +467,13 @@
   min-width: 0;
 }
 .cmp-card.is-win { background: #f0fdf6; border-color: #86efac; }
-.cmp-card small { font-size: .8125rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmp-card b { font-size: 1.625rem; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; }
+.cmp-card small { font-size: .8125rem; color: #524940; overflow-wrap: anywhere; line-height: 1.4; }
+.cmp-card small > em { display: block; font-style: normal; color: #665a48; }
+@supports (grid-template-rows: subgrid) {
+  .cmp-card { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: 5px; align-items: start; }
+  .cmp-card small { align-self: end; }
+}
+.cmp-card b { overflow-wrap: anywhere; font-size: clamp(1.25rem, 6vw, 1.625rem); line-height: 1.1; font-weight: 800; letter-spacing: -.03em; }
 .cmp-card b.t-super { color: #0b754f; }
 .cmp-card b.t-good { color: #0f764b; }
 .cmp-card b.t-consider { color: #2563eb; }

@@ -450,7 +450,7 @@
       '</div>';
     }
 
-    function openItem(id, syncHash = true) {
+    function openItem(id, syncHash = true, opener = null) {
       if (!id) {
         closeModal(false);
         return;
@@ -461,7 +461,7 @@
         render();
       }
       const opening = !state.openId;
-      if (opening) state.lastFocus = root.ownerDocument.activeElement;
+      if (opening) state.lastFocus = opener;
       state.openId = id;
       renderModal(id);
       if (!modal.open) {
@@ -489,8 +489,9 @@
         if (history.state?.wikiItemModal) history.back();
         else history.replaceState(history.state, '', '#wiki/items');
       }
-      if (state.lastFocus && typeof state.lastFocus.focus === 'function' && root.contains(state.lastFocus)) {
-        state.lastFocus.focus({ preventScroll: true });
+      if (!root.closest('[hidden]') && (syncHash || location.hash === '#wiki/items')) {
+        const target = state.lastFocus?.isConnected ? state.lastFocus : search;
+        target.focus({ preventScroll: true });
       }
       state.lastFocus = null;
     }
@@ -510,7 +511,7 @@
       const tile = event.target.closest('a.ci-tile[data-item]');
       if (tile && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
         event.preventDefault();
-        openItem(tile.dataset.item, true);
+        openItem(tile.dataset.item, true, tile);
         return;
       }
       const target = event.target.closest('button[data-action]');
