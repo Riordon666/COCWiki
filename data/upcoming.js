@@ -1,119 +1,217 @@
 globalThis.COCUpcomingCatalog = {
-  "asOf": "2026-12-09",
+  "asOf": "2026-12-12",
   "cnEventSchedules": {
     "106000063": {
-      "expectedStart": "2026-12-18",
-      "noticeUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3767991370481664"
+      "announcedAt": "2026-12-11T18:51:21+08:00",
+      "start": "2026-12-12T16:00:00+08:00",
+      "end": "2026-12-24T16:00:00+08:00",
+      "noticeUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776"
     }
   },
   "internationalEventSchedules": {
     "106000063": {
-      "status": "delayed",
-      "expectedStart": null,
-      "originalStart": "2026-12-09",
-      "originalEnd": "2026-12-23",
-      "noticeUrl": "https://x.com/ClashofClans/status/2130278725908635701",
+      "start": "2026-12-10T16:00:00+08:00",
+      "end": "2026-12-22T16:00:00+08:00",
+      "noticeUrl": "https://supercell.com/en/games/clashofclans/blog/news/fire-up-the-forge-its-time-for-the-craft-event/",
       "calendarUrl": "https://supercell.com/en/games/clashofclans/blog/news/the-winter-hunt-has-begun/"
     }
   },
+  "forgeOffer": {
+    "points": 4500,
+    "upgrade": { "CommonOre": 19460, "RareOre": 870, "EpicOre": 55 },
+    "total": { "CommonOre": 33960, "RareOre": 1620, "EpicOre": 200 },
+    "noticeUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776"
+  },
   "internationalComparisons": {
     "1000070": {
-      "text": "国际服 19.32.18 已在 18 本开放铁匠铺 11 级（3100 万圣水 / 15 天 12 小时，生命值 1700，三色矿石容量与 10 级相同），为暴雪战斧 31–33 级的前置。国服 19.100.1 包内最高为 10 级，11 级开放时间待确认。",
-      "calcNote": "本页升级明细与村庄进度均已补全至完整 11 级。",
-      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "text": "国服 12 月 12 日更新后，18 本可将铁匠铺升至 11 级，解锁传奇装备 31–33 级。三色矿石容量与 10 级相同。",
+      "calcNote": "国服已确认等级门槛。11 级的基础费用、工时与属性参考国际服 19.32.18。",
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
+      "sourceLabel": "国服更新公告",
       "cardId": "upcoming-blacksmith-11"
     },
     "1000108": {
-      "text": "1 级每秒伤害从 270 提高到 300，2 级从 280 提高到 310。距命中点 1 格以内，直接攻击与法术溅射不再重复造成伤害。",
-      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "text": "国服已取消 1 格内普攻与法术溅射的重复伤害，并略微提高每秒伤害。国际服 1 / 2 级分别从 270 / 280 调至 300 / 310。",
+      "calcNote": "国服未公布具体增幅。下表秒伤为国服 19.100.1 安装包中的维护前数值。",
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
+      "sourceLabel": "国服更新公告",
       "cardId": "intl-193218-defense"
     },
     "1000067": {
-      "text": "国际服维护后，投石炮已不能再进行超级充能。",
-      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "text": "国服与国际服均已取消投石炮超级充能。投石炮的普通升级仍可正常查看和计算。",
+      "calcNote": "村庄进度不再计入投石炮的超充工时和费用。",
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
+      "sourceLabel": "国服更新公告",
       "cardId": "intl-193218-defense"
     },
     "161000008": {
-      "text": "滚木的击退距离由 1.5 格缩短至 1 格，各等级每秒伤害与旧包一致。",
-      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "text": "两服均将滚木手的击退距离从 1.5 格缩短至 1 格。",
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
+      "sourceLabel": "国服更新公告",
       "cardId": "intl-193218-defense"
     },
     "106000063": {
-      "text": "国际服 19.32.18 配置已收录至 33 级；战斧开放获取后，升至 31–33 级需要 11 级铁匠铺和 18 级大本营。国服 19.100.1 包内铁匠铺的等级限制使战斧最高可达 30 级。更高等级的国服开放时间待确认。",
-      "calcNote": "本页升级明细与村庄进度均已按完整 33 级（含 Lv.31–33 三色矿石）计算。",
-      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "text": "国服与国际服均可在 18 本、11 级铁匠铺升级至 31–33 级。国服铸造令牌提供矿石，需手动升级。国际服付费档达到对应积分可领取 15 级装备。",
+      "calcNote": "按国服装备表计算三色矿石需求。国服 19 本「瞬筑天工」称号无需获得或升级暴雪战斧。",
+      "sourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/fire-up-the-forge-its-time-for-the-craft-event/",
+      "sourceLabel": "国际服铸造规则",
       "cardId": "upcoming-blacksmith-11"
     }
   },
   "clientBase": "国服 19.100.1 · 国际服 19.32.18（国际服资源指纹 19.32.15）",
-  "disclaimer": "本区汇总已公布的两服活动安排、国际服维护改动与客户端预埋内容。不同区服的开放时间和数值以各自公告为准；铁匠铺 11 级与暴雪战斧 31–33 级已提前补全至升级图鉴与村庄进度计算。",
+  "disclaimer": "活动时间均为北京时间。国服按 12 月 11 日运营公告更新，国际服铸造档期以专项公告为准。安装包预留内容与已确认的活动分开标注。",
   "categories": ["资源与机制", "防御与建筑", "限时兵种", "活动与外观"],
   "items": [
     {
       "id": "upcoming-craft-event-materials",
       "category": "活动与外观",
-      "status": "两服铸造活动延期",
+      "status": "双服档期已确认",
       "cnScheduleFor": "106000063",
       "statusTone": "soon",
-      "title": "暴雪战斧铸造活动与专属材料",
-      "english": "Craft Event Materials & Crafting Points",
-      "versionHint": "国际服 19.32.18 · 铸造材料与两服公告",
+      "title": "暴雪战斧铸造活动与令牌奖励",
+      "english": "Blizzard Axe · Craft Event",
+      "versionHint": "国服与国际服 · 北京时间",
       "art": "assets/wiki/106000063.webp",
-      "summary": "两服运营团队分别公告了铸造活动延期。国服将在修复问题并完成复测后开启活动。国际服公告表示，新安排确定后将另行公布。",
+      "summary": "收集材料、完成订单，累积铸造积分。国服付费档可领矿石并自行分配，国际服付费档直接领取 15 级装备。",
       "facts": [
-        ["4 种材料", "木材（Wood）、石材（Rock）、黏土（Clay）、符石（Rune）"],
-        ["活动货币", "铸造积分（CraftingCurrency）"],
-        ["活动目标", "完成订单并推进活动进度，解锁传奇装备「暴雪战斧」"]
+        ["国服 · 4,500 分", "开通铸造令牌并达标可领取战斧和升至 15 级的矿石。请先确认三种仓库余量，领取后到铁匠铺手动升级。"],
+        ["国服 · 15 级所需", "闪亮 19,460、璀璨 870、星辉 55。矿石可自由分配。"],
+        ["国服 · 令牌累计", "闪亮 33,960、璀璨 1,620、星辉 200。已包含升至 15 级的矿石。"],
+        ["国际服 · 8 本起", "4,500 分免费领 1 级战斧，有铸造令牌可领 15 级。完整奖励进度为 10,000 分。"],
+        ["国际服 · 订单", "每天 4 份免费订单，令牌每天额外 1 份。未完成订单可累积，材料可在部落内交换。"],
+        ["活动材料", "木材、石材、黏土、符石用于完成订单。升级装备消耗三色矿石。"]
       ],
-      "bullets": ["国际服新版已加入「铸造」按钮与所选资源不足提示。活动材料和铁匠铺的三色矿石分别用于铸造活动与装备升级。"],
+      "bullets": ["下方令牌试算可按自己的矿石估值计算奖励价值。两服日程和领取方式不同，请以所在区服为准。"],
       "linkHash": "#wiki/upgrade/106000063",
-      "linkLabel": "查看暴雪战斧详情"
+      "linkLabel": "查看暴雪战斧详情",
+      "secondaryLinkHash": "#gifts/forge",
+      "secondaryLinkLabel": "试算国服铸造令牌"
     },
     {
       "id": "upcoming-blacksmith-11",
       "category": "资源与机制",
-      "status": "国际服铁匠铺已开放",
+      "status": "国服已确认",
       "statusTone": "soon",
       "title": "暴雪战斧 Lv.31–33 与铁匠铺 11 级",
       "english": "Blizzard Axe Lv.31–33 & Blacksmith Lv.11",
-      "versionHint": "国际服 19.32.18 · buildings.csv、character_items.csv",
-      "art": "assets/wiki/106000063.webp",
-      "summary": "国际服维护后，18 本可将铁匠铺升至 11 级。旧包已为暴雪战斧 31–33 级写入铁匠铺 11 级的门槛，这次补齐了对应的建筑等级。战斧的获取时间见铸造活动公告。",
+      "versionHint": "18 本起 · 国服 12 月 12 日更新",
+      "art": "assets/wiki/1000070.webp",
+      "summary": "18 本可将铁匠铺升至 11 级，传奇装备随之开放 31–33 级。战斧不计入国服 19 本「瞬筑天工」满防判定。",
       "facts": [
-        ["10 → 11 级", "3100 万圣水，15 天 12 小时（未计黄金令牌减免）"],
-        ["11 级生命值", "1700，比 10 级增加 100"],
-        ["三色矿石容量", "闪亮 50,000、璀璨 5,000、星辉 1,000，与 10 级相同"],
-        ["战斧 31–33 级", "生命值加成从 5,000 升至 5,400，每秒伤害加成从 261 升至 280"],
-        ["战斧 32 → 33 级", "4200 闪亮矿石、790 璀璨矿石、140 星辉矿石"]
+        ["10 → 11 级", "3,100 万圣水，基础工期 15 天 12 小时"],
+        ["11 级生命值", "1,700，比 10 级增加 100"],
+        ["矿石容量不变", "闪亮 50,000、璀璨 5,000、星辉 1,000"],
+        ["战斧 30 → 33 级", "合计闪亮 12,300、璀璨 790、星辉 140"],
+        ["战斧 31–33 级", "生命值加成 5,000 → 5,400，每秒伤害加成 261 → 280"],
+        ["称号条件", "除主题季外，各大本等级繁荣度与原有英雄装备繁荣度均需达到上限。"]
       ],
-      "bullets": ["国服 19.100.1 当前铁匠铺最高 10 级；为方便按完整上限规划满本工期与三色矿石，本站升级图鉴与村庄进度已提前补全铁匠铺 11 级与暴雪战斧 31–33 级。"],
+      "bullets": ["国服公告已确认开放等级。铁匠铺 11 级详细数值参考国际服 19.32.18。"],
       "linkHash": "#wiki/upgrade/106000063",
-      "linkLabel": "查看暴雪战斧 1–33 级完整明细",
-      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
-      "sourceLabel": "国际服维护公告"
+      "linkLabel": "战斧升级明细",
+      "secondaryLinkHash": "#wiki/upgrade/1000070",
+      "secondaryLinkLabel": "铁匠铺升级明细",
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
+      "sourceLabel": "国服更新公告",
+      "secondarySourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "secondarySourceLabel": "国际服维护公告"
     },
     {
       "id": "intl-193218-defense",
       "category": "防御与建筑",
-      "status": "国际服维护已调整",
+      "status": "两服调整",
       "statusTone": "soon",
-      "title": "国际服防御调整：烟花炮手塔、滚木手与投石炮",
+      "title": "烟花炮手塔、滚木手与投石炮调整",
       "english": "Firecracker Tower · Logger · Scattershot",
-      "versionHint": "国际服 19.32.4 → 19.32.18 · 12 月 8 日维护公告",
+      "versionHint": "国服 12 月 12 日 · 国际服 12 月 8 日",
       "art": "assets/wiki/1000108.webp",
-      "summary": "烟花炮手塔调整了近距离伤害结算并提高秒伤，滚木手的击退距离缩短，投石炮停止开放超级充能。",
+      "summary": "投石炮取消超充，滚木手击退缩短，烟花炮手塔修正近距离重复伤害。",
       "facts": [
-        ["烟花炮手塔 1 级", "每秒伤害 270 → 300"],
-        ["烟花炮手塔 2 级", "每秒伤害 280 → 310"],
-        ["烟花炮手塔命中", "目标距命中点 1 格以内时，普通攻击与法术溅射不再叠加"],
-        ["滚木手", "击退距离 1.5 格 → 1 格，五个等级的每秒伤害均与旧包相同"],
-        ["投石炮", "国际服已不能再超充。客户端建筑表也已移除投石炮对超级充能等级的引用。"]
+        ["投石炮", "两服均取消超级充能。本站已从升级图鉴与村庄进度中移除相关费用和工时。"],
+        ["滚木手", "击退距离由 1.5 格缩短至 1 格。"],
+        ["烟花炮手塔", "1 格内普攻与法术溅射不再叠加，国服确认略微提高秒伤，未公布具体数值。"],
+        ["国际服秒伤", "1 级 270 → 300，2 级 280 → 310。精确数值来自国际服 19.32.18。"]
       ],
       "bullets": [],
-      "sourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
-      "sourceLabel": "国际服维护公告",
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
+      "sourceLabel": "国服更新公告",
+      "secondarySourceUrl": "https://x.com/ClashofClans/status/2130195791004471352",
+      "secondarySourceLabel": "国际服维护公告",
       "linkHash": "#wiki/upgrade/1000108",
-      "linkLabel": "对照国服烟花炮手塔"
+      "linkLabel": "烟花炮手塔",
+      "secondaryLinkHash": "#wiki/upgrade/1000067",
+      "secondaryLinkLabel": "投石炮"
+    },
+    {
+      "id": "cn-december-missions-2026",
+      "category": "活动与外观",
+      "status": "国服活动",
+      "statusTone": "soon",
+      "title": "维护礼包与 12 月部落竞赛",
+      "versionHint": "12 月 16 日 16:00 截止 · 两服竞赛档期不同",
+      "art": "assets/wiki/items/consumable_free_cc_refill.webp",
+      "summary": "达到 4 级的首领可到商城领取城堡蛋糕，12 月 16 日 16:00 截止。国服铸造活动结束时，部落竞赛接档。",
+      "facts": [
+        ["国服部落竞赛", "12 月 24 日 16:00 开启，12 月 30 日结束。"],
+        ["国际服部落竞赛", "12 月 22–28 日。"],
+        ["国服维护", "12 月 12 日 7:00 起，公告预计维护 120 分钟。部分旧回放可能失效。"],
+        ["国服消费修正", "修复 19 本部分升级加速的宝石和点券消耗比例错误。"]
+      ],
+      "bullets": ["本轮还涉及尖刺塔未完工反伤、复苏法术、飞盾战神复活后火箭飞矛、排位战进攻与部分界面修复。部分修复随客户端更新陆续生效。"],
+      "linkHash": "#wiki/items/clan-castle-cake",
+      "linkLabel": "部落城堡蛋糕",
+      "secondaryLinkHash": "#progress",
+      "secondaryLinkLabel": "国服活动日程",
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
+      "sourceLabel": "国服更新公告",
+      "secondarySourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/the-winter-hunt-has-begun/",
+      "secondarySourceLabel": "国际服月历"
+    },
+    {
+      "id": "winter-hunt-december-2026",
+      "category": "活动与外观",
+      "status": "冬日猎场",
+      "statusTone": "soon",
+      "title": "黯林女皇与冬日外观日历",
+      "versionHint": "12 月 11 日起 · 国服与国际服",
+      "art": "assets/cosmetics/public/winterhunt-dark-wood-queen.webp",
+      "summary": "国服与国际服均已公布黯林女皇。国际服还安排了冬日守护者、冰霜时代装扮返场和限时挑战。",
+      "facts": [
+        ["两服 · 12 月 11 日", "黯林女皇亮相，国际服月历排期至 1 月 1 日。"],
+        ["国际服 · 12 月 13 日", "冬日守护者登场，排期至 1 月 1 日。"],
+        ["国际服 · 12 月 15 日", "去年 12 月的冰霜时代装扮返场。"],
+        ["国际服 · 12 月 23 日至 1 月 1 日", "英雄操控挑战，可直接操控英雄闯关。"],
+        ["国际服 · 12 月 28–29 日", "限时援军 Mega C.O.O.K.I.E 登场。"]
+      ],
+      "bullets": ["国际服月历只适用于国际服。国服开放时间与售价以国服商城为准。"],
+      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553805611009",
+      "sourceLabel": "国服黯林女皇公告",
+      "secondarySourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/the-winter-hunt-has-begun/",
+      "secondarySourceLabel": "国际服月历",
+      "linkHash": "#wiki/appearance/hero-winterhunt-dark-wood-queen-2026",
+      "linkLabel": "黯林女皇",
+      "secondaryLinkHash": "#wiki/appearance/hero-winterhunt-winter-warden-2026",
+      "secondaryLinkLabel": "冬日守护者"
+    },
+    {
+      "id": "laboratory-th19-clashmas",
+      "category": "资源与机制",
+      "status": "国际服说明",
+      "statusTone": "index",
+      "title": "19 本实验室排队与节日加速",
+      "versionHint": "12 月 7 日 · Supercell 开发团队",
+      "art": "assets/wiki/items/potion_of_research.webp",
+      "summary": "兵种和小队共用研究位。国际服计划在节日期间推出 1 宝石哥布林研究员、研究药水与研究浓汤活动。",
+      "facts": [
+        ["后续安排", "团队计划于 2027 年 1 月复盘实验室升级进度。"],
+        ["研究队列", "尚未公布第二个常驻研究位。村庄工期仍按现有队列计算。"]
+      ],
+      "bullets": ["国服活动安排以本服公告为准。"],
+      "sourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/why-is-the-lab-so-busy-at-town-hall-19/",
+      "sourceLabel": "Supercell 实验室说明",
+      "linkHash": "#wiki/items/research-potion",
+      "linkLabel": "研究药水",
+      "secondaryLinkHash": "#wiki/items/lab-licorice",
+      "secondaryLinkLabel": "研究浓汤"
     },
     {
       "id": "intl-193218-interface",

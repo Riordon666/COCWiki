@@ -172,7 +172,7 @@
    * - Raid Weekend: Fri 07:00 UTC (Fri 15:00 UTC+8) -> Mon 07:00 UTC (Mon 15:00 UTC+8)
    * - Weekly Trader Reset: Tue 08:00 UTC (Tue 16:00 UTC+8)
    * - Clan War Leagues (CWL): 1st 08:00 UTC signup -> 3rd 08:00 UTC -> 11th 08:00 UTC end
-   * - Clan Games: 22nd 08:00 UTC -> 28th 08:00 UTC
+   * - Clan Games: normally 22nd 08:00 UTC -> 28th 08:00 UTC, with announced CN exceptions
    * - Season / Gold Pass Reset: 1st 08:00 UTC monthly
    */
   function getClanEvents(nowMs = Date.now()) {
@@ -242,24 +242,26 @@
       scheduleNote: '每月 1日 16:00 报名（1–11日）'
     };
 
-    // 4. Clan Games (22nd 08:00 UTC -> 28th 08:00 UTC)
-    const cgStart = utc(y, m, 22, 8);
-    const cgEnd = utc(y, m, 28, 8);
-    let cgStatus = 'upcoming', cgBadge = '距开启', cgTarget = cgStart;
-    if (now >= cgStart && now < cgEnd) {
-      cgStatus = 'active'; cgBadge = '进行中'; cgTarget = cgEnd;
-    } else if (now >= cgEnd) {
-      cgTarget = utc(y, m + 1, 22, 8);
+    // 2026 年 12 月国服竞赛顺延两天。先确定实际档期，再判断倒计时目标，含上月末预告。
+    function gamesWindow(month) {
+      const regular = utc(y, month, 22, 8);
+      const shifted = regular === Date.UTC(2026, 11, 22, 8);
+      const start = shifted ? utc(y, month, 24, 8) : regular;
+      return { start, end: start + 6 * DAY * 1000, shifted };
     }
+    let games = gamesWindow(m);
+    if (now >= games.end) games = gamesWindow(m + 1);
+    const gamesActive = now >= games.start;
+    const cgTarget = gamesActive ? games.end : games.start;
     const cgEvent = {
       id: 'clanGames',
       name: '部落竞赛',
       icon: 'assets/wiki/items/icon_reward_chest_tier3.webp',
-      status: cgStatus,
-      badgeText: cgBadge,
+      status: gamesActive ? 'active' : 'upcoming',
+      badgeText: gamesActive ? '进行中' : '距开启',
       targetMs: cgTarget,
       remainingSeconds: Math.max(0, Math.floor((cgTarget - now) / 1000)),
-      scheduleNote: '每月 22日 16:00 – 28日 16:00'
+      scheduleNote: games.shifted ? '12 月 24 日 16:00 开始，30 日结束' : '通常 22 日 16:00 – 28 日 16:00'
     };
 
     // 5. Monthly Season / Gold Pass Reset (1st 08:00 UTC)
@@ -277,7 +279,19 @@
     };
 
     const priority = s => (s === 'signup' ? 0 : s === 'active' ? 1 : 2);
-    return [raidEvent, cwlEvent, cgEvent, traderEvent, seasonEvent].sort(
+    const events = [raidEvent, cwlEvent, cgEvent, traderEvent, seasonEvent];
+    const forge = globalThis.COCUpcomingCatalog?.cnEventSchedules?.[106000063];
+    if (forge && now >= Date.parse(forge.announcedAt) && now < Date.parse(forge.end)) {
+      const active = now >= Date.parse(forge.start);
+      const targetMs = Date.parse(active ? forge.end : forge.start);
+      events.push({
+        id: 'forge', name: '暴雪战斧铸造', icon: 'assets/wiki/106000063.webp',
+        status: active ? 'active' : 'upcoming', badgeText: active ? '距结束' : '距开启',
+        targetMs, remainingSeconds: Math.ceil((targetMs - now) / 1000),
+        scheduleNote: '12 月 12 日 16:00 – 24 日 16:00'
+      });
+    }
+    return events.sort(
       (a, b) => priority(a.status) - priority(b.status) || a.remainingSeconds - b.remainingSeconds
     );
   }

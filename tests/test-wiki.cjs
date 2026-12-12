@@ -89,6 +89,19 @@ test('跨类别配额边界：精制台及精工模块 19 本开放，战斗直�
   assert.equal(wiki.unlockHall(catalog, bbWall), 2);
 });
 
+test('国服铁匠铺、暴雪战斧按 17/18 本分别封顶，只有投石炮退出超充', () => {
+  for (const [id, before, after] of [[1000070, 10, 11], [106000063, 30, 33]]) {
+    const entry = byId.get(id);
+    const cap = hall => entry.levels.filter(level => wiki.levelAllowedAtHall(catalog, entry, level, hall)).at(-1).level;
+    assert.equal(cap(17), before);
+    assert.equal(cap(18), after);
+    assert.equal(cap(19), after);
+    assert.equal(entry.planningFromLevel, undefined);
+  }
+  assert.equal(byId.get(1000067).supercharge?.length || 0, 0);
+  assert.equal(byId.get(1000027).supercharge.length, 2);
+});
+
 test('夜世界建造序号：夜本 2 兵营禁用第 3–6 座并自动回退有效座次，预备营随夜本 6/9 开放', () => {
   const camp = byId.get(1000042);
   const bh2Allowed = camp.instanceBuilds.filter(b => wiki.instanceAllowedAtHall(catalog, camp, b, 2)).map(b => b.number);
@@ -301,7 +314,6 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
 
   const releases = sandbox.COCWikiReleases;
   for (const entity of wiki.directoryEntries(catalog)) {
-    if (sandbox.COCUpcomingCatalog.cnEventSchedules[entity.id]) continue;
     assert.match(releases[String(entity.id)] || '', /^\d{4}-\d{2}(?:-\d{2})?$/, '缺少实装日期: ' + entity.id + ' ' + entity.name);
   }
 
@@ -381,31 +393,56 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   assert.match(detailBody, /小冰怪/);
   assert.doesNotMatch(detailBody, /cw-range-total/);
 
-  // Planned regional events remain estimates in the equipment detail and date-sorted directory.
+  // Track the first worldwide release separately from the China-server availability date.
   sandbox.COCWiki.navigate('106000063');
   const axeHead = nodes.get('[data-wiki="detail-head"]').innerHTML;
-  assert.match(axeHead, /国服铸造活动预计开启 <b>2026-12-18<\/b>/);
-  assert.ok(axeHead.includes(sandbox.COCUpcomingCatalog.cnEventSchedules[106000063].noticeUrl));
+  const cnEvent = sandbox.COCUpcomingCatalog.cnEventSchedules[106000063];
   const globalEvent = sandbox.COCUpcomingCatalog.internationalEventSchedules[106000063];
-  assert.equal(globalEvent.originalStart, '2026-12-09');
-  assert.equal(globalEvent.expectedStart, null);
-  assert.equal(releases[106000063], undefined, '原定日程不作为首次推出日期');
-  assert.match(axeHead, /国际服铸造活动 <b>已延期，新日期待公布/);
-  assert.ok(axeHead.includes(globalEvent.noticeUrl));
+  assert.equal(cnEvent.start, '2026-12-12T16:00:00+08:00');
+  assert.equal(cnEvent.end, '2026-12-24T16:00:00+08:00');
+  assert.equal(globalEvent.start, '2026-12-10T16:00:00+08:00');
+  assert.equal(globalEvent.end, '2026-12-22T16:00:00+08:00');
+  assert.equal(releases[106000063], globalEvent.start.slice(0, 10));
+  const oreBundle = sandbox.COCUpcomingCatalog.forgeOffer.upgrade;
+  const upgradeRows = byId.get(106000063).levels.filter(l => l.level > 1 && l.level <= 15);
+  for (const key of ['CommonOre', 'RareOre', 'EpicOre']) {
+    assert.equal(oreBundle[key], upgradeRows.reduce((sum, l) => sum + (l.costs[key] || 0), 0), '令牌与 1→15 级所需矿石应一致 ' + key);
+  }
+  assert.match(axeHead, /北京时间/);
+  assert.doesNotMatch(axeHead, /预计|延期|待公布|待确认/);
+  for (const event of [cnEvent, globalEvent]) {
+    assert.ok(axeHead.includes(event.noticeUrl));
+    for (const stamp of [event.start, event.end]) {
+      assert.ok(axeHead.includes('<time datetime="' + stamp + '">' + stamp.slice(5, 16).replace('T', ' ') + '</time>'));
+    }
+  }
   assert.match(axeHead, /href="#wiki\/upcoming\/upcoming-craft-event-materials">查看双服活动日程<\/a>/);
+  assert.match(axeHead, /href="#gifts\/forge"/);
   assert.match(axeHead, /最高 Lv\.33/);
-  assert.equal((nodes.get('[data-wiki="detail-body"]').innerHTML.match(/国际服规划等级/g) || []).length, 3);
+  assert.doesNotMatch(nodes.get('[data-wiki="detail-body"]').innerHTML, /国际服规划等级/);
   for (const [id, compare] of Object.entries(sandbox.COCUpcomingCatalog.internationalComparisons)) {
     sandbox.COCWiki.navigate(id);
     const head = nodes.get('[data-wiki="detail-head"]').innerHTML;
     assert.ok(head.includes(compare.text), id);
+    assert.match(head, /双服变动/);
+    for (const source of [compare.sourceUrl, compare.secondarySourceUrl].filter(Boolean)) {
+      assert.ok(head.includes(source), '应展示公告链接 ' + id);
+    }
     assert.ok(head.includes(compare.calcNote || '本页等级和费用按国服数据计算'), id);
+    const note = byId.get(Number(id)).limitNote;
+    if (note && compare.calcNote) {
+      assert.ok(!nodes.get('[data-wiki="detail-body"]').innerHTML.includes(note), '不应在上方和表前重复显示更新说明 ' + id);
+    }
     assert.ok(sandbox.COCUpcomingCatalog.items.some(item => item.id === compare.cardId), compare.cardId);
     assert.ok(head.includes('#wiki/upcoming/' + compare.cardId));
   }
   sandbox.COCWiki.navigate('1000070');
   assert.match(nodes.get('[data-wiki="detail-head"]').innerHTML, /最高 Lv\.11/);
-  assert.equal((nodes.get('[data-wiki="detail-body"]').innerHTML.match(/国际服规划等级/g) || []).length, 1);
+  assert.doesNotMatch(nodes.get('[data-wiki="detail-body"]').innerHTML, /国际服规划等级/);
+  sandbox.COCWiki.navigate('1000027');
+  assert.match(nodes.get('[data-wiki="detail-body"]').innerHTML, /data-charge="1"/);
+  sandbox.COCWiki.navigate('1000067');
+  assert.doesNotMatch(nodes.get('[data-wiki="detail-body"]').innerHTML, /data-charge="1"/);
   sandbox.COCWiki.navigate('');
   const clearEv = new Event('click');
   Object.defineProperty(clearEv, 'target', { value: { closest: sel => sel === '[data-wiki="clear"]' ? {} : null } });
@@ -416,7 +453,7 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   const descIds = Array.from(nodes.get('[data-wiki="results"]').innerHTML.matchAll(/data-entity="([^"]+)"/g), m => m[1]);
   assert.equal(descIds[0], 'temp-bash-buck');
   assert.equal(descIds[1], '106000063');
-  assert.ok(nodes.get('[data-wiki="results"]').innerHTML.includes('国服预计 2026-12-18'));
+  assert.ok(nodes.get('[data-wiki="results"]').innerHTML.includes('国服 2026-12-12'));
   assert.equal(descIds[2], 'temp-frost-yeti');
 
   const sortAsc = new Event('change');
@@ -482,11 +519,11 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   assert.doesNotMatch(listNode.innerHTML, /upcoming-lny27-cosmetics/);
 
   const regionalEv = new Event('input');
-  Object.defineProperty(regionalEv, 'target', { value: { dataset: { upcoming: 'search' }, value: '国际服 新日期待公布' } });
+  Object.defineProperty(regionalEv, 'target', { value: { dataset: { upcoming: 'search' }, value: '国际服 2026-12-22 16:00' } });
   root.dispatchEvent(regionalEv);
   assert.match(listNode.innerHTML, /upcoming-craft-event-materials/);
   assert.match(listNode.innerHTML, /href="#wiki\/upcoming\/upcoming-craft-event-materials"/);
-  assert.match(listNode.innerHTML, /国服预计 2026-12-18/);
+  assert.match(listNode.innerHTML, /国服 12-12 至 12-24/);
   assert.doesNotMatch(listNode.innerHTML, /<dl|<ul|target="_blank"/);
 
   const modal = nodes.get('[data-upcoming="detail"]');
@@ -506,8 +543,11 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   }
 
   openDeepLink('upcoming-craft-event-materials');
-  assert.match(modal.innerHTML, /国服铸造活动<\/dt><dd>预计 2026-12-18 开启/);
-  assert.match(modal.innerHTML, /国际服铸造活动<\/dt><dd>已延期，新日期待公布/);
+  assert.match(modal.innerHTML, /双服日程 · 北京时间/);
+  assert.match(modal.innerHTML, /国服铸造活动<\/dt><dd>开始 2026-12-12 16:00<br>结束 2026-12-24 16:00/);
+  assert.match(modal.innerHTML, /国际服铸造活动<\/dt><dd>开始 2026-12-10 16:00<br>结束 2026-12-22 16:00/);
+  assert.match(modal.innerHTML, /data-cu-leave href="#gifts\/forge"/);
+  assert.doesNotMatch(modal.innerHTML, /已延期|日期待公布|国服预计|延期公告/);
   const tracking = sandbox.COCUpcomingCatalog;
   for (const url of [tracking.cnEventSchedules[106000063].noticeUrl, tracking.internationalEventSchedules[106000063].noticeUrl,
     tracking.internationalEventSchedules[106000063].calendarUrl]) {
@@ -520,8 +560,10 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   openDeepLink('upcoming-blacksmith-11');
   assert.equal(search.value, '');
   assert.match(listNode.innerHTML, /upcoming-blacksmith-11/);
-  assert.ok(modal.innerHTML.includes(items.find(item => item.id === 'upcoming-blacksmith-11').sourceUrl));
-  assert.match(modal.innerHTML, /国际服维护公告/);
+  const smithCard = items.find(item => item.id === 'upcoming-blacksmith-11');
+  for (const [url, label] of [[smithCard.sourceUrl, smithCard.sourceLabel], [smithCard.secondarySourceUrl, smithCard.secondarySourceLabel]]) {
+    assert.ok(modal.innerHTML.includes(url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'));
+  }
   const before = modal.innerHTML;
   assert.equal(pressRight({ closest: sel => sel.includes('input') }), false);
   assert.equal(modal.innerHTML, before);

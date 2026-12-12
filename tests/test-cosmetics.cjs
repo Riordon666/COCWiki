@@ -381,3 +381,12 @@ test('选中场景子分类时保留主分类位置，重置后清除两级选�
   assert.equal(reset.hidden, true);
   assert.doesNotMatch(nav.innerHTML, /data-current-branch/);
 });
+
+test('冬日猎场沿用原图鉴 ID，黯林女皇确认两服，冬日守护者仅记录国际服档期', () => {
+  const queen = items.find(x => x.id === 'hero-winterhunt-dark-wood-queen-2026');
+  assert.equal(queen.region, '两服共有');
+  assert.match(queen.released, /^2026-12-11/);
+  const warden = items.find(x => x.id === 'hero-winterhunt-winter-warden-2026');
+  assert.match(warden.released, /^2026-12-13（国际服）/);
+  assert.equal(warden.region, '国际服');
+});

@@ -180,7 +180,7 @@
       <p class="cf-note cf-small">场景预设只调整三类符石估值。</p>
       <div class="cf-settings-list">${primaryFields.map(f=>settingsRow(f,s)).join('')}</div>
       <div data-cf-warning class="cf-warning" hidden>时光与英雄怀表基准已不等价，纯加速分以时光怀表为准。</div>
-      <details class="cf-fold"><summary>工人药水与点券换算</summary><div>${potionFields.map(f=>settingsRow(f,s)).join('')}<p class="cf-note cf-small">注：第 7 名工人需 300 点券购买专属工人包月礼包才可获得。</p><p class="cf-note" data-cf-potions></p></div></details>
+      <details class="cf-fold"><summary>工人药水与点券换算</summary><div>${potionFields.map(f=>settingsRow(f,s)).join('')}<p class="cf-note cf-small">临时建筑工人月卡已下架。仅在已购月卡有效期内计入第 7 名工人。</p><p class="cf-note" data-cf-potions></p></div></details>
       <details class="cf-fold"><summary>高级 · 修改 100 分基准</summary><div><h4>纯加速评分基准</h4>${advancedFields.slice(0,3).map(f=>settingsRow(f,s)).join('')}<h4>综合评分虚拟礼包</h4>${advancedFields.slice(3).map(f=>settingsRow(f,s)).join('')}</div></details>
       <p class="cf-error" data-cf-error aria-live="polite" hidden></p>
       <div class="cf-resetbar"><button type="button" data-restore>恢复全部默认估值</button><button type="button" data-cancel-restore hidden>取消</button></div></div>`;
@@ -515,6 +515,86 @@
   },{once:true});
   paintOptions();preview();dialog.showModal();field(trial?'priceCoupons':'name').focus({preventScroll:true});
 }
-  globalThis.COCForms = {renderSettings,openEditor,openTrial:() => openEditor(null,true)};
+  function openForge(offer) {
+    if (document.getElementById('forge-dialog')?.open) return;
+    const names = {CommonOre: '闪亮', RareOre: '璀璨', EpicOre: '星辉'};
+    const entries = Object.entries(COCEngine.forgeUnits);
+    const format = n => n.toLocaleString('zh-CN');
+    const points = format(offer.points);
+    const row = (label, amounts) => `<tr><th scope="row">${label}</th>${entries.map(([key]) =>
+      `<td>${format(amounts[key])}</td>`).join('')}</tr>`;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'forge-dialog';
+    dialog.setAttribute('aria-labelledby', 'forge-title');
+    dialog.innerHTML = `<div class="cf-form">
+      <div class="cf-editor-head">
+        <img width="48" height="48" src="assets/wiki/106000063.webp" alt="">
+        <div><h2 id="forge-title">铸造令牌试算</h2><small>国服 · 暴雪战斧</small></div>
+        <button type="button" class="cf-close" aria-label="关闭铸造令牌试算" autofocus>${icon('close')}</button>
+      </div>
+      <div class="forge-content">
+        <p>开通令牌后，达到 <b>${points} 分</b>可领取战斧和升至 15 级的矿石。矿石可以另用，装备需手动升级。</p>
+        <table aria-label="国服铸造令牌矿石奖励">
+          <thead><tr><th scope="col">矿石</th>${entries.map(([key]) =>
+            `<th scope="col"><img src="assets/wiki/res-${key}.webp" width="22" height="22" alt="">${names[key]}</th>`).join('')}</tr></thead>
+          <tbody>${row(points + ' 分', offer.upgrade)}${row('全程合计', offer.total)}</tbody>
+        </table>
+        <small>合计已含 ${points} 分奖励，请预留矿石空间。</small>
+        <div class="forge-label"><h3>我的估值（点券）</h3><button type="button" data-clear>清空</button></div>
+        <div class="forge-prices">${entries.map(([key, unit]) =>
+          `<label>每 ${unit} ${names[key]}<input type="number" min="0" step="any" inputmode="decimal" placeholder="—" autocomplete="off"
+            aria-label="每 ${unit} 个${names[key]}矿石的点券估值" data-ore="${key}"></label>`).join('')}</div>
+        <small data-help></small>
+        <div class="forge-results" role="status" aria-atomic="true">
+          <div>全程矿石估值<strong data-sum="total">—</strong></div>
+          <div>其中 ${points} 分<strong data-sum="upgrade">—</strong></div>
+        </div>
+        <p class="forge-note">全程估值不代表购买令牌的额外收益。试算不保存，不计入排行。</p>
+        <div class="forge-links"><a href="#wiki/upgrade/106000063">查看装备升级费用</a><a href="${html(offer.noticeUrl)}" target="_blank" rel="noopener noreferrer">国服活动公告 ↗</a></div>
+      </div>
+    </div>`;
+    document.body.append(dialog);
+    const inputs = all(dialog, '[data-ore]');
+    const help = find(dialog, '[data-help]');
+    function recalc() {
+      const rate = app().state.settings.couponsPerYuan;
+      let estimate;
+      help.textContent = `空白按 0 计算。当前每 ${rate} 点券折合 1 元。`;
+      const invalid = inputs.some(input => !input.validity.valid);
+      const edited = inputs.some(input => input.value !== '');
+      if (invalid) help.textContent = '请填写大于或等于 0 的点券数。';
+      else if (edited) {
+        const prices = Object.fromEntries(inputs.map(input => [input.dataset.ore, numbered(input)]));
+        try { estimate = COCEngine.estimateForge(offer, prices, rate); }
+        catch (err) { help.textContent = err.message; }
+      }
+      help.classList.toggle('is-error', invalid || (!estimate && edited));
+      for (const node of all(dialog, '[data-sum]')) {
+        const key = node.dataset.sum;
+        node.textContent = estimate
+          ? COCEngine.formatDecimal(estimate[key]) + ' 点券 · ¥' + COCEngine.formatDecimal(estimate[key + 'Yuan'])
+          : '—';
+      }
+    }
+    dialog.addEventListener('input', recalc);
+    find(dialog, '[data-clear]').addEventListener('click', () => {
+      for (const input of inputs) input.value = '';
+      recalc();
+      inputs[0].focus();
+    });
+    find(dialog, '.cf-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => {
+      if (e.target === dialog) dialog.close();
+    });
+    window.addEventListener('storage', recalc);
+    dialog.addEventListener('close', () => {
+      window.removeEventListener('storage', recalc);
+      dialog.remove();
+    }, {once: true});
+    recalc();
+    dialog.showModal();
+  }
+
+  globalThis.COCForms = {renderSettings,openForge,openEditor,openTrial:() => openEditor(null,true)};
 })();
 

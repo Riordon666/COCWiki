@@ -431,3 +431,26 @@ test('损坏数据、重复 ID、无效分母与数值均被拒绝，校验不�
   rank(d);
   assert.deepEqual(d,snapshot);
 });
+
+test('国服铸造令牌按三种矿石各自的单位折算，4,500 分奖励不重复累加', () => {
+  require('../data/upcoming.js');
+  const offer = globalThis.COCUpcomingCatalog.forgeOffer;
+  assert.equal(offer.points, 4500);
+  assert.deepEqual(offer.upgrade, {CommonOre: 19460, RareOre: 870, EpicOre: 55});
+  assert.deepEqual(offer.total, {CommonOre: 33960, RareOre: 1620, EpicOre: 200});
+  const prices = {CommonOre: 2, RareOre: 3, EpicOre: 4};
+  const estimate = globalThis.COCEngine.estimateForge;
+  const value = estimate(offer, prices, 10);
+  near(value.total, 196.52);
+  near(value.upgrade, 87.02);
+  near(value.totalYuan, 19.652);
+  near(value.upgradeYuan, 8.702);
+  const onlyEpic = estimate(offer, {CommonOre: 0, RareOre: 0, EpicOre: 1.5}, 5);
+  near(onlyEpic.totalYuan, 6);
+  near(onlyEpic.upgradeYuan, 1.65);
+  for (const invalid of [-1, NaN, Infinity, undefined]) {
+    assert.throws(() => estimate(offer, {...prices, CommonOre: invalid}, 10));
+  }
+  assert.throws(() => estimate(offer, prices, 0));
+  assert.throws(() => estimate({...offer, total: {...offer.total, RareOre: 869}}, prices, 10));
+});

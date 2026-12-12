@@ -31,23 +31,21 @@
     const indexHash = '#wiki/upcoming';
     const itemHash = id => indexHash + '/' + encodeURIComponent(id);
 
+    // Schedules are stored in China Standard Time, not the browser's local time.
+    const stamp = value => value.slice(0, 16).replace('T', ' ');
     function scheduleFacts(item) {
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
       const intl = catalog.internationalEventSchedules?.[item.cnScheduleFor];
-      const rows = [];
-      if (cn) rows.push(['国服铸造活动', cn.expectedStart ? '预计 ' + cn.expectedStart + ' 开启' : '开启日期待公布']);
-      if (intl) {
-        rows.push(['国际服铸造活动', intl.expectedStart ? '预计 ' + intl.expectedStart + ' 开启' : '已延期，新日期待公布']);
-        if (intl.originalStart && intl.originalEnd) rows.push(['国际服原定日程（已延期）', intl.originalStart + ' 至 ' + intl.originalEnd]);
-      }
-      return rows;
+      return [['国服铸造活动', cn], ['国际服铸造活动', intl]]
+        .filter(([, event]) => event?.start && event.end)
+        .map(([label, event]) => [label, '开始 ' + stamp(event.start) + '\n结束 ' + stamp(event.end)]);
     }
 
     const searchIndex = new Map(items.map(item => [
       item.id,
       norm([
         item.title, item.english, item.category, item.status, item.versionHint,
-        item.summary, item.sourceLabel, ...scheduleFacts(item).flat(), ...(item.facts || []).flat(), ...(item.bullets || [])
+        item.summary, item.sourceLabel, item.secondarySourceLabel, ...scheduleFacts(item).flat(), ...(item.facts || []).flat(), ...(item.bullets || [])
       ].join(' '))
     ]));
 
@@ -96,7 +94,7 @@
 
     function renderCard(item) {
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
-      const meta = cn?.expectedStart ? '国服预计 ' + cn.expectedStart :
+      const meta = cn?.start && cn.end ? '国服 ' + cn.start.slice(5, 10) + ' 至 ' + cn.end.slice(5, 10) :
         item.versionHint?.split(' · ')[0] || '共 ' + (item.facts?.length || 0) + ' 项数据对照';
       return '<a class="cu-card is-tone-' + escape(item.statusTone || 'datamine') + '" href="' +
         itemHash(item.id) + '" data-upcoming-id="' + escape(item.id) + '">' +
@@ -108,31 +106,30 @@
 
     function factRows(rows) {
       return rows.map(([label, text]) => '<div><dt>' + escape(label) + '</dt><dd>' +
-        escape(text) + '</dd></div>').join('');
+        escape(text).replace(/\n/g, '<br>') + '</dd></div>').join('');
     }
 
     function detailContent(item) {
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
       const intl = catalog.internationalEventSchedules?.[item.cnScheduleFor];
-      const schedules = scheduleFacts(item);
-      const scheduleCards = ['国服', '国际服'].map(region => {
-        const rows = schedules.filter(([label]) => label.startsWith(region));
-        return rows.length ? '<dl class="cu-modal-facts cu-schedule">' + factRows(rows) + '</dl>' : '';
-      }).join('');
+      const scheduleCards = scheduleFacts(item).map(row =>
+        '<dl class="cu-modal-facts cu-schedule">' + factRows([row]) + '</dl>').join('');
       const sources = [
-        [cn?.noticeUrl, '国服延期公告'], [intl?.noticeUrl, '国际服延期公告'],
-        [intl?.calendarUrl, '国际服原活动日历'], [item.sourceUrl, item.sourceLabel || '查看来源']
+        [cn?.noticeUrl, '国服铸造公告'], [intl?.noticeUrl, '国际服铸造公告'],
+        [intl?.calendarUrl, '国际服原活动日历'], [item.sourceUrl, item.sourceLabel],
+        [item.secondarySourceUrl, item.secondarySourceLabel]
       ];
-      const links = sources.filter(([url]) => url).map(([url, label]) =>
-        '<a class="cu-jump" href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label) + '</a>');
-      if (item.linkHash) links.push('<a class="cu-jump" data-cu-leave href="' + escape(item.linkHash) +
-        '">' + escape(item.linkLabel || '查看关联条目') + ' →</a>');
+      const links = sources.filter(([url], i) => url && sources.findIndex(([u]) => u === url) === i).map(([url, label]) =>
+        '<a class="cu-jump" href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label || '查看来源') + '</a>');
+      for (const [hash, label] of [[item.linkHash, item.linkLabel], [item.secondaryLinkHash, item.secondaryLinkLabel]]) {
+        if (hash) links.push('<a class="cu-jump" data-cu-leave href="' + escape(hash) + '">' + escape(label || '查看关联条目') + ' →</a>');
+      }
       return '<div class="cu-detail-head">' + renderMedia(item) + '<div class="cu-head-copy">' + badges(item) +
         '<h3 id="cu-modal-title" tabindex="-1">' + escape(item.title) + '</h3>' +
         (item.english ? '<p class="cu-en" lang="en">' + escape(item.english) + '</p>' : '') +
         (item.versionHint ? '<p class="cu-ver">' + escape(item.versionHint) + '</p>' : '') + '</div></div>' +
         '<p class="cu-detail-summary">' + escape(item.summary) + '</p>' +
-        (scheduleCards ? '<section><h4>双服日程</h4><div class="cu-schedules">' + scheduleCards + '</div></section>' : '') +
+        (scheduleCards ? '<section><h4>双服日程 · 北京时间</h4><div class="cu-schedules">' + scheduleCards + '</div></section>' : '') +
         (item.facts?.length ? '<section><h4>数据对照</h4><dl class="cu-modal-facts">' + factRows(item.facts) + '</dl></section>' : '') +
         (item.bullets?.length ? '<section><h4>情报要点与说明</h4><ul class="cu-bullets">' +
           item.bullets.map(text => '<li>' + escape(text) + '</li>').join('') + '</ul></section>' : '') +

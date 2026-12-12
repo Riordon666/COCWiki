@@ -82,6 +82,14 @@
   // Keep the export-time interpretation on projected records only. It never enters JSON exports.
   const exportTimer = Symbol('export timer');
 
+  // A previous export can still contain a retired tier (including 0 for its first timer).
+  // Require the old base level and an explicit tier so a normal upgrade remains actionable.
+  function retiredCharge(e, record) {
+    const retired = e?.retiredSupercharge;
+    return retired && record.lvl === retired.baseLevel && record.supercharge != null &&
+      record.supercharge <= retired.maxTier;
+  }
+
   function villageState(data, catalog) {
     const entities = new Map(catalog.entities.map(e => [e.id,e]));
     const town = catalog.entities.find(e => e.village === 'home' && e.key === 'Town Hall');
@@ -343,7 +351,11 @@
         }
         const phases=allowedLevels(e,(e.supercharge || []).filter(l=>l.requiresLevel===record.lvl),record.supercharge || 0);
         let timerKind=null;
-        if (record.timer != null) {
+        const retired = retiredCharge(e, record);
+        if (retired && (record.supercharge || record.timer != null)) {
+          warnings.add(e.name + '已取消超级充能，旧快照中的充能记录不计入队列和进度。');
+        }
+        if (record.timer != null && !retired) {
           const timer = state.timerFor(record,e);
           timerKind = timer.category;
           if (timerKind==='pending') warnings.add(e.name+' 有倒计时，但无法唯一判断永久升级、改装或充能；队列保留该计时，永久工期不按它扣减。');
@@ -356,7 +368,7 @@
           });
         }
         addInstances(timerKind===e.category ? record : {...record,timer:null});
-        if (phases.length || record.supercharge) {
+        if (phases.length || (record.supercharge && !e.retiredSupercharge)) {
           evaluate(e,'supercharge',{lvl:record.supercharge ?? 0,cnt:record.cnt ?? 1,timer:timerKind==='supercharge'?record.timer:null,baseLevel:record.lvl},phases);
         } else if (targetCharges.length && record.lvl<chargeBase) {
           evaluate(e,'supercharge',{lvl:0,cnt:record.cnt??1,locked:true,baseLevel:record.lvl},targetCharges);
@@ -413,7 +425,11 @@
     const elapsed = ts != null && Number.isFinite(nowSeconds) ? Math.max(0, Math.floor(nowSeconds - ts)) : 0;
     let activeRemaining = 0;
     if (!elapsed) {
-      visitTimers(original, original, record => { if (record.timer > 0) activeRemaining += record.cnt ?? 1; });
+      visitTimers(original, original, record => {
+        if (record.timer > 0 && !retiredCharge(catalog?.entities?.find(e => e.id === record.data), record)) {
+          activeRemaining += record.cnt ?? 1;
+        }
+      });
       return {data:original, elapsedSeconds:0, effectiveTimestamp:ts, completed:[], activeRemaining};
     }
     if (!catalog?.meta || !Array.isArray(catalog.entities) || !catalog.entities.length) {
@@ -427,6 +443,10 @@
     visitTimers(rolled, original, (record, before, village, allowed) => {
       const entity = state.entities.get(record.data);
       const valid = entity && entity.village === village && allowed.includes(entity.category);
+      if (valid && retiredCharge(entity, before)) {
+        delete record.timer;
+        return;
+      }
       const timer = state.timerFor(before, valid ? entity : null);
       const remaining = Math.max(0, timer.finishAt - rolled.timestamp);
       if (remaining > 0 || timer.category === 'pending') {

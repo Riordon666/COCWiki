@@ -210,7 +210,7 @@ test('国服目录：普通与传奇装备最后一级的三色矿石按完整�
   assert.deepEqual(report.deficits, {});
 });
 
-test('跨服规划等级从 18 本起计入，战斧每一级使用前一行的矿石费用', () => {
+test('国服 18 本开放铁匠铺 11 级与战斧 31–33 级，战斧每一级使用前一行的矿石费用', () => {
   const atHall = lvl => calculate({
     buildings: [{ data: 1000001, lvl }, { data: 1000070, lvl: 10 }],
     equipment: [{ data: 106000063, lvl: 30 }]
@@ -219,16 +219,60 @@ test('跨服规划等级从 18 本起计入，战斧每一级使用前一行的�
   const lower = atHall(17);
   assert.equal(row(lower, 1000070).targetLevel, 10);
   assert.equal(row(lower, 106000063).targetLevel, 30);
+  assert.equal(lower.bookSuggestions.building, null);
   const higher = atHall(18);
   assert.equal(row(higher, 1000070).targetLevel, 11);
   assert.equal(row(higher, 1000070).seconds, 15.5 * D);
+  assert.deepEqual(higher.bookSuggestions.building, {
+    id: 1000070, name: '铁匠铺', level: 10, nextLevel: 11, active: false, seconds: 15.5 * D
+  });
+  assert.equal(officialCatalog.entities.find(e => e.id === 1000070).planningFromLevel, undefined);
   assert.deepEqual(row(higher, 1000070).costs, { Elixir: 31000000 });
   const axe = officialCatalog.entities.find(e => e.id === 106000063);
+  assert.equal(axe.planningFromLevel, undefined);
+  assert.ok(axe.levels.slice(-3).every(l => l.requires.some(req => req.id === 1000070 && req.level === 11)));
+  const ores = {};
+  for (const level of axe.levels.slice(0, 15)) {
+    for (const [key, value] of Object.entries(level.costs)) ores[key] = (ores[key] ?? 0) + value;
+  }
+  assert.deepEqual(ores, { CommonOre: 19460, RareOre: 870, EpicOre: 55 });
   assert.deepEqual(axe.levels.slice(-3).map(l => l.costs), [
     { CommonOre: 4000 }, { CommonOre: 4100 }, { CommonOre: 4200, RareOre: 790, EpicOre: 140 }
   ]);
   assert.equal(row(higher, 106000063).targetLevel, 33);
   assert.deepEqual(row(higher, 106000063).costs, { CommonOre: 12300, RareOre: 790, EpicOre: 140 });
+});
+
+test('投石炮取消超充，不再创建缺建或旧存档的充能行，实时推演保留普通建造', () => {
+  const id = 1000067;
+  const scatter = officialCatalog.entities.find(e => e.id === id);
+  assert.equal(scatter.supercharge, undefined);
+  const village = (...defenses) => base({ buildings: [{ data: home.id, lvl: 18 }, ...defenses] });
+  const regular = { data: id, lvl: 6, supercharge: 0, timer: 20 };
+  const noCharge = report => assert.equal(report.rows.some(r => r.id === id && r.category === 'supercharge'), false);
+  noCharge(calculate(village(), officialCatalog));
+  const plain = calculate(village(regular, { data: id, lvl: 7 }), officialCatalog);
+  for (const tier of [0, 1, 2]) {
+    const old = village(regular, { data: id, lvl: 7, supercharge: tier, ...(tier < 2 ? { timer: 10 } : {}) });
+    const report = calculate(old, officialCatalog);
+    noCharge(report);
+    assert.deepEqual(report.queue, plain.queue);
+    assert.equal(report.queue[0].category, 'building');
+    assert.equal(report.queue[0].nextLevel, 7);
+    assert.deepEqual(report.groups, plain.groups);
+    assert.deepEqual(report.costs, plain.costs);
+    assert.deepEqual(report.rows.find(row => row.id === id && row.level === 6).costs, {});
+    assert.ok(report.warnings.some(s => s.includes('投石炮已取消超级充能')));
+    for (const elapsed of [0, 5, 20]) {
+      const live = advanceSnapshot(old, old.timestamp + elapsed, officialCatalog);
+      assert.equal(live.activeRemaining, elapsed < 20 ? 1 : 0);
+      assert.deepEqual(live.completed.map(c => c.category), elapsed < 20 ? [] : ['building']);
+      const result = calculate(live.data, officialCatalog);
+      noCharge(result);
+      assert.equal(result.queue.length, elapsed < 20 ? 1 : 0);
+    }
+    assert.equal(old.buildings[2].timer, tier < 2 ? 10 : undefined);
+  }
 });
 
 test('缺少导出列表只给已知小计，显式空列表才生成可用但未解锁项目',()=>{

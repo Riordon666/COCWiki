@@ -399,9 +399,10 @@
     const unlockThMap = new Map(sorted.map(entity => [entity.id, unlockHall(catalog, entity)]));
     const releaseMap = globalThis.COCWikiReleases || {};
     const cnEvents = globalThis.COCUpcomingCatalog?.cnEventSchedules || {};
-    const releaseDateOf = entity => String(cnEvents[entity.id]?.expectedStart || entity.released || releaseMap[String(entity.id)] || '');
+    // The CN directory sorts by local availability. The release map records the first launch across regions.
+    const releaseDateOf = entity => String(cnEvents[entity.id]?.start?.slice(0, 10) || entity.released || releaseMap[String(entity.id)] || '');
     // Keep planned releases distinguishable after their target date until the source is updated.
-    const releaseIsEstimated = entity => Boolean(cnEvents[entity.id]?.expectedStart) || entity.region?.includes('预埋') ||
+    const releaseIsEstimated = entity => entity.region?.includes('预埋') ||
       craftedMeta[String(entity.id)]?.statusTone === 'upcoming' ||
       (globalThis.COCWikiReleaseEstimates?.[entity.id] != null && globalThis.COCWikiReleaseEstimates[entity.id] === releaseDateOf(entity));
     const compareDate = (a, b, desc) => {
@@ -665,7 +666,7 @@
       const sub = shown == null ? (e.modules?.length ? e.modules.length + ' 个模块' : '查看详情') : 'Lv.' + shown;
       const badge = rarityBadge(e, craftedMeta);
       const relDate = releaseDateOf(e);
-      const datePrefix = cnEvents[e.id] ? '国服预计 ' : releaseIsEstimated(e) ? '预计 ' : '';
+      const datePrefix = cnEvents[e.id]?.start ? '国服 ' : releaseIsEstimated(e) ? '预计 ' : '';
       const sortMeta = (s.sort === 'id-desc' || s.sort === 'id-asc')
         ? (e.temporary
             ? (e.globalId ? 'ID ' + e.globalId : [e.region, e.released ? e.released.slice(0, 7) : '限时'].filter(Boolean).join(' · '))
@@ -906,7 +907,13 @@
       const comparison = globalThis.COCUpcomingCatalog?.internationalComparisons?.[entity.id];
       const scheduleCard = cnEvent && globalThis.COCUpcomingCatalog?.items?.find(item =>
         String(item.cnScheduleFor) === String(entity.id));
-      const releaseLabel = cnEvent ? '国服铸造活动预计开启' : releaseIsEstimated(entity) ? '预计推出' : '首次推出';
+      const releaseLabel = releaseIsEstimated(entity) ? '预计推出' : '首次推出';
+      // Keep the published +08:00 calendar dates even when the visitor is in another time zone.
+      const schedules = [['国服', cnEvent], ['国际服', intlEvent]].filter(([, event]) => event?.start && event.end);
+      const eventTime = stamp => '<time datetime="' + escape(stamp) + '">' + escape(stamp.slice(5, 16).replace('T', ' ')) + '</time>';
+      const eventRows = schedules.map(([region, event]) =>
+        '<a class="cw-schedule-source" href="' + escape(event.noticeUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + region + '铸造活动公告">' +
+        '<b>' + region + '</b><span>' + eventTime(event.start) + ' 至 ' + eventTime(event.end) + '</span></a>').join('');
       const heroKpis = isTemp
         ? '<span>等级机制 <b>随大本同步（1–' + escape(maxLevel) + ' 级）</b></span>' +
           (focusRow?.stats?.HousingSpace != null ? '<span>占用空间 <b>' + escape(statText(focusRow.stats.HousingSpace, 'HousingSpace')) + '</b></span>' : '') +
@@ -916,7 +923,7 @@
             ? '<span>所属周期 <b>' + escape(craftedInfo.phaseTitle + ' · ' + craftedInfo.period) + '</b></span>' +
               '<span>开放门槛 <b>' + escape(craftedInfo.hallLabel) + '</b></span>'
             : (Number.isFinite(minTh) ? '<span>解锁门槛 <b>' + hallPrefix + minTh + '</b></span>' : '') +
-              (entityRel ? '<span>' + releaseLabel + ' <b>' + escape(entityRel) + '</b></span>' : '')) +
+              (!eventRows && entityRel ? '<span>' + releaseLabel + ' <b>' + escape(entityRel) + '</b></span>' : '')) +
           (hallQuota != null && hallQuota > 0 ? '<span>' + hallPrefix + escape(s.detailHall) + ' 配额 <b>' + escape(integer.format(hallQuota)) + '</b></span>' : '') +
           (focusRow ? '<span>' + singleLabel + '工时 <b>' + escape(duration(focusPrice?.seconds)) + '</b></span>' +
             '<span>' + singleLabel + '费用 ' + resHTML(displayCosts(focusPrice?.costs, focusRow), 15) + '</span>' : '');
@@ -941,17 +948,19 @@
               '<span class="cw-hero-id">' + escape(heroIdLabel) + '</span>' +
             '</div>' +
             '<h3 tabindex="-1">' + escape(entity.name) + (entity.key ? ' <small lang="en">' + escape(entity.key) + '</small>' : '') + '</h3>' +
-            '<div class="cw-hero-kpis">' + heroKpis +
-              (cnEvent ? '<a class="cw-schedule-source" href="' + escape(cnEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国服延期公告</a>' : '') +
-              (intlEvent ? '<span>国际服铸造活动 <b>' + escape(intlEvent.expectedStart ? '预计 ' + intlEvent.expectedStart + ' 开启' : '已延期，新日期待公布') + '</b></span>' +
-                '<a class="cw-schedule-source" href="' + escape(intlEvent.noticeUrl) + '" target="_blank" rel="noopener noreferrer">国际服延期公告</a>' : '') + '</div>' +
+            '<div class="cw-hero-kpis">' + heroKpis + '</div>' +
+            (eventRows ? '<div class="cw-event-schedules"><strong>' + escape(schedules[0][1].start.slice(0, 4)) +
+              ' 铸造活动（北京时间）</strong>' + eventRows + '</div>' : '') +
           '</div>' +
         '</header>' +
-        (comparison ? '<aside class="cw-region-note" aria-label="国际服对照"><strong>国际服对照</strong><p>' + escape(comparison.text) + '</p>' +
+        (comparison ? '<aside class="cw-region-note" aria-label="双服变动"><strong>双服变动</strong><p>' + escape(comparison.text) + '</p>' +
           '<small>' + escape(comparison.calcNote || '本页等级和费用按国服数据计算。') + '</small>' +
           (comparison.cardId ? '<a href="#wiki/upcoming/' + encodeURIComponent(comparison.cardId) + '">查看版本变化</a>' : '') +
           (scheduleCard ? '<a href="#wiki/upcoming/' + encodeURIComponent(scheduleCard.id) + '">查看双服活动日程</a>' : '') +
-          (comparison.sourceUrl ? '<a href="' + escape(comparison.sourceUrl) + '" target="_blank" rel="noopener noreferrer">国际服官方说明</a>' : '') +
+          (scheduleCard?.secondaryLinkHash ? '<a href="' + escape(scheduleCard.secondaryLinkHash) + '">' + escape(scheduleCard.secondaryLinkLabel || '查看关联条目') + '</a>' : '') +
+          [[comparison.sourceUrl, comparison.sourceLabel], [comparison.secondarySourceUrl, comparison.secondarySourceLabel]]
+            .filter(([url]) => url && !schedules.some(([, event]) => event.noticeUrl === url))
+            .map(([url, label]) => '<a href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label || '官方公告') + '</a>').join('') +
           '</aside>' : '');
 
       if (!rows.length) {
@@ -1225,7 +1234,7 @@
           '<button type="button" data-charge="1" aria-pressed="' + s.charge + '">超级充能 (' + entity.supercharge.length + ')</button>' +
         '</div>' : '') +
         (merges.length && !s.charge ? '<div class="cw-merge-bar"><span>合成消耗</span>' + merges.join('<i class="cw-plus">+</i>') + '</div>' : '') +
-        (entity.limitNote ? '<p class="cw-callout">' + escape(entity.limitNote) + '</p>' : '') +
+        (entity.limitNote && !comparison?.calcNote ? '<p class="cw-callout">' + escape(entity.limitNote) + '</p>' : '') +
         (allowed.length ? panel : '<p class="cw-callout">当前大本筛选下没有已确认可用的等级。</p>') +
         '<div class="cw-table-heading">' +
           '<h4>逐级升级明细 <small>(' + rows.length + ' 级' + (varyingStats.length ? ' · 已收录 ' + varyingStats.length + ' 项成长属性' : '') + ')</small></h4>' +

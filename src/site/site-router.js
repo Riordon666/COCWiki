@@ -10,7 +10,7 @@
     upgrade: { label: '升级图鉴', root: 'wiki-upgrade', summary: '建筑、兵种与装备的升级数据' },
     appearance: { label: '外观图鉴', root: 'wiki-appearance', summary: '英雄皮肤、村庄场景与其他装扮' },
     items: { label: '道具图鉴', root: 'wiki-items', summary: '魔法物品、零食、资源与机制速查' },
-    upcoming: { label: '未来前瞻', root: 'wiki-upcoming', summary: '双服活动公告、国际服版本变动与客户端前瞻' }
+    upcoming: { label: '未来前瞻', root: 'wiki-upcoming', summary: '双服活动公告、版本变动与客户端前瞻' }
   };
   const resources = new Map();
   const initialization = new Map();
@@ -70,7 +70,7 @@
 
   async function initialize({ module, section }) {
     if (module === 'gifts') {
-      await Promise.all(['detail.css', 'forms.css', 'data.js', 'engine.js'].map(file => load('src/gifts/' + file)));
+      await Promise.all([load('data/upcoming.js'), ...['detail.css', 'forms.css', 'data.js', 'engine.js'].map(file => load('src/gifts/' + file))]);
       await Promise.all(['detail.js', 'forms.js'].map(file => load('src/gifts/' + file)));
       await load('src/gifts/app.js');
       if (!globalThis.App) throw new Error('礼包模块初始化失败');
@@ -111,7 +111,7 @@
     const view = module === 'wiki' ? 'src/wiki/wiki' : 'src/progress/progress-view';
     const [catalog] = await Promise.all([
       loadUpgradeCatalog(), load('src/progress/progress-engine.js'), load(view + '.css'),
-      ...(module === 'progress' ? [load('src/progress/queue-boost.js'), load('src/progress/village-sync.js'), load('src/progress/village-sync.css'), load('src/site/share-card.js'), load('src/site/share-card.css')] : []),
+      ...(module === 'progress' ? [load('data/upcoming.js'), load('src/progress/queue-boost.js'), load('src/progress/village-sync.js'), load('src/progress/village-sync.css'), load('src/site/share-card.js'), load('src/site/share-card.css')] : []),
       ...(module === 'wiki' ? [load('src/wiki/cosmetics.css'), load('data/temp-troops.js'), load('data/crafted-defenses.js'), load('data/super-troops.js'), load('data/temp-extras.js'), load('data/wiki-releases.js'), load('data/upcoming.js')] : [])
     ]);
     await load(view + '.js');
@@ -348,6 +348,10 @@
       if (module === 'progress') globalThis.COCVillageSync?.navigate(route.shareCode || '');
       showStatus('');
       if (different) window.scrollTo(0, 0);
+      if (hash === 'gifts/forge') {
+        history.replaceState(null, '', '#gifts');
+        globalThis.App.openForge();
+      }
       if (module === 'gifts' && (hash === 'rules' || hash === 'workspace')) {
         if (hash === 'rules') $('rules').open = true;
         requestAnimationFrame(() => $(hash).scrollIntoView());

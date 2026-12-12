@@ -314,7 +314,7 @@
       '<div id="pv-message" role="status" aria-live="polite"></div>' +
       '<details class="pv-card pv-events-card" id="pv-events-section" open>' +
         '<summary class="pv-events-head">' +
-          '<span class="pv-events-title"><strong>部落常规日程</strong><small>北京时间 · 以游戏内为准</small></span>' +
+          '<span class="pv-events-title"><strong>国服活动日程</strong><small>北京时间 · 以游戏内为准</small></span>' +
         '</summary>' +
         '<div id="pv-events" class="pv-events-grid"></div>' +
       '</details>' +
@@ -338,10 +338,10 @@
             '</div>' +
             '<button type="button" id="pv-config-toggle" aria-expanded="false" aria-controls="pv-target pv-builders pv-helpers">计算设置<span id="pv-config-summary"></span></button>' +
             '<label><span>计算目标</span><select id="pv-target"><option value="current">满当前大本</option><option value="max" data-caption="满最高大本">满 19 本 / 最高夜本</option></select></label>' +
-            '<label><span>家乡工人</span><select id="pv-builders">' + [1, 2, 3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : n === 7 ? ' data-caption="7 工人"' : '') + '>' + (n === 7 ? '7 工人（专属包月）' : n + ' 工人') + '</option>').join('') + '</select></label>' +
+            '<label><span>家乡工人</span><select id="pv-builders">' + [1, 2, 3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + (n === 6 ? ' selected' : n === 7 ? ' data-caption="7 工人"' : '') + '>' + (n === 7 ? '7 工人（临时月卡）' : n + ' 工人') + '</option>').join('') + '</select></label>' +
             '<label class="pv-check"><input type="checkbox" id="pv-helpers"><span>按帮手每日满额估算</span></label>' +
           '</div>' +
-          '<p id="pv-builder-note" class="pv-builder-note" hidden>第 7 名工人需购买 300 点券包月礼包</p>' +
+          '<p id="pv-builder-note" class="pv-builder-note" hidden>30 天临时建筑工人月卡已于 12 月 5 日下架，有效期内仍可按 7 人计算。</p>' +
         '</div>' +
         '<div id="pv-totals" class="pv-totals"></div>' +
         '<div id="pv-quicknav" class="pv-quicknav" role="navigation" aria-label="本页快捷跳转"></div>' +
@@ -357,7 +357,7 @@
           '<div id="pv-queue"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-costs-section">' +
-          '<div class="pv-block-head"><h3>家乡常驻项目剩余升级成本</h3><p>仅汇总家乡常驻建筑、兵种、小队、英雄与装备矿石（已扣除在建项目本级已付费用）；夜世界及周期充能费用请见下方明细，首次改装费与建筑大师工时需另计。<span id="pv-plan-source" hidden> 本目标含国际服规划等级（<a href="#wiki/upcoming/upcoming-blacksmith-11">铁匠铺 11 级、暴雪战斧 31–33 级</a>），国服开放时间待确认。</span></p></div>' +
+          '<div class="pv-block-head"><h3>家乡常驻项目剩余升级成本</h3><p>仅汇总家乡常驻建筑、兵种、小队、英雄与装备矿石（已扣除在建项目本级已付费用）；夜世界及周期充能费用请见下方明细，首次改装费与建筑大师工时需另计。<span id="pv-axe-note" hidden> 装备总成本含<a href="#wiki/upcoming/upcoming-blacksmith-11">暴雪战斧</a>，19 本「瞬筑天工」称号无需获取或升级战斧。</span></p></div>' +
           '<div id="pv-costs" class="pv-costs"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-books-section">' +
@@ -386,7 +386,6 @@
 
     const find = selector => root.querySelector(selector);
     const field = key => find('#pv-' + key);
-    const planningLevels = new Map(catalog.entities.filter(e => e.planningFromLevel).map(e => [e.id, e.planningFromLevel]));
     const btn = key => find('[data-do="' + key + '"]');
     const entry = find('.pv-import');
     let snapshot = null, effectiveSnapshot = null, liveAdvance = null, report = null, inventory = {}, page = 0, confirmDelete = null, clockTimer;
@@ -496,7 +495,7 @@
       field('results').hidden = true;
       field('th-thumb').replaceChildren();
       field('group').value = '';
-      field('plan-source').hidden = true;
+      field('axe-note').hidden = true;
       setViewState('empty');
       for (const name of ['title', 'date', 'mode-pill', 'totals', 'quicknav', 'warnings', 'groups',
         'queue', 'completed', 'boost', 'costs', 'books', 'table', 'page']) field(name)?.replaceChildren();
@@ -709,7 +708,7 @@
         '</div>'
       ).join('');
 
-      field('plan-source').hidden = !report.rows.some(row => row.targetLevel >= (planningLevels.get(row.id) ?? Infinity));
+      field('axe-note').hidden = !report.rows.some(row => row.id === 106000063 && row.targetLevel > 0);
       if (!preserveCosts) renderCosts(preserveFocus);
       renderQueue();
       renderBooks();

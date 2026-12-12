@@ -1,5 +1,5 @@
 (function(catalog) {
-  if (!catalog || catalog.meta.buildId !== "ffa7baf0461c656784f4") {
+  if (!catalog || catalog.meta.buildId !== "d04afee81c614757f015") {
     throw new Error("国服数据分片版本不一致，请刷新后重试。");
   }
   if (catalog.loadedShards.lab) return;

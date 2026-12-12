@@ -199,6 +199,24 @@
     }
   }
 
+  const forgeUnits = Object.freeze({CommonOre: 1000, RareOre: 100, EpicOre: 10});
+
+  // 铸造进度里的升 15 级矿石包含在全程总量中，分别估算，不能相加或作为礼包排名依据。
+  function estimateForge(offer, prices, couponsPerYuan) {
+    number(couponsPerYuan, '每元点券', {positive: true});
+    let total = 0, upgrade = 0;
+    for (const [type, unit] of Object.entries(forgeUnits)) {
+      number(prices[type], '矿石估值');
+      number(offer.total[type], '全程矿石数量', {integer: true});
+      number(offer.upgrade[type], '升至 15 级矿石数量', {integer: true, max: offer.total[type]});
+      total += offer.total[type] * prices[type] / unit;
+      upgrade += offer.upgrade[type] * prices[type] / unit;
+    }
+    number(total, '矿石价值');
+    number(total / couponsPerYuan, '矿石折算价值');
+    return {total, upgrade, totalYuan: total / couponsPerYuan, upgradeYuan: upgrade / couponsPerYuan};
+  }
+
   function validateSettings(s) {
     object(s, '估值设置');
     number(s.couponsPerYuan, '每元点券', {positive: true});
@@ -447,6 +465,6 @@
 
   globalThis.COCEngine = Object.freeze({
     SKIN_COUPONS, DEFAULT_NORMAL_BOOK_MINUTES, DEFAULT_HERO_BOOK_MINUTES, readSnapshot,
-    categoryColors, calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
+    forgeUnits, estimateForge, categoryColors, calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
   });
 })();

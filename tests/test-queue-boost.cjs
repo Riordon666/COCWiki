@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { applyRateIntervals, simulateQueue, getClanEvents, BOOST_DEFS } = require('../src/progress/queue-boost.js');
 const { getSiteHost } = require('../src/site/share-card.js');
 
+require('../data/upcoming.js');
 const H = 3600;
 
 test('队列加速积分：单药水、双药水叠加、短剩余工期不超扣及国服24倍强力药水', () => {
@@ -86,7 +87,7 @@ test('部落常规周期日程：突袭周末、联赛报名/赛程、部落竞�
   assert.equal(cwl.status, 'active');
   assert.equal(cwl.targetMs, Date.UTC(2026, 11, 11, 8, 0, 0));
   assert.equal(cg.status, 'upcoming');
-  assert.equal(cg.targetMs, Date.UTC(2026, 11, 22, 8, 0, 0));
+  assert.equal(cg.targetMs, Date.UTC(2026, 11, 24, 8, 0, 0));
   assert.equal(trader.targetMs, Date.UTC(2026, 11, 8, 8, 0, 0)); // Tue Dec 8 08:00 UTC (16:00 UTC+8)
   assert.equal(season.targetMs, Date.UTC(2027, 0, 1, 8, 0, 0));
 
@@ -94,12 +95,29 @@ test('部落常规周期日程：突袭周末、联赛报名/赛程、部落竞�
   const dec1 = getClanEvents(Date.UTC(2026, 11, 1, 10, 0, 0));
   assert.equal(dec1.find(e => e.id === 'cwl').status, 'signup');
 
-  // Dec 25 10:00 UTC -> Clan Games active (ends Dec 28 08:00 UTC)
+  // Dec 25 10:00 UTC -> Clan Games active (ends Dec 30 08:00 UTC)
   const dec25 = getClanEvents(Date.UTC(2026, 11, 25, 10, 0, 0));
   assert.equal(dec25.find(e => e.id === 'clanGames').status, 'active');
-  assert.equal(dec25.find(e => e.id === 'clanGames').targetMs, Date.UTC(2026, 11, 28, 8, 0, 0));
+  assert.equal(dec25.find(e => e.id === 'clanGames').targetMs, Date.UTC(2026, 11, 30, 8, 0, 0));
 });
 
 test('分享图默认域名兜底为正式站点 coc.riordon.xyz', () => {
   assert.equal(getSiteHost(), 'coc.riordon.xyz');
+});
+
+test('国服铸造按北京时刻开关，12 月竞赛接档，跨年恢复常规日程', () => {
+  const forge = globalThis.COCUpcomingCatalog.cnEventSchedules[106000063];
+  const start = Date.parse(forge.start), end = Date.parse(forge.end);
+  const event = (ms, id = 'clanGames') => getClanEvents(ms).find(row => row.id === id);
+  assert.equal(event(start - 1000, 'forge').remainingSeconds, 1);
+  assert.equal(event(start, 'forge').targetMs, end);
+  assert.equal(event(start, 'forge').status, 'active');
+  assert.equal(event(end, 'forge'), undefined);
+  assert.equal(event(Date.UTC(2026, 10, 29)).targetMs, end);
+  assert.equal(event(end - 1000).status, 'upcoming');
+  assert.equal(event(end - 1000).remainingSeconds, 1);
+  assert.equal(event(end).status, 'active');
+  assert.match(event(end).scheduleNote, /24 日/);
+  assert.equal(event(Date.UTC(2026, 11, 30, 8)).targetMs, Date.UTC(2027, 0, 22, 8));
+  assert.equal(event(Date.UTC(2027, 11, 22, 8)).targetMs, Date.UTC(2027, 11, 28, 8));
 });

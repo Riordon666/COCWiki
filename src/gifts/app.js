@@ -124,10 +124,16 @@
     showTab('compare');
   }
 
+  function openForge() {
+    const offer = globalThis.COCUpcomingCatalog?.forgeOffer;
+    if (!offer) return toast('请刷新页面，重新加载铸造令牌奖励。');
+    COCForms.openForge(offer);
+  }
+
   globalThis.App = {
     get state() { return state; },
     get mode() { return mode; },
-    icon, toast, savePackage, saveSettings, previewPackage, deletePackage,
+    icon, toast, openForge, savePackage, saveSettings, previewPackage, deletePackage,
     selectOption: choose, compareWith, editPackage: pkg => COCForms.openEditor(pkg)
   };
 
@@ -169,6 +175,15 @@
     $('benchmark').innerHTML =
       '<div class="bench-main">' + icon('target', 15) + '<strong>100 分基准</strong><span>' + esc(description) + '</span></div>' +
       (!usesDefault(s, COC_DEFAULT.settings) ? '<small class="custom-label">自定义估值</small>' : '');
+    if (globalThis.COCUpcomingCatalog?.forgeOffer) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'forge-trial';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.innerHTML = '<img width="22" height="22" alt="" src="assets/wiki/106000063.webp">铸造令牌试算';
+      button.addEventListener('click', openForge);
+      $('benchmark').querySelector('.bench-main').append(button);
+    }
   }
 
   function optionBadgeMeta(r) {
@@ -479,7 +494,7 @@
       '<p>礼包附带的皮肤每件按 <code>' + E.SKIN_COUPONS + ' 点券</code> 折算，只计入综合分。</p>' +
       '<p>默认 1 元 = ' + compact(s.couponsPerYuan) + ' 点券。以上为个人发育估值，非官方售价，不可兑换现金。</p></section>' +
       '<section><h3>工人药水净收益</h3>' +
-      '<p>单瓶净节省分钟 =（倍速 − 1）× 持续分钟 × 活跃工人数（当前 ' + s.activeBuilders + ' 名；第 7 名工人需 300 点券购买专属工人包月礼包），按合计工时计算且假设无提前完工浪费。</p>' +
+      '<p>单瓶净节省分钟 =（倍速 − 1）× 持续分钟 × 活跃工人数（当前 ' + s.activeBuilders + ' 名；仅在临时建筑工人月卡有效期内计入第 7 名工人），按合计工时计算且假设无提前完工浪费。</p>' +
       '<p>普通药水：' + pot('builderPotion') + '。<br>强力药水：' + pot('strongBuilderPotion') + '。</p></section>' +
       '<section><h3>互斥方案与魔法书</h3>' +
       '<p>同一礼包的互斥方案独立计分，附赠符石各自只计一次。同礼包内两项原始评分误差 ≤ 10⁻⁸ 的怀表方案自动合并；排序使用未舍入原值。</p>' +

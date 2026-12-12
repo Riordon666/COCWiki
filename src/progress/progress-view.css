@@ -1189,10 +1189,13 @@ html[data-module="progress"] { scroll-padding-top: 12px; }
   .pv-setup-title { gap: 10px; }
   .pv-setup-title p { font-size: .875rem; }
 }
+@media (min-width: 1300px) {
+  .pv-events-grid:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (min-width: 981px) and (max-width: 1299px) {
   .pv-events-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .pv-ev-card { grid-column: span 2; }
-  .pv-ev-card:nth-child(n+4) { grid-column: span 3; }
+  .pv-events-grid:not(:has(:nth-child(6))) .pv-ev-card:nth-child(n+4) { grid-column: span 3; }
 }
 @media (min-width: 541px) and (max-width: 980px) {
   .pv-ev-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
