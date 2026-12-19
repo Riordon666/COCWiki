@@ -464,7 +464,7 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   assert.match(releases[ascIds[0]] || '', /^2012-08-02$/);
 });
 
-test('未来前瞻独立模块收录第四种矿石索引与未实装情报，支持搜索与分类筛选', () => {
+function mountUpcomingFixture(initialId = '') {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
@@ -474,25 +474,13 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
     body: { classList: { add: name => bodyClasses.add(name), remove: name => bodyClasses.delete(name) } }
   });
   const sandbox = {
-    location: { hash: '#wiki/upcoming' },
+    location: { hash: initialId ? '#wiki/upcoming/' + initialId : '#wiki/upcoming' },
     history: { state: null, replaceState(state, _, url) { this.state = state; sandbox.location.hash = url; } }
   };
   vm.runInNewContext(fs.readFileSync(path.join(site, 'data/upcoming.js'), 'utf8'), sandbox);
   vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/upcoming.js'), 'utf8'), sandbox);
 
   const items = sandbox.COCUpcomingCatalog.items;
-  assert.equal(new Set(items.map(item => item.id)).size, items.length);
-  assert.ok(items.some(item => item.id === 'upcoming-blacksmith-11'));
-  assert.ok(items.some(item => item.id === 'upcoming-craft-event-materials'));
-  const ore = items.find(i => i.id === 'upcoming-fourth-ore');
-  assert.ok(ore && ore.art === '' && /herogear_resource_special3/.test(ore.english));
-  for (const item of items) {
-    if (!item.art) continue;
-    assert.match(item.art, /^assets\/[\w/-]+\.webp$/);
-    const bytes = fs.readFileSync(path.join(site, item.art));
-    assert.ok(bytes.length > 20 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP', item.art);
-  }
-
   const nodes = new Map();
   const makeNode = () => Object.assign(new EventTarget(), {
     value: '', innerHTML: '', textContent: '', hidden: false,
@@ -507,25 +495,8 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
       return nodes.get(sel);
     }
   });
-  sandbox.COCUpcoming.mount(root);
+  sandbox.COCUpcoming.mount(root, initialId);
   const listNode = nodes.get('[data-upcoming="list"]');
-  assert.equal(Array.from(listNode.innerHTML.matchAll(/data-upcoming-id="/g)).length, items.length);
-  assert.match(listNode.innerHTML, /第四种装备矿石/);
-
-  const searchEv = new Event('input');
-  Object.defineProperty(searchEv, 'target', { value: { dataset: { upcoming: 'search' }, value: '矿石' } });
-  root.dispatchEvent(searchEv);
-  assert.match(listNode.innerHTML, /upcoming-fourth-ore/);
-  assert.doesNotMatch(listNode.innerHTML, /upcoming-lny27-cosmetics/);
-
-  const regionalEv = new Event('input');
-  Object.defineProperty(regionalEv, 'target', { value: { dataset: { upcoming: 'search' }, value: '国际服 2026-12-22 16:00' } });
-  root.dispatchEvent(regionalEv);
-  assert.match(listNode.innerHTML, /upcoming-craft-event-materials/);
-  assert.match(listNode.innerHTML, /href="#wiki\/upcoming\/upcoming-craft-event-materials"/);
-  assert.match(listNode.innerHTML, /国服 12-12 至 12-24/);
-  assert.doesNotMatch(listNode.innerHTML, /<dl|<ul|target="_blank"/);
-
   const modal = nodes.get('[data-upcoming="detail"]');
   const search = root.querySelector('[data-upcoming="search"]');
   function openDeepLink(id) {
@@ -541,6 +512,45 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
     doc.dispatchEvent(event);
     return event.defaultPrevented;
   }
+
+  function searchFor(value) {
+    search.value = value;
+    const event = new Event('input');
+    Object.defineProperty(event, 'target', { value: { dataset: { upcoming: 'search' }, value } });
+    root.dispatchEvent(event);
+  }
+  return { root, sandbox, items, bodyClasses, listNode, modal, search, searchFor, openDeepLink, pressRight };
+}
+
+test('未来前瞻独立模块收录第四种矿石索引与未实装情报，支持搜索与分类筛选', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const site = path.join(__dirname, '..');
+  const { items, sandbox, bodyClasses, listNode, modal, search, searchFor, openDeepLink, pressRight } = mountUpcomingFixture();
+  assert.equal(new Set(items.map(item => item.id)).size, items.length);
+  assert.ok(items.some(item => item.id === 'upcoming-blacksmith-11'));
+  assert.ok(items.some(item => item.id === 'upcoming-craft-event-materials'));
+  const ore = items.find(i => i.id === 'upcoming-fourth-ore');
+  assert.ok(ore && ore.art === '' && /herogear_resource_special3/.test(ore.english));
+  for (const item of items) {
+    if (!item.art) continue;
+    assert.match(item.art, /^assets\/[\w/-]+\.webp$/);
+    const bytes = fs.readFileSync(path.join(site, item.art));
+    assert.ok(bytes.length > 20 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP', item.art);
+  }
+
+  assert.equal(Array.from(listNode.innerHTML.matchAll(/data-upcoming-id="/g)).length, items.length);
+  assert.match(listNode.innerHTML, /第四种装备矿石/);
+
+  searchFor('矿石');
+  assert.match(listNode.innerHTML, /upcoming-fourth-ore/);
+  assert.doesNotMatch(listNode.innerHTML, /upcoming-lny27-cosmetics/);
+
+  searchFor('国际服 2026-12-22 16:00');
+  assert.match(listNode.innerHTML, /upcoming-craft-event-materials/);
+  assert.match(listNode.innerHTML, /href="#wiki\/upcoming\/upcoming-craft-event-materials"/);
+  assert.match(listNode.innerHTML, /国服 12-12 至 12-24/);
+  assert.doesNotMatch(listNode.innerHTML, /<dl|<ul|target="_blank"/);
 
   openDeepLink('upcoming-craft-event-materials');
   assert.match(modal.innerHTML, /双服日程 · 北京时间/);
@@ -587,6 +597,64 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   assert.equal(modal.open, false);
   assert.equal(sandbox.location.hash, '#wiki/upcoming');
   assert.equal(focus, 'search');
+});
+
+test('2027 路线图直链展示官方方向、海外爆料和玩家预测，各类信息可追溯', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { items, listNode, modal, pressRight, sandbox } = mountUpcomingFixture('roadmap-2027');
+  const [entry, next] = items;
+  assert.equal(entry.id, 'roadmap-2027');
+  assert.match(listNode.innerHTML, /href="#wiki\/upcoming\/roadmap-2027"/);
+  assert.equal(modal.open, true);
+
+  const { official, rumors, equipment } = entry.roadmap;
+  assert.equal(official.length, 4);
+  assert.equal(rumors.length, 6);
+  assert.match(JSON.stringify(official), /下一等级大本营/);
+  assert.match(JSON.stringify(official), /推算为 20 本/);
+  for (const row of official) {
+    assert.match(row.icon, /^assets\/wiki\/\d+\.webp$/);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', row.icon)));
+  }
+  assert.match(JSON.stringify(rumors), /新战宠/);
+  assert.doesNotMatch(JSON.stringify(official), /新战宠|夜世界|3\s*件传奇/);
+  assert.match(JSON.stringify(equipment), /3\s*件传奇/);
+  assert.match(equipment.text, /2、6、10 月.*史诗.*4、8、12 月.*传奇/);
+  const text = modal.innerHTML.replace(/<[^>]+>|\s/g, '');
+  for (const term of ['2027年更新路线图', '国服', '官方确认', '海外爆料', '玩家预测', '新战宠', '3件史诗', '3件传奇']) {
+    assert.ok(text.includes(term), '详情缺少 ' + term);
+  }
+  assert.match(modal.innerHTML, /href="https:\/\/supercell\.com\/en\/careers\//);
+  for (const url of [
+    'https://www.youtube.com/shorts/c8lZD1IciMc',
+    'https://www.douyin.com/video/7720903423947705654',
+    'https://www.reddit.com/r/ClashOfClans/comments/1yjherf/comment/19u1e53xi0mpu/'
+  ]) assert.ok(modal.innerHTML.includes('href="' + url + '"'), url);
+
+  assert.equal(pressRight(), true);
+  assert.equal(sandbox.location.hash, '#wiki/upcoming/' + next.id);
+  assert.ok(modal.innerHTML.includes(next.title));
+});
+
+test('前瞻目录能按年度分类和路线图内的战宠、夜世界、装备预测检索', () => {
+  const { root, listNode, searchFor, openDeepLink, pressRight } = mountUpcomingFixture();
+  const cats = root.querySelector('[data-upcoming="cats"]');
+  assert.match(cats.innerHTML, /data-upcoming-cat="年度路线图"/);
+  const click = new Event('click');
+  const category = { dataset: { upcomingCat: '年度路线图' } };
+  Object.defineProperty(click, 'target', { value: {
+    closest: selector => selector === '[data-upcoming-cat]' ? category : null
+  } });
+  root.dispatchEvent(click);
+  const visibleIds = () => Array.from(listNode.innerHTML.matchAll(/data-upcoming-id="([^"]+)"/g), m => m[1]);
+  assert.deepEqual(visibleIds(), ['roadmap-2027']);
+  for (const query of ['2027 新战宠', '2027 夜世界', '2027 3 件传奇', '2027年 4月', '2027 3件传奇', '2027 20本', '2027 黑油法术']) {
+    searchFor(query);
+    assert.deepEqual(visibleIds(), ['roadmap-2027'], query);
+  }
+  openDeepLink('roadmap-2027');
+  assert.equal(pressRight(), false, '仅一个匹配结果时不应翻到其他情报');
 });
 
 test('历期精工防御独立分片收录全部 5 期 15 座（每期 3 座为一套），且不污染常驻目录与村庄进度', () => {

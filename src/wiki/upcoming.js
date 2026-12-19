@@ -41,25 +41,37 @@
         .map(([label, event]) => [label, '开始 ' + stamp(event.start) + '\n结束 ' + stamp(event.end)]);
     }
 
+    function roadmapTerms(plan) {
+      if (!plan) return [];
+      return [
+        '官方确认 海外爆料 玩家预测', plan.note,
+        ...plan.official.flatMap(row => [row.title, row.detail]),
+        ...plan.rumors.flatMap(row => [row.when, row.text]),
+        plan.equipment.title, plan.equipment.text,
+        ...[...plan.officialSources, ...plan.rumorSources, plan.equipment.source].map(([, label]) => label)
+      ];
+    }
+
     const searchIndex = new Map(items.map(item => [
       item.id,
       norm([
         item.title, item.english, item.category, item.status, item.versionHint,
-        item.summary, item.sourceLabel, item.secondarySourceLabel, ...scheduleFacts(item).flat(), ...(item.facts || []).flat(), ...(item.bullets || [])
-      ].join(' '))
+        item.summary, item.sourceLabel, item.secondarySourceLabel, ...scheduleFacts(item).flat(),
+        ...(item.facts || []).flat(), ...(item.bullets || []), ...roadmapTerms(item.roadmap)
+      ].join(' ')).replace(/(\d)\s+(?=[年月件本])/g, '$1')
     ]));
 
     container.innerHTML =
       '<section class="cu-upcoming cc-look">' +
         '<header class="cc-look-header cu-header">' +
           '<h2>未来前瞻</h2>' +
-          '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> 两服公告与客户端配置' +
+          '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> 年度路线图、双服公告与客户端配置' +
           (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : '') + '</p>' +
         '</header>' +
         '<div class="cc-look-controls cu-controls">' +
           '<div class="cc-look-searcher" role="search">' +
             '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-            '<input data-upcoming="search" type="search" aria-label="搜索前瞻情报" placeholder="搜索活动、版本、道具或建筑" autocomplete="off">' +
+            '<input data-upcoming="search" type="search" aria-label="搜索前瞻情报" placeholder="搜索年份、活动、道具或建筑" autocomplete="off">' +
             '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>' +
             '<button type="button" data-upcoming="clear" aria-label="清空搜索" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></button>' +
           '</div>' +
@@ -88,20 +100,25 @@
     }
 
     function badges(item) {
+      if (item.roadmap) {
+        return '<div class="cu-pills"><span class="cu-status is-soon">官方确认</span>' +
+          '<span class="cu-status is-index">海外爆料</span></div>';
+      }
       return '<div class="cu-pills"><span class="cu-status is-' + escape(item.statusTone || 'datamine') + '">' +
         escape(item.status) + '</span><span class="cu-cat">' + escape(item.category) + '</span></div>';
     }
 
     function renderCard(item) {
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
-      const meta = cn?.start && cn.end ? '国服 ' + cn.start.slice(5, 10) + ' 至 ' + cn.end.slice(5, 10) :
+      const meta = item.roadmap ? item.status : cn?.start && cn.end ? '国服 ' + cn.start.slice(5, 10) + ' 至 ' + cn.end.slice(5, 10) :
         item.versionHint?.split(' · ')[0] || '共 ' + (item.facts?.length || 0) + ' 项数据对照';
       return '<a class="cu-card is-tone-' + escape(item.statusTone || 'datamine') + '" href="' +
         itemHash(item.id) + '" data-upcoming-id="' + escape(item.id) + '">' +
         '<div class="cu-card-head">' + renderMedia(item) + '<div class="cu-head-copy">' +
         badges(item) + '<h3>' + escape(item.title) + '</h3></div></div>' +
         '<p class="cu-summary">' + escape(item.summary) + '</p>' +
-        '<div class="cu-card-foot"><span>' + escape(meta) + '</span><b>查看详情 →</b></div></a>';
+        '<div class="cu-card-foot"><span>' + escape(meta) + '</span><b>' +
+        (item.roadmap ? '查看路线图' : '查看详情') + ' →</b></div></a>';
     }
 
     function factRows(rows) {
@@ -109,7 +126,31 @@
         escape(text).replace(/\n/g, '<br>') + '</dd></div>').join('');
     }
 
+    function sourceLink([url, label]) {
+      return '<a class="cu-jump" href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' +
+        escape(label || '查看来源') + '</a>';
+    }
+
+    function roadmapContent(item) {
+      const plan = item.roadmap;
+      const directions = plan.official.map(row =>
+        '<li><img src="' + escape(assetUrl(row.icon)) + '" width="44" height="44" alt="">' +
+        '<div><b>' + escape(row.title) + '</b><small>' + escape(row.detail) + '</small></div></li>').join('');
+      const timeline = plan.rumors.map(row => '<li><b>' + escape(row.when) + '</b><span>' +
+        escape(row.text) + '</span></li>').join('');
+      return '<div class="cu-roadmap">' +
+        '<header class="cu-road-head"><h3 id="cu-modal-title" tabindex="-1">' + escape(item.title) + '</h3>' +
+        '<p>' + escape(plan.note) + '</p></header>' +
+        '<section class="cu-road-official"><h4>官方确认<span>开发方向</span></h4>' +
+        '<ul>' + directions + '</ul><div class="cu-links">' + plan.officialSources.map(sourceLink).join('') + '</div></section>' +
+        '<section class="cu-road-rumors"><h4>海外爆料<span>时间与内容均待核实</span></h4>' +
+        '<ol>' + timeline + '</ol><div class="cu-links">' + plan.rumorSources.map(sourceLink).join('') + '</div></section>' +
+        '<section class="cu-road-estimate"><h4>玩家预测<span>' + escape(plan.equipment.title) + '</span></h4>' +
+        '<p>' + escape(plan.equipment.text) + '</p>' + sourceLink(plan.equipment.source) + '</section></div>';
+    }
+
     function detailContent(item) {
+      if (item.roadmap) return roadmapContent(item);
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
       const intl = catalog.internationalEventSchedules?.[item.cnScheduleFor];
       const scheduleCards = scheduleFacts(item).map(row =>
@@ -119,8 +160,7 @@
         [intl?.calendarUrl, '国际服原活动日历'], [item.sourceUrl, item.sourceLabel],
         [item.secondarySourceUrl, item.secondarySourceLabel]
       ];
-      const links = sources.filter(([url], i) => url && sources.findIndex(([u]) => u === url) === i).map(([url, label]) =>
-        '<a class="cu-jump" href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label || '查看来源') + '</a>');
+      const links = sources.filter(([url], i) => url && sources.findIndex(([u]) => u === url) === i).map(sourceLink);
       for (const [hash, label] of [[item.linkHash, item.linkLabel], [item.secondaryLinkHash, item.secondaryLinkLabel]]) {
         if (hash) links.push('<a class="cu-jump" data-cu-leave href="' + escape(hash) + '">' + escape(label || '查看关联条目') + ' →</a>');
       }

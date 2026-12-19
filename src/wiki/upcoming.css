@@ -294,6 +294,118 @@
   transform: translateY(-1px);
 }
 
+/* The annual feature keeps the same footprint and navigation as the other previews. */
+.cu-card.is-tone-roadmap {
+  background:
+    radial-gradient(ellipse at top left, #275365, transparent 68%),
+    linear-gradient(130deg, #182b44, #101c30);
+  border-color: #d79c34;
+  border-top-color: #fac85f;
+}
+.is-tone-roadmap .cu-thumb { background: #10243980; border-color: #eab9559e; padding: 2px; }
+.is-tone-roadmap h3 { color: #fff7db; font-size: 1.15rem; }
+.is-tone-roadmap .cu-summary { color: #ebf2fc; }
+.is-tone-roadmap .cu-card-foot { color: #c2d6e3; border-color: #ffffff36; }
+.is-tone-roadmap .cu-card-foot b { color: #ffda78; }
+.cu-modal .cc-modal-dialog:has(.cu-roadmap) { width: min(938px, 100%); }
+.cu-roadmap {
+  display: grid;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  gap: 14px;
+  line-height: 1.5;
+}
+.cu-roadmap :is(h3, p, ul, ol) { margin: 0; }
+.cu-road-head, .cu-road-estimate { grid-column: 1 / -1; }
+.cu-road-head h3 { font-size: clamp(1.28rem, 2.1vw, 1.68rem); color: #182e42; line-height: 1.25; }
+.cu-road-head p { color: #635745; margin-top: 4px; font-size: .94rem; }
+.cu-roadmap section {
+  --accent: #166047;
+  --tint: #e4f4e9;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border: 1px solid #dbceba;
+  border-radius: 14px;
+  background: var(--cu-paper);
+  min-width: 0;
+}
+.cu-roadmap .cu-road-rumors { --accent: #954112; --tint: #ffedc6; }
+.cu-roadmap .cu-road-estimate { --accent: #694493; --tint: #eee8fc; }
+.cu-modal .cu-roadmap h4 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  align-items: baseline;
+  margin: -14px -16px 8px;
+  padding: 8px 15px;
+  border-radius: 13px 13px 0 0;
+  color: var(--accent);
+  background: var(--tint);
+  font-size: 1.04rem;
+  font-weight: 850;
+}
+.cu-roadmap h4 span { font-size: .86rem; font-weight: 650; }
+.cu-roadmap :is(ul, ol) {
+  display: grid;
+  padding: 0;
+  list-style: none;
+  flex: 1;
+  align-content: stretch;
+  margin-bottom: 9px;
+}
+.cu-roadmap li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.cu-road-official li + li { border-top: 1px solid #ede6d9; }
+.cu-road-official img { object-fit: contain; filter: drop-shadow(0 2px 2px #331f0930); }
+.cu-road-official small { display: block; color: var(--cu-muted); font-size: .86rem; }
+.cu-road-rumors li {
+  position: relative;
+  padding-left: 21px;
+  font-size: .94rem;
+}
+.cu-road-rumors li::before, .cu-road-rumors li::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+}
+.cu-road-rumors li::before { width: 2px; top: 0; bottom: 0; background: #edd099; }
+.cu-road-rumors li:first-child::before { top: 50%; }
+.cu-road-rumors li:last-child::before { bottom: 50%; }
+.cu-road-rumors li::after {
+  left: 1px;
+  top: calc(50% - 5px);
+  width: 6px;
+  height: 6px;
+  border: 2px solid #b26014;
+  border-radius: 50%;
+  background: #fff5d8;
+}
+.cu-road-rumors b { flex: 0 0 3.65em; color: var(--accent); }
+.cu-roadmap .cu-road-estimate {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 14px;
+  align-items: center;
+  font-size: .93rem;
+}
+.cu-road-estimate h4 { grid-column: 1 / -1; }
+.cu-road-estimate h4 span { font-size: 1rem; font-weight: 780; }
+.cu-roadmap .cu-jump { padding: 6px 9px; font-size: .83rem; }
+.cu-roadmap .cu-jump::after { content: "↗"; font-size: 1em; }
+.cu-roadmap .cu-links { gap: 6px; }
+@media (max-width: 840px) {
+  .cu-roadmap { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .cu-roadmap .cu-road-estimate { display: flex; align-items: stretch; }
+  .cu-road-estimate .cu-jump { align-self: flex-start; margin-top: 10px; }
+  .cu-roadmap .cu-jump { min-height: 36px; }
+}
+@media (max-width: 539px) {
+  .cu-roadmap section { padding: 10px; }
+  .cu-modal .cu-roadmap h4 { margin: -10px -10px 6px; padding: 8px 10px; }
+  .cu-road-rumors li { padding-block: 8px; padding-left: 17px; gap: 5px; }
+  .cu-roadmap .cu-jump { padding-inline: 7px; }
+  .cu-modal .cc-modal-step b { overflow-wrap: anywhere; }
+}
+
 @media (min-width: 768px) and (max-width: 1099px) {
   .cu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

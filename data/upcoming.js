@@ -1,5 +1,5 @@
 globalThis.COCUpcomingCatalog = {
-  "asOf": "2026-12-12",
+  "asOf": "2026-12-19",
   "cnEventSchedules": {
     "106000063": {
       "announcedAt": "2026-12-11T18:51:21+08:00",
@@ -59,9 +59,48 @@ globalThis.COCUpcomingCatalog = {
     }
   },
   "clientBase": "国服 19.100.1 · 国际服 19.32.18（国际服资源指纹 19.32.15）",
-  "disclaimer": "活动时间均为北京时间。国服按 12 月 11 日运营公告更新，国际服铸造档期以专项公告为准。安装包预留内容与已确认的活动分开标注。",
-  "categories": ["资源与机制", "防御与建筑", "限时兵种", "活动与外观"],
+  "disclaimer": "活动时间均为北京时间。国服与国际服分别以各自公告为准。年度路线图区分官方规划、海外爆料与玩家预测。未确认的内容不计入村庄进度。",
+  "categories": ["年度路线图", "资源与机制", "防御与建筑", "限时兵种", "活动与外观"],
   "items": [
+    {
+      "id": "roadmap-2027",
+      "title": "2027 年更新路线图",
+      "category": "年度路线图",
+      "status": "国服未定档",
+      "statusTone": "roadmap",
+      "art": "assets/wiki/1000001.webp",
+      "summary": "下一等级大本营已列入计划。4 月新战宠、5 月夜世界活动仍待证实。",
+      "roadmap": {
+        "note": "国际服开发计划，国服暂未定档。",
+        "official": [
+          { "title": "下一等级大本营", "detail": "按现有等级推算为 20 本", "icon": "assets/wiki/1000001.webp" },
+          { "title": "新英雄装备", "detail": "推出频率将视反馈调整", "icon": "assets/wiki/1000070.webp" },
+          { "title": "限时兵种", "detail": "兵种名单与活动时间待公布", "icon": "assets/wiki/1000006.webp" },
+          { "title": "精工防御", "detail": "未公布具体类型与轮换日期", "icon": "assets/wiki/152000014.webp" }
+        ],
+        "officialSources": [
+          ["https://supercell.com/en/careers/senior-producer-clash-of-clans/c4dd5b7d-6a39-49f2-96e5-159fddcfb72a/", "Supercell 招聘"],
+          ["https://supercell.com/en/games/clashofclans/blog/news/an-all-new-equipment-rarity-is-coming-to-clash-of-clans-2/", "装备公告"]
+        ],
+        "rumors": [
+          { "when": "年初", "text": "新圣水兵种、精工防御和超级充能" },
+          { "when": "4 月", "text": "19 本新战宠、防御建筑新等级" },
+          { "when": "5 月", "text": "夜世界新活动，年内第二轮精工防御" },
+          { "when": "夏季", "text": "新黑油兵种、黑油法术和建筑等级" },
+          { "when": "下半年", "text": "年内第三轮精工防御，追加超级充能" },
+          { "when": "15 周年", "text": "传有特别活动，具体内容未知" }
+        ],
+        "rumorSources": [
+          ["https://www.youtube.com/shorts/c8lZD1IciMc", "Midnight Clasher"],
+          ["https://www.douyin.com/video/7720903423947705654", "Devil Ivan"]
+        ],
+        "equipment": {
+          "title": "全年 3 件史诗、3 件传奇？",
+          "text": "玩家推测 2、6、10 月出史诗装备，4、8、12 月出传奇装备。官方尚未公布数量和日期，本站未将这些预测计入矿石需求。",
+          "source": ["https://www.reddit.com/r/ClashOfClans/comments/1yjherf/comment/19u1e53xi0mpu/", "Reddit 玩家推算"]
+        }
+      }
+    },
     {
       "id": "upcoming-craft-event-materials",
       "category": "活动与外观",
