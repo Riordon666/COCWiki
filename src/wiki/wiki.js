@@ -38,6 +38,10 @@
   const nextChevronSVG = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const collator = new Intl.Collator('zh-CN', { numeric: true });
   const integer = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+  const squadStatUnits = {
+    SquadSplashDamageCap: ' 人', SquadTrapShieldPercent: '%',
+    SquadInvisibilitySeconds: ' 秒', SquadInvulnerabilitySeconds: ' 秒'
+  };
   const mounted = new WeakMap();
   let currentView;
   const catalogRoute = '#wiki/upgrade';
@@ -613,9 +617,10 @@
     }
 
     function statText(value, key) {
-      if (value == null || value === '') return '—';
+      if (value == null || value === '') return squadStatUnits[key] ? '未解锁' : '—';
       if (typeof value === 'number') {
         const formatted = integer.format(value);
+        if (squadStatUnits[key]) return formatted + squadStatUnits[key];
         return (key === 'AttackSpeedPercentage' || key === 'ShieldProtectionPercent') ? formatted + '%' : formatted;
       }
       if (Array.isArray(value)) return value.join(' / ');
@@ -1241,7 +1246,7 @@
         '</div>' +
         fixedBar +
         (s.detailHall && rows.some(l => !gate(l, entity)) ? '<p class="cw-note">灰色行超出所选大本等级，或该级大本门槛尚待核对。</p>' : '') +
-        (varyingStats.length >= 2 ? '<p class="cw-swipe-hint">左右滑动表格可查看成长属性</p>' : '') +
+        (varyingStats.length >= 2 || varyingStats.some(k => squadStatUnits[k]) ? '<p class="cw-swipe-hint">左右滑动表格可查看成长属性</p>' : '') +
         '<div class="cw-table-scroll' + (varyingStats.length >= 3 ? ' is-dense' : '') + '" tabindex="0" aria-label="逐级升级数据"><table><thead><tr>' +
           '<th>升至</th><th>解锁条件</th><th>工时</th><th>费用</th>' +
           varyingStats.map(k => '<th class="cw-stat-th" title="' + escape(title(stats, k)) + '">' + escape(shortStatLabel(k)) + '</th>').join('') +

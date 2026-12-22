@@ -1,5 +1,5 @@
 (function(catalog) {
-  if (!catalog || catalog.meta.buildId !== "d04afee81c614757f015") {
+  if (!catalog || catalog.meta.buildId !== "7d403fd0e22856afa4eb") {
     throw new Error("国服数据分片版本不一致，请刷新后重试。");
   }
   if (catalog.loadedShards.heroes) return;

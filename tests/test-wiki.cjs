@@ -599,6 +599,74 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   assert.equal(focus, 'search');
 });
 
+test('19.32.21 版本对照限定电竞模式和国际服冷却，国服工期与秒伤独立', () => {
+  const { sandbox, modal, openDeepLink, searchFor, listNode } = mountUpcomingFixture('intl-193221-update');
+  const text = modal.innerHTML;
+  assert.match(sandbox.COCUpcomingCatalog.clientBase, /国服 19\.100\.1 · 国际服 19\.32\.21.*19\.32\.20/);
+  assert.match(text, /600 毫秒/);
+  assert.match(text, /电竞模式.*传奇降 9 级/);
+  assert.match(text, /国服安装包尚未写明/);
+  assert.match(text, /5,400 生命值和 280 每秒伤害/);
+  assert.match(text, /#wiki\/upgrade\/1000107/);
+  assert.deepEqual(byId.get(1000108).levels.map(row => row.stats.DPS), [270, 280]);
+  assert.equal(byId.get(1000107).levels[0].stats.SpikeCooldownMS, undefined);
+  searchFor('尖刺塔 0.6');
+  assert.match(listNode.innerHTML, /intl-193221-update/);
+  openDeepLink('upcoming-lny27-cosmetics');
+  assert.match(modal.innerHTML, /羊年大吉.*磨损护盾/);
+  assert.doesNotMatch(modal.innerHTML, /deco-clashmas-tree/);
+  assert.match(modal.innerHTML, /场景暂缺全景图/);
+  assert.match(modal.innerHTML, /营房外墙.*营房地面/);
+  assert.match(modal.innerHTML, /移除费用.*2,027 金币.*移除奖励.*272,727 金币/);
+  assert.equal((modal.innerHTML.match(/<a href="assets\/wiki\/res-lny27-/g) || []).length, 3);
+});
+
+test('小队速查中十套 2 级和 3 级效果逐项匹配国服升级表，队名可搜可跳转', () => {
+  const { items, modal, listNode, searchFor } = mountUpcomingFixture('intl-193221-squads');
+  const rows = items.find(x => x.id === 'intl-193221-squads').squadRows;
+  const fields = {
+    '溅射上限': ['SquadSplashDamageCap', ' 人'], '陷阱减伤': ['SquadTrapShieldPercent', '%'],
+    '部署后隐形': ['SquadInvisibilitySeconds', ' 秒'], '部署后无敌': ['SquadInvulnerabilitySeconds', ' 秒']
+  };
+  assert.equal(rows.length, 10);
+  assert.equal(new Set(rows.map(row => row[0])).size, 10);
+  for (const [id, name, effect, low, high] of rows) {
+    const entity = byId.get(id);
+    assert.equal(entity.name, name + '小队');
+    const [key, unit] = fields[effect];
+    assert.equal(entity.levels[0].stats[key], undefined);
+    assert.deepEqual(entity.levels.slice(1).map(r => r.stats[key] + unit), [low, high]);
+    assert.ok(modal.innerHTML.includes('data-cu-leave href="#wiki/upgrade/' + id + '"'));
+    assert.ok(modal.innerHTML.includes('<td>' + low + '</td><td>' + high + '</td>'));
+  }
+  searchFor('炸弹人小队 隐形');
+  assert.match(listNode.innerHTML, /intl-193221-squads/);
+});
+
+test('工人菜单、精工防御和羊年图像可追溯，休眠图标不推定触发条件', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { items, modal, openDeepLink, searchFor, listNode } = mountUpcomingFixture('intl-193221-art');
+  assert.match(modal.innerHTML, /sleep.*实机确认/);
+  assert.match(modal.innerHTML, /打开原始图集/);
+  searchFor('工人 闭眼');
+  assert.match(listNode.innerHTML, /intl-193221-art/);
+  for (const item of items.filter(x => x.preview || x.showcase || x.gallery)) {
+    openDeepLink(item.id);
+    const files = [item.preview?.image, item.preview?.original, ...(item.gallery || []).map(([src]) => src)].filter(Boolean);
+    for (const [id] of item.showcase || []) {
+      files.push('assets/wiki/' + id + '.webp');
+      assert.ok(modal.innerHTML.includes('data-cu-leave href="#wiki/upgrade/' + id + '"'));
+    }
+    for (const asset of files) {
+      assert.match(asset, /^assets\/wiki\/[\w-]+\.webp$/);
+      assert.ok(modal.innerHTML.includes(asset));
+      const data = fs.readFileSync(path.join(__dirname, '..', asset));
+      assert.equal(data.toString('ascii', 8, 12), 'WEBP', asset);
+    }
+  }
+});
+
 test('2027 路线图直链展示官方方向、海外爆料和玩家预测，各类信息可追溯', () => {
   const fs = require('node:fs');
   const path = require('node:path');

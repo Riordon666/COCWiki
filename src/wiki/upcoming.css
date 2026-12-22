@@ -294,6 +294,77 @@
   transform: translateY(-1px);
 }
 
+/* The heading receives focus when opening a dialog, but is not an interactive control. */
+.cu-modal #cu-modal-title:focus { outline: none; }
+.cu-modal #cu-modal-title { text-wrap: balance; }
+@media (max-width: 420px) {
+  .cu-modal .cu-detail-head .cu-thumb { width: 60px; height: 60px; padding: 4px; }
+  .cu-modal .cu-detail-head .cu-pills { gap: 4px; }
+  .cu-modal .cu-ver, .cu-modal .cu-en { text-wrap: pretty; }
+  .cu-modal .cu-pos-label { display: none; }
+  .cu-modal .cu-showcase span { text-wrap: balance; }
+}
+
+/* Version previews use the same dialog, history and focus handling as other entries. */
+.cu-art, .cu-showcase a {
+  background: radial-gradient(ellipse at top, #36536c, #192a40 85%);
+  border: 1px solid #b78e45;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.cu-art { margin: 0; }
+.cu-art img { display: block; margin: 6px auto; width: 100%; max-height: 290px; object-fit: contain; }
+.cu-art figcaption {
+  background: #faf3e2;
+  color: #564323;
+  padding: 10px 14px;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+.cu-art a { display: inline-block; color: #64400a; font-weight: 750; margin-inline-start: 5px; }
+.cu-showcase { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cu-showcase a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px 4px;
+  text-align: center;
+  color: #ffe3a4;
+  font-size: .9rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.cu-showcase img { width: 100%; height: clamp(60px, 15vw, 136px); object-fit: contain; }
+.cu-showcase a:hover, .cu-showcase a:focus-visible { color: white; border-color: #ffb72d; }
+.cu-squad {
+  overflow: hidden;
+  border: 1px solid #decda9;
+  border-radius: 12px;
+  background: #fffdf6;
+}
+.cu-squad table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .94rem; }
+.cu-squad th, .cu-squad td { padding: 6px; text-align: center; }
+.cu-squad th:first-child { width: 50%; text-align: left; padding-left: 14px; }
+.cu-squad thead th { color: #ffecbb; background: #20364b; padding-block: 10px; }
+.cu-squad tbody tr + tr { border-top: 1px solid #ecdfc8; }
+.cu-squad td { color: #493f31; font-weight: 750; font-variant-numeric: tabular-nums; }
+.cu-squad td:last-child { color: #126342; background: #eff7ec; }
+.cu-squad th a { display: flex; gap: 9px; align-items: center; color: #223f58; text-decoration: none; }
+.cu-squad th a:hover { text-decoration: underline; }
+.cu-squad th img { object-fit: contain; flex: none; }
+.cu-squad th small { display: block; color: #6b583b; font-weight: 550; font-size: .81rem; }
+@media (max-width: 480px) {
+  .cu-squad th, .cu-squad td { padding-inline: 2px; }
+  .cu-squad th:first-child { padding-left: 6px; }
+  .cu-squad thead th { font-size: .81rem; }
+  .cu-squad th a { gap: 5px; }
+  .cu-squad th img { width: 24px; height: 24px; }
+  .cu-showcase { gap: 5px; }
+  .cu-showcase a { font-size: .82rem; }
+}
+
 /* The annual feature keeps the same footprint and navigation as the other previews. */
 .cu-card.is-tone-roadmap {
   background:

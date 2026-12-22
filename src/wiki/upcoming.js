@@ -57,6 +57,8 @@
       norm([
         item.title, item.english, item.category, item.status, item.versionHint,
         item.summary, item.sourceLabel, item.secondarySourceLabel, ...scheduleFacts(item).flat(),
+        ...(item.squadRows || []).flatMap(([, name, effect, low, high]) => [name + '小队', effect, low, high]),
+        item.preview?.alt, item.preview?.caption, ...(item.showcase || []).flat(), ...(item.gallery || []).map(([, name]) => name),
         ...(item.facts || []).flat(), ...(item.bullets || []), ...roadmapTerms(item.roadmap)
       ].join(' ')).replace(/(\d)\s+(?=[年月件本])/g, '$1')
     ]));
@@ -118,7 +120,7 @@
         badges(item) + '<h3>' + escape(item.title) + '</h3></div></div>' +
         '<p class="cu-summary">' + escape(item.summary) + '</p>' +
         '<div class="cu-card-foot"><span>' + escape(meta) + '</span><b>' +
-        (item.roadmap ? '查看路线图' : '查看详情') + ' →</b></div></a>';
+        (item.roadmap ? '查看路线图' : item.preview || item.gallery ? '查看原图' : item.squadRows ? '查看对比' : '查看详情') + ' →</b></div></a>';
     }
 
     function factRows(rows) {
@@ -149,6 +151,40 @@
         '<p>' + escape(plan.equipment.text) + '</p>' + sourceLink(plan.equipment.source) + '</section></div>';
     }
 
+    function squadTable(rows) {
+      if (!rows?.length) return '';
+      const lines = rows.map(([id, name, effect, low, high]) =>
+        '<tr><th scope="row"><a data-cu-leave href="#wiki/upgrade/' + encodeURIComponent(id) + '">' +
+        '<img src="' + escape(assetUrl('assets/wiki/' + id + '.webp')) + '" width="31" height="31" alt="">' +
+        '<span>' + escape(name) + '<small>' + escape(effect) + '</small></span></a></th>' +
+        '<td>' + escape(low) + '</td><td>' + escape(high) + '</td></tr>').join('');
+      return '<section class="cu-squad"><table aria-label="小队等级与技能效果"><thead><tr>' +
+        '<th scope="col">小队与技能</th><th scope="col">小队 2 级</th><th scope="col">小队 3 级</th>' +
+        '</tr></thead><tbody>' + lines + '</tbody></table></section>';
+    }
+
+    function previewContent(item) {
+      const art = item.preview;
+      if (art) {
+        const original = art.original ? '<a href="' + escape(assetUrl(art.original)) +
+          '" target="_blank" rel="noopener noreferrer">打开原始图集 ↗</a>' : '';
+        return '<figure class="cu-art"><img src="' + escape(assetUrl(art.image)) + '" alt="' +
+          escape(art.alt) + '"><figcaption>' + escape(art.caption) + original + '</figcaption></figure>';
+      }
+      if (item.gallery) {
+        return '<nav class="cu-showcase" aria-label="打开独立原图">' + item.gallery.map(([path, name]) => {
+          const url = escape(assetUrl(path));
+          return '<a href="' + url + '" target="_blank" rel="noopener noreferrer"><img src="' + url +
+            '" alt=""><span>' + escape(name) + ' ↗</span></a>';
+        }).join('') + '</nav>';
+      }
+      if (!item.showcase) return '';
+      return '<nav class="cu-showcase" aria-label="查看各项升级数据">' + item.showcase.map(([id, name]) =>
+        '<a data-cu-leave href="#wiki/upgrade/' + encodeURIComponent(id) + '"><img src="' +
+        escape(assetUrl('assets/wiki/' + id + '.webp')) + '" alt=""><span>' + escape(name) + ' →</span></a>'
+      ).join('') + '</nav>';
+    }
+
     function detailContent(item) {
       if (item.roadmap) return roadmapContent(item);
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
@@ -169,8 +205,9 @@
         (item.english ? '<p class="cu-en" lang="en">' + escape(item.english) + '</p>' : '') +
         (item.versionHint ? '<p class="cu-ver">' + escape(item.versionHint) + '</p>' : '') + '</div></div>' +
         '<p class="cu-detail-summary">' + escape(item.summary) + '</p>' +
+        previewContent(item) + squadTable(item.squadRows) +
         (scheduleCards ? '<section><h4>双服日程 · 北京时间</h4><div class="cu-schedules">' + scheduleCards + '</div></section>' : '') +
-        (item.facts?.length ? '<section><h4>数据对照</h4><dl class="cu-modal-facts">' + factRows(item.facts) + '</dl></section>' : '') +
+        (item.facts?.length ? '<section><h4>' + escape(item.factsTitle || '数据对照') + '</h4><dl class="cu-modal-facts">' + factRows(item.facts) + '</dl></section>' : '') +
         (item.bullets?.length ? '<section><h4>情报要点与说明</h4><ul class="cu-bullets">' +
           item.bullets.map(text => '<li>' + escape(text) + '</li>').join('') + '</ul></section>' : '') +
         (links.length ? '<div class="cu-links">' + links.join('') + '</div>' : '');
@@ -199,7 +236,7 @@
       const opening = !modal.open;
       if (opening) s.opener = opener;
       s.openId = id;
-      const position = item ? '第 ' + (s.visible.indexOf(item) + 1) + ' / ' + s.visible.length + ' 项 · 未来前瞻' : '未来前瞻';
+      const position = item ? '第 ' + (s.visible.indexOf(item) + 1) + ' / ' + s.visible.length + ' 项<span class="cu-pos-label"> · 未来前瞻</span>' : '未来前瞻';
       const pages = pageButton(-1, '← 上一条') + pageButton(1, '下一条 →');
       modal.innerHTML = '<div class="cc-modal-dialog"><div class="cc-modal-topbar"><span class="cc-modal-pos">' + position +
         '</span><div class="cc-modal-actions"><span class="cc-modal-kbd-hint">← / → 切换 · Esc 关闭</span>' +

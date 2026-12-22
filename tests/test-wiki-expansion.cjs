@@ -25,6 +25,33 @@ const entries = [...supers.items, ...extras.items];
 const byId = new Map(entries.map(e => [e.id, e]));
 const parents = new Map(base.entities.map(e => [e.id, e]));
 
+test('小队二级解锁技能一级、三级对应技能二级，国服常驻数值与国际服对照区分', () => {
+  const curves = [
+    [4000195, 'SquadSplashDamageCap', 6, 5],
+    [4000196, 'SquadSplashDamageCap', 5, 4],
+    [4000197, 'SquadInvisibilitySeconds', 3, 4],
+    [4000198, 'SquadSplashDamageCap', 3, 2],
+    [4000199, 'SquadTrapShieldPercent', 15, 20],
+    [4000200, 'SquadSplashDamageCap', 3, 2],
+    [4000201, 'SquadTrapShieldPercent', 30, 40],
+    [4000202, 'SquadTrapShieldPercent', 30, 40],
+    [4000203, 'SquadInvulnerabilitySeconds', 2, 3],
+    [4000205, 'SquadInvulnerabilitySeconds', 2, 3]
+  ];
+  for (const [id, stat, lv2, lv3] of curves) {
+    const unit = parents.get(id);
+    assert.equal(unit.category, 'squad');
+    assert.ok(base.meta.stats[stat]);
+    assert.deepEqual(Array.from(unit.levels, row => row.stats[stat]), [undefined, lv2, lv3], unit.name);
+  }
+  for (const id of [4000204, 4000206]) {
+    assert.ok(parents.get(id).levels.every(row => !Object.keys(row.stats).some(key => key.startsWith('Squad'))));
+  }
+  assert.deepEqual(Array.from(parents.get(1000108).levels, row => row.stats.DPS), [270, 280]);
+  assert.ok(parents.get(1000107).levels.every(row => row.stats.SpikeCooldownMS == null));
+  assert.equal(parents.get(106000063).levels.at(-1).stats.HitPoints, 5400);
+});
+
 test('17 + 4 + 5 个 Wiki 独立条目具备本地图标和日期索引，常驻目录隔离', () => {
   assert.equal(supers.items.length, 17);
   assert.equal(extras.items.filter(e => e.category === 'tempSpell').length, 4);
@@ -117,4 +144,18 @@ test('分类、超级兵直链和原型链接、预埋日期、配置待核通�
   assert.match(markup('detail-body'), /9999/);
   ctx.COCWiki.navigate('12000007');
   assert.match(markup('detail-head'), /href="#wiki\/upgrade\/26000006"/);
+  for (const [id, label, lv2, lv3] of [
+    ['4000195', '单次溅射人数上限', '6 人', '5 人'],
+    ['4000197', '部署后隐形', '3 秒', '4 秒'],
+    ['4000199', '陷阱减伤', '15%', '20%'],
+    ['4000203', '部署后无敌', '2 秒', '3 秒']
+  ]) {
+    ctx.COCWiki.navigate(id);
+    const table = markup('detail-body').split('aria-label="逐级升级数据"')[1];
+    assert.ok(table.includes(label), id);
+    const rows = table.split('<tbody>')[1].split('</tr>');
+    for (const [index, value] of ['未解锁', lv2, lv3].entries()) {
+      assert.ok(rows[index].includes('>' + value + '</td>'), id + ' ' + value);
+    }
+  }
 });
