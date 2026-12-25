@@ -468,3 +468,63 @@ test('冬日猎场沿用原图鉴 ID，黯林女皇确认两服，冬日守护�
   assert.match(warden.released, /^2026-12-13（国际服）/);
   assert.equal(warden.region, '国际服');
 });
+
+test('障碍物独立目录包含四个节日，按年份、村庄及双服编号区分灯笼和圣诞树', () => {
+  const seasonal = items.filter(i => i.category === '障碍物');
+  for (const [group, min] of [['春节', 13], ['周年庆', 10], ['万圣节', 13], ['圣诞树', 15]]) {
+    assert.ok(seasonal.filter(i => i.group === group).length >= min);
+  }
+  assert.equal(new Set(seasonal.map(i => i.obstacle.cnId)).size, seasonal.length);
+  for (const i of seasonal) {
+    assert.ok(i.image && i.obstacle.year && i.obstacle.seconds > 0 && i.obstacle.loot > 0);
+    assert.ok(i.obstacle.cost >= 0 && i.obstacle.width > 0 && i.obstacle.height > 0);
+  }
+  const { controls, gallery } = mountGallery({ items });
+  gallery.navigate('obstacles');
+  const result = controls.get('[data-results]');
+  assert.equal((result.innerHTML.match(/data-item="/g) || []).length, seasonal.length);
+  assert.doesNotMatch(result.innerHTML, /decoration-dragon-boat/);
+  assert.ok(result.innerHTML.indexOf('obstacle-8000141') < result.innerHTML.indexOf('decoration-tid-obstacle-k2-lny2025-fu-'));
+  const search = controls.get('[data-search]');
+  search.value = '红火灯笼 夜世界';
+  search.dispatchEvent(new Event('input'));
+  assert.match(result.innerHTML, /obstacle-8000075/);
+  assert.doesNotMatch(result.innerHTML, /obstacle-8000079/);
+  search.value = '2020 灯笼';
+  search.dispatchEvent(new Event('input'));
+  assert.match(result.innerHTML, /obstacle-8000079/);
+  assert.doesNotMatch(result.innerHTML, /obstacle-8000075/);
+  gallery.navigate('obstacle-8000075');
+  assert.match(controls.get('[data-detail]').innerHTML, /夜世界.*1,000 夜金.*75,000 夜水/);
+  const tree = seasonal.find(i => i.obstacle.cnId === 8000145);
+  assert.equal(tree.internationalId, '8000140');
+  assert.equal(tree.id, 'decoration-clashmas-tree-2026');
+  const kumquat = seasonal.find(i => i.obstacle.cnId === 8000140);
+  assert.equal(kumquat.name, '金桔树');
+  assert.equal(kumquat.internationalId, '8000136');
+  assert.equal(seasonal.find(i => i.obstacle.cnId === 8000110).region, '国际服');
+});
+
+test('国服点亮按村庄字段和国服编号匹配，双形态去重，前瞻条目不点亮', () => {
+  require('../data/cosmetics-game-ids.js');
+  const ids = globalThis.COCCosmeticGameIds;
+  const store = require('../src/site/village-store.js');
+  assert.ok(ids.trackableCategories.includes('障碍物'));
+  for (const i of items.filter(it => it.obstacle)) {
+    assert.equal(ids.byGameId[i.obstacle.cnId], i.id);
+    if (i.obstacle.decoId) assert.equal(ids.byGameId[i.obstacle.decoId], i.id);
+    assert.equal(ids.builderBaseIds.includes(i.obstacle.cnId), i.obstacle.village === '夜世界');
+  }
+  const result = store.extractOwnedCosmetics({
+    obstacles: [{ data: 8000140 }, { data: 8000130 }], obstacles2: [{ data: 8000075 }],
+    decos: [{ data: 18000187 }, { data: 18000333 }, { data: 18000460 }]
+  }, ids);
+  assert.equal(result.ownedIds.size, 4);
+  for (const gid of [8000140, 8000130, 8000075, 18000333]) assert.ok(result.ownedIds.has(ids.byGameId[gid]));
+  for (const gid of [8000145, 8000079, 18000214]) assert.ok(result.unownedIds.has(ids.byGameId[gid]));
+  const incomplete = store.extractOwnedCosmetics({ obstacles: [] }, ids);
+  assert.ok(!incomplete.unownedIds.has(ids.byGameId[8000075]));
+  assert.ok(!incomplete.unownedIds.has(ids.byGameId[8000130]));
+  assert.equal(ids.byGameId[18000333], 'decoration-dragon-boat-2026');
+  assert.notEqual(ids.byGameId[18000214], ids.byGameId[18000333]);
+});

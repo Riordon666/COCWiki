@@ -65,7 +65,7 @@ globalThis.COCUpcomingCatalog = {
   },
   "clientBase": "国服 19.100.1 · 国际服 19.32.21（国际服资源版本 19.32.20）",
   "disclaimer": "活动时间均为北京时间。国服与国际服分别以各自公告为准。年度路线图区分官方规划、海外爆料与玩家预测。未确认的内容不计入村庄进度。",
-  "categories": ["年度路线图", "资源与机制", "防御与建筑", "限时兵种", "活动与外观"],
+  "categories": ["年度路线图", "资源与机制", "防御与建筑", "限时兵种", "活动与外观", "待核装饰"],
   "items": [
     {
       "id": "roadmap-2027",
@@ -344,6 +344,314 @@ globalThis.COCUpcomingCatalog = {
       "sourceLabel": "查看原图说明"
     },
     {
+      "id": "unconfirmed-collection",
+      "category": "待核装饰",
+      "status": "未定档",
+      "statusTone": "datamine",
+      "title": "黄金皮卡、拉里的藏宝堆与臻品藏盒",
+      "versionHint": "3 件装饰 · 国服与国际服均有配置",
+      "art": "assets/wiki/res-deco-18000460.webp",
+      "summary": "两尊金色造型和一个透明展盒。两服均有图像，获取方式与开放日期待确认。",
+      "gallery": [
+        [
+          "assets/wiki/res-deco-18000460.webp",
+          "黄金皮卡超人雕像",
+          "Gold P.E.K.K.A Statue"
+        ],
+        [
+          "assets/wiki/res-deco-18000461.webp",
+          "拉里的藏宝堆",
+          "Larry’s Hoard"
+        ],
+        [
+          "assets/wiki/res-deco-18000462.webp",
+          "臻品藏盒",
+          "Collection Case"
+        ]
+      ],
+      "factsTitle": "两服开放情况",
+      "facts": [
+        [
+          "国服",
+          "国服客户端有图像，暂未查到可以领取或兑换的记录。"
+        ],
+        [
+          "国际服",
+          "已查到相同素材，未核实领取方式或兑换入口。"
+        ]
+      ],
+      "bullets": [
+        "三件资源的内部名称都以 2701 开头。这个编号不能确定发布日期，也无法据此判断展盒能放入哪些物品。"
+      ],
+      "linkHash": "#wiki/appearance/obstacles",
+      "linkLabel": "浏览节日障碍物",
+      "sourceUrl": "https://github.com/Riordon666/COCWiki/blob/main/docs/2026-12-25-collection.md",
+      "sourceLabel": "查看核查依据",
+      "moreSources": []
+    },
+    {
+      "id": "unconfirmed-relics",
+      "category": "待核装饰",
+      "status": "未定档",
+      "statusTone": "datamine",
+      "title": "石中宝剑与余烬之罐",
+      "versionHint": "2 件装饰 · 国服与国际服均有配置",
+      "art": "assets/wiki/res-deco-18000458.webp",
+      "summary": "插在岩石中的宝剑与盛着余烬的火盆。两件都有独立图像，尚无可靠的领取记录。",
+      "gallery": [
+        [
+          "assets/wiki/res-deco-18000458.webp",
+          "石中宝剑",
+          "Stuck Sword"
+        ],
+        [
+          "assets/wiki/res-deco-18000456.webp",
+          "余烬之罐",
+          "Ember Pot"
+        ]
+      ],
+      "factsTitle": "两服开放情况",
+      "facts": [
+        [
+          "国服",
+          "国服客户端有图像，暂未查到可以领取或兑换的记录。"
+        ],
+        [
+          "国际服",
+          "客户端已收录，未核实发放活动。"
+        ]
+      ],
+      "bullets": [
+        "石中宝剑有独立的资源编号。其他剑形装饰的活动时间和获取方式不能套用到它身上。"
+      ],
+      "linkHash": "#wiki/appearance/obstacles",
+      "linkLabel": "浏览节日障碍物",
+      "sourceUrl": "https://github.com/Riordon666/COCWiki/blob/main/docs/2026-12-25-collection.md",
+      "sourceLabel": "查看核查依据",
+      "moreSources": []
+    },
+    {
+      "id": "unconfirmed-throne",
+      "category": "待核装饰",
+      "status": "开放待核",
+      "statusTone": "datamine",
+      "title": "黑暗王座、野猪头骨与终极烈焰",
+      "versionHint": "3 件装饰 · 国服与国际服均有配置",
+      "art": "assets/wiki/res-deco-18000294.webp",
+      "summary": "这三件装饰有各自的造型。部分攻略提到过王座和头骨，但能否实际领取仍待核实。",
+      "gallery": [
+        [
+          "assets/wiki/res-deco-18000294.webp",
+          "黑暗王座",
+          "Darkness Throne"
+        ],
+        [
+          "assets/wiki/res-deco-18000295.webp",
+          "野猪头骨",
+          "Hog Skull"
+        ],
+        [
+          "assets/wiki/res-deco-18000342.webp",
+          "终极烈焰",
+          "Ultimate Hot Streak"
+        ]
+      ],
+      "factsTitle": "两服开放情况",
+      "facts": [
+        [
+          "国服",
+          "国服客户端有图像，暂未查到可以领取或兑换的记录。"
+        ],
+        [
+          "国际服",
+          "4 月音乐活动公告没有列出王座与头骨的名称。10 月的连战公告也未点名终极烈焰。"
+        ]
+      ],
+      "bullets": [
+        "终极烈焰有独立的配置，与图鉴中的琥珀烈焰、紫罗兰烈焰、荧光绿烈焰分别记录。"
+      ],
+      "linkHash": "#wiki/appearance/obstacles",
+      "linkLabel": "浏览节日障碍物",
+      "sourceUrl": "https://github.com/Riordon666/COCWiki/blob/main/docs/2026-12-25-collection.md",
+      "sourceLabel": "查看核查依据",
+      "moreSources": [
+        [
+          "https://supercell.com/en/games/clashofclans/blog/news/sound-of-clash-medal-event-is-here/",
+          "国际服 4 月公告"
+        ],
+        [
+          "https://supercell.com/en/games/clashofclans/blog/news/cosmic-curse-portal-panic-teleports-in/",
+          "国际服 10 月公告"
+        ]
+      ]
+    },
+    {
+      "id": "unconfirmed-props",
+      "category": "待核装饰",
+      "status": "历史素材",
+      "statusTone": "datamine",
+      "title": "哥布林宝箱与联赛装饰等九件",
+      "versionHint": "9 件装饰 · 国服与国际服均有配置",
+      "art": "assets/wiki/res-deco-18000081.webp",
+      "summary": "从哥布林宝箱到联赛战锤，九件早期装饰在客户端留有图像，尚未确认开放收藏。",
+      "gallery": [
+        [
+          "assets/wiki/res-deco-18000081.webp",
+          "哥布林宝箱",
+          "Goblin Chest"
+        ],
+        [
+          "assets/wiki/res-deco-18000082.webp",
+          "哥布林小车",
+          "Goblin Cart"
+        ],
+        [
+          "assets/wiki/res-deco-18000091.webp",
+          "哥布林飞桶",
+          "Goblin Barrel"
+        ],
+        [
+          "assets/wiki/res-deco-18000092.webp",
+          "联赛战锤",
+          "League Hammer"
+        ],
+        [
+          "assets/wiki/res-deco-18000093.webp",
+          "联赛护盾",
+          "League Shield"
+        ],
+        [
+          "assets/wiki/res-deco-18000094.webp",
+          "雷蛇装饰",
+          "Razer Deco"
+        ],
+        [
+          "assets/wiki/res-deco-18000095.webp",
+          "肌肉野蛮人",
+          "Flexing Barbarian"
+        ],
+        [
+          "assets/wiki/res-deco-18000155.webp",
+          "海岛假期",
+          "Beach Break"
+        ],
+        [
+          "assets/wiki/res-deco-18000158.webp",
+          "英雄母鸡",
+          "Heroic Chicken"
+        ]
+      ],
+      "factsTitle": "两服开放情况",
+      "facts": [
+        [
+          "国服",
+          "国服客户端有图像，暂未查到可以领取或兑换的记录。"
+        ],
+        [
+          "国际服",
+          "资料站将这些物件列入未开放装饰，尚无商店或活动领取记录。"
+        ]
+      ],
+      "bullets": [
+        "宣传片或挑战地图中出现的装饰，不一定能放进自己的村庄。暂未公布开放计划。"
+      ],
+      "linkHash": "#wiki/appearance/obstacles",
+      "linkLabel": "浏览节日障碍物",
+      "sourceUrl": "https://github.com/Riordon666/COCWiki/blob/main/docs/2026-12-25-collection.md",
+      "sourceLabel": "查看核查依据",
+      "moreSources": [
+        [
+          "https://www.clashmetic.com/decorations",
+          "国际服资料站"
+        ],
+        [
+          "https://clashpost.com/p/1451",
+          "部落驿站中文记录"
+        ]
+      ]
+    },
+    {
+      "id": "unconfirmed-farm",
+      "category": "待核装饰",
+      "status": "历史素材",
+      "statusTone": "datamine",
+      "title": "田园布景与农作物",
+      "versionHint": "9 件装饰 · 国服与国际服均有配置",
+      "art": "assets/wiki/res-deco-18000104.webp",
+      "summary": "甜菜、胡萝卜、玉米和小推车等九件田园物件。两服有素材，尚未确认开放收藏。",
+      "gallery": [
+        [
+          "assets/wiki/res-deco-18000104.webp",
+          "农作物箱",
+          "Crop Crates"
+        ],
+        [
+          "assets/wiki/res-deco-18000105.webp",
+          "饱满甜菜",
+          "Blooming Beetroots"
+        ],
+        [
+          "assets/wiki/res-deco-18000106.webp",
+          "香甜胡萝卜",
+          "Sweet Carrots"
+        ],
+        [
+          "assets/wiki/res-deco-18000107.webp",
+          "美味玉米",
+          "Tasty Corn"
+        ],
+        [
+          "assets/wiki/res-deco-18000108.webp",
+          "丰收助手",
+          "Harvest Helper"
+        ],
+        [
+          "assets/wiki/res-deco-18000110.webp",
+          "尖刺草堆",
+          "Scratchy Stack"
+        ],
+        [
+          "assets/wiki/res-deco-18000111.webp",
+          "多汁番茄",
+          "Juicy Tomatoes"
+        ],
+        [
+          "assets/wiki/res-deco-18000112.webp",
+          "破旧推车",
+          "Clumsy Wheelbarrow"
+        ],
+        [
+          "assets/wiki/res-deco-18000113.webp",
+          "柴火堆",
+          "Woodcutter’s Pile"
+        ]
+      ],
+      "factsTitle": "两服开放情况",
+      "facts": [
+        [
+          "国服",
+          "国服客户端有图像，暂未查到可以领取或兑换的记录。"
+        ],
+        [
+          "国际服",
+          "资料站将这些物件列入未开放装饰，尚无商店或活动领取记录。"
+        ]
+      ],
+      "bullets": [
+        "宣传片或挑战地图中出现的装饰，不一定能放进自己的村庄。暂未公布开放计划。"
+      ],
+      "linkHash": "#wiki/appearance/obstacles",
+      "linkLabel": "浏览节日障碍物",
+      "sourceUrl": "https://github.com/Riordon666/COCWiki/blob/main/docs/2026-12-25-collection.md",
+      "sourceLabel": "查看核查依据",
+      "moreSources": [
+        [
+          "https://www.clashmetic.com/decorations",
+          "国际服资料站"
+        ]
+      ]
+    },
+    {
       "id": "upcoming-lny27-cosmetics",
       "category": "活动与外观",
       "status": "羊年线索 · 未定档",
@@ -367,12 +675,12 @@ globalThis.COCUpcomingCatalog = {
       ],
       "bullets": [
         "两服都能查到场景名「羊年大吉」（TID_SCENERY_LNY27）。上图是障碍物和都城部落营房部件，无法据此还原村庄场景。",
-        "这三件素材在国际服 19.32.4 已有记录。本次补上原图，开放日期、获取方式和实际奖励以各服公告为准。"
+        "两服都有磨损护盾的障碍物配置，暂未核实开放。国服编号 8000146，国际服编号 8000141。国际服 19.32.4 已有这三件素材。"
       ],
       "linkHash": "#wiki/upcoming/upcoming-bash-buck",
       "linkLabel": "查看狂角公羊原画",
-      "secondaryLinkHash": "#wiki/appearance",
-      "secondaryLinkLabel": "浏览已上线外观图鉴",
+      "secondaryLinkHash": "#wiki/appearance/obstacles",
+      "secondaryLinkLabel": "浏览节日障碍物",
       "sourceUrl": "https://github.com/Riordon666/COCWiki/blob/main/docs/2026-12-22-client-update.md",
       "sourceLabel": "查看素材出处"
     },

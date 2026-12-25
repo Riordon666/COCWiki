@@ -61,7 +61,7 @@
         item.summary, item.sourceLabel, item.secondarySourceLabel, ...(item.moreSources || []).map(([, label]) => label),
         ...scheduleFacts(item).flat(),
         ...(item.squadRows || []).flatMap(([, name, effect, low, high]) => [name + '小队', effect, low, high]),
-        item.preview?.alt, item.preview?.caption, ...(item.showcase || []).flat(), ...(item.gallery || []).map(([, name]) => name),
+        item.preview?.alt, item.preview?.caption, ...(item.showcase || []).flat(), ...(item.gallery || []).flatMap(([, name, english]) => [name, english]),
         ...(item.facts || []).flat(), ...(item.bullets || []), ...roadmapTerms(item.roadmap)
       ].join(' '))
     ]));

@@ -604,14 +604,15 @@
     ctx.fillText('已点亮藏品 · ' + formatDateShort().slice(0, 10), W - 40, 76);
     ctx.textAlign = 'left';
 
-    // 4 category KPI tiles
+    // Keep the same five categories and counts as the collection view.
     const statCards = [
-      { label: '英雄 / 战宠 / 兵种皮肤', val: counts.skins, color: '#fbbf24' },
+      { label: '英雄、战宠等皮肤', val: counts.skins, color: '#fbbf24' },
       { label: '村庄与对战场景', val: counts.scenes, color: '#38bdf8' },
       { label: '村庄装饰', val: counts.decos, color: '#4ade80' },
+      { label: '障碍物', val: counts.obstacleCount ?? 0, color: '#f99354' },
       { label: '聊天表情', val: counts.emotes, color: '#c084fc' }
     ];
-    const cw = (W - 72 - 36) / 4;
+    const cw = (W - 72 - 12 * (statCards.length - 1)) / statCards.length;
     statCards.forEach((c, i) => {
       const x = 36 + i * (cw + 12);
       const y = 132;

@@ -865,3 +865,29 @@ test('历期精工防御独立分片收录全部 5 期 15 座（每期 3 座为�
   assert.match(rocketBody, /cw-range-total/);
   assert.match(rocketBody, /Lv\.10/);
 });
+
+test('两服待核装饰可按中英文检索，历史素材、未定档与实际开放分开', () => {
+  const { items, listNode, searchFor, openDeepLink, modal } = mountUpcomingFixture();
+  require('../data/cosmetics-game-ids.js');
+  const map = globalThis.COCCosmeticGameIds.byGameId;
+  const groups = items.filter(i => i.category === '待核装饰');
+  const gallery = groups.flatMap(i => i.gallery);
+  assert.equal(gallery.length, 26);
+  assert.equal(new Set(gallery.map(([file]) => file)).size, 26);
+  for (const group of groups) {
+    assert.ok(group.facts.some(([label]) => label === '国服'));
+    assert.ok(group.facts.some(([label]) => label === '国际服'));
+    assert.equal(group.linkHash, '#wiki/appearance/obstacles');
+    openDeepLink(group.id);
+    for (const [file, name] of group.gallery) {
+      assert.ok(modal.innerHTML.includes(name));
+      assert.equal(map[file.match(/res-deco-(\d+)\.webp$/)[1]], undefined);
+    }
+  }
+  assert.equal(map[8000146], undefined);
+  assert.equal(items.filter(i => i.gallery?.some(([, name]) => name === '磨损护盾')).length, 1);
+  for (const [term, slug] of [['臻品藏盒', 'collection'], ['Larry', 'collection'], ['农作物箱', 'farm'], ['League Hammer', 'props'], ['终极烈焰', 'throne'], ['Ember Pot', 'relics']]) {
+    searchFor(term);
+    assert.ok(listNode.innerHTML.includes('unconfirmed-' + slug), term);
+  }
+});

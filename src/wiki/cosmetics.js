@@ -5,10 +5,15 @@
   const all = "全部外观";
   const hero = "英雄皮肤";
   const scenery = "场景";
+  const obstacles = "障碍物";
+  const obstacleGroups = ["圣诞树", "万圣节", "周年庆", "春节"];
+  const obstacleHash = indexHash + "/obstacles";
+  // 只有节日年份的条目按季节排序，不把排序用的月份当作发布日期。
+  const festivalOrder = { "圣诞树": "12", "万圣节": "10", "周年庆": "08", "春节": "01" };
   const sceneGroups = ["家乡场景", "夜世界场景", "对战场景"];
   const heroGroups = ["蛮王", "弓箭女皇", "大守护者", "飞盾战神", "亡灵王子", "飞龙公爵", "战争机器", "战斗直升机"];
   const categoryOrder = [hero, "战宠皮肤", "兵种皮肤", "法术皮肤", "建筑工人皮肤", scenery,
-    "建筑装扮", "场景特效", "村庄装饰", "聊天气泡", "个人主页背景", "称号", "表情"];
+    "建筑装扮", "场景特效", "村庄装饰", obstacles, "聊天气泡", "个人主页背景", "称号", "表情"];
   const wideCategories = new Set(["聊天气泡", "称号", "个人主页背景"]);
   const tierMeta = new Map([
     ["传奇档", { short: "传奇", cls: "is-legend", rank: 3 }],
@@ -128,6 +133,7 @@
   }
 
   function groupRank(item) {
+    if (item.section === obstacles) return obstacleGroups.indexOf(item.sectionGroup);
     if (item.section === hero) {
       const idx = heroGroups.indexOf(item.sectionGroup);
       return idx === -1 ? heroGroups.length : idx;
@@ -150,8 +156,8 @@
       return collator.compare(a.name, b.name) || imgDiff;
     }
     if (mode === "time-desc" || mode === "time-asc") {
-      const da = a.dateKey;
-      const db = b.dateKey;
+      const da = a.sortDate;
+      const db = b.sortDate;
       if (da !== db) {
         if (!da) return 1;
         if (!db) return -1;
@@ -164,10 +170,10 @@
       const tDiff = tierRank(b) - tierRank(a);
       if (tDiff) return tDiff;
       if (imgDiff) return imgDiff;
-      if (a.dateKey !== b.dateKey) {
-        if (!a.dateKey) return 1;
-        if (!b.dateKey) return -1;
-        return b.dateKey.localeCompare(a.dateKey);
+      if (a.sortDate !== b.sortDate) {
+        if (!a.sortDate) return 1;
+        if (!b.sortDate) return -1;
+        return b.sortDate.localeCompare(a.sortDate);
       }
       return groupRank(a) - groupRank(b) || collator.compare(a.name, b.name);
     }
@@ -175,10 +181,10 @@
     if (imgDiff) return imgDiff;
     const rankDiff = groupRank(a) - groupRank(b);
     if (rankDiff) return rankDiff;
-    if (a.dateKey !== b.dateKey) {
-      if (!a.dateKey) return 1;
-      if (!b.dateKey) return -1;
-      return b.dateKey.localeCompare(a.dateKey);
+    if (a.sortDate !== b.sortDate) {
+      if (!a.sortDate) return 1;
+      if (!b.sortDate) return -1;
+      return b.sortDate.localeCompare(a.sortDate);
     }
     return collator.compare(a.name, b.name);
   }
@@ -217,9 +223,16 @@
         art: assetPath(row.art)
       };
       item.releaseDate = String(item.released || "").match(/\d{4}-\d{2}(?:-\d{2})?/)?.[0] || "";
-      item.dateKey = item.releaseDate || item.recorded || "";
+      item.dateKey = item.releaseDate || item.obstacle?.year?.toString() || item.recorded || "";
+      item.sortDate = item.obstacle && item.dateKey.length === 4
+        ? item.dateKey + "-" + festivalOrder[item.group] : item.dateKey;
       item.themeTokens = extractThemeTokens(item);
-      item.searchKey = normalize([item.name, item.english, item.id, item.internationalId, item.category, item.group, item.region, item.note, item.recorded].join(" "));
+      // 说明会提及另一年份和另一村庄，障碍物只检索自身属性。
+      const details = item.obstacle
+        ? [item.obstacle.year, item.obstacle.village, item.obstacle.cnId, item.released]
+        : [item.note, item.recorded, item.released];
+      item.searchKey = normalize([item.name, item.english, item.id, item.internationalId,
+        item.category, item.group, item.region, ...details].join(" "));
       byId.set(item.id, item);
       list.push(item);
     }
@@ -227,8 +240,15 @@
   }
 
   function findRelatedItems(item, state) {
+    if (item.obstacle) {
+      const related = state.list.filter(other => other.obstacle && other.group === item.group && other.id !== item.id)
+        .sort((a, b) => Math.abs(a.obstacle.year - item.obstacle.year) - Math.abs(b.obstacle.year - item.obstacle.year)
+          || b.obstacle.year - a.obstacle.year);
+      return related.length ? { title: "历年" + item.group + (item.group === "圣诞树" ? "" : "障碍物"),
+        total: related.length, items: related.slice(0, 8) } : null;
+    }
     const tokens = item.themeTokens;
-    const itemMonth = item.dateKey.slice(0, 7);
+    const itemMonth = item.dateKey.length >= 7 ? item.dateKey.slice(0, 7) : "";
     const scored = [];
     for (const other of state.list) {
       if (other.id === item.id) continue;
@@ -308,6 +328,22 @@
     };
   }
 
+  function collectionCounts(state) {
+    let skins = 0, scenes = 0, decos = 0, obstacleCount = 0, emotes = 0, legend = 0, cn = 0;
+    for (const item of state.list) {
+      if (!state.owned.ids.has(item.id)) continue;
+      if (skinSectionSet.has(item.category)) skins++;
+      else if (item.section === scenery) scenes++;
+      else if (item.category === "村庄装饰") decos++;
+      else if (item.category === obstacles) obstacleCount++;
+      else if (item.category === "表情") emotes++;
+      if (item.note === "传奇档") legend++;
+      if (isCnExclusive(item.region)) cn++;
+    }
+    return { skins, scenes, decos, obstacleCount, emotes, legend, cn,
+      total: skins + scenes + decos + obstacleCount + emotes };
+  }
+
   function renderOwnedBar(state) {
     if (!state.ownBar) return;
     const draft = state.pasteOpen ? (state.ownBar.querySelector?.("[data-own-textarea]")?.value || "") : "";
@@ -337,15 +373,7 @@
       return;
     }
 
-    let skins = 0, scenes = 0, decos = 0, emotes = 0;
-    for (const item of state.list) {
-      if (!state.owned.ids.has(item.id)) continue;
-      if (skinSectionSet.has(item.category)) skins++;
-      else if (item.section === scenery) scenes++;
-      else if (item.category === "村庄装饰") decos++;
-      else if (item.category === "表情") emotes++;
-    }
-    const litTotal = skins + scenes + decos + emotes;
+    const { skins, scenes, decos, obstacleCount, emotes, total: litTotal } = collectionCounts(state);
     const pills = [
       ["all", "全部"],
       ["owned", "仅看已拥有 (" + litTotal + ")"],
@@ -366,6 +394,7 @@
       + '<span>皮肤 <b>' + skins + '</b></span>'
       + '<span>场景 <b>' + scenes + '</b></span>'
       + '<span>装饰 <b>' + decos + '</b></span>'
+      + '<span>障碍物 <b>' + obstacleCount + '</b></span>'
       + '<span>表情 <b>' + emotes + '</b></span>'
       + '</div>'
       + '</div>'
@@ -413,6 +442,10 @@
   }
 
   function cardMetaText(item) {
+    if (item.obstacle) {
+      const region = item.region === "两服共有" ? "两服" : item.region === "国际服" ? "国际服" : "国服";
+      return item.obstacle.year + " · " + (item.obstacle.village === "夜世界" ? "夜世界" : region);
+    }
     if (item.dateKey) return item.dateKey;
     if (item.internationalId) return "ID " + item.internationalId;
     return "";
@@ -421,6 +454,7 @@
   function renderCard(item, state) {
     const missing = !hasUsableImage(item, state);
     const meta = cardMetaText(item);
+    const cardName = item.obstacle ? item.name.replace(/ Clash圣诞树$/, " 圣诞树") : item.name;
     const isOwned = state.owned.active && state.owned.ids.has(item.id);
     const isUnowned = state.owned.active && state.owned.unowned.has(item.id);
     return '<a class="cc-look-card" href="' + escape(itemHash(item.id)) + '" data-item="' + escape(item.id)
@@ -428,7 +462,7 @@
       + (isOwned ? ' data-owned="true"' : isUnowned ? ' data-unowned="true"' : "")
       + ' title="' + escape(item.name) + '">'
       + renderMedia(item, state)
-      + '<span class="cc-look-name">' + escape(item.name) + "</span>"
+      + '<span class="cc-look-name">' + escape(cardName) + "</span>"
       + (meta ? '<small class="cc-look-record">' + escape(meta) + "</small>" : "")
       + "</a>";
   }
@@ -575,7 +609,15 @@
     state.results.innerHTML = sectionsHtml;
   }
 
+  function syncCategoryHash(category) {
+    const hash = globalThis.location?.hash;
+    if (hash !== indexHash && hash !== obstacleHash) return;
+    const next = category === obstacles ? obstacleHash : indexHash;
+    if (hash !== next) history.replaceState(history.state, "", next);
+  }
+
   function resetFilters(state) {
+    syncCategoryHash(all);
     state.category = all;
     state.group = "";
     state.region = "";
@@ -612,7 +654,8 @@
     const cards = related.items.map(other => {
       const hasImg = hasUsableImage(other, state);
       const src = hasImg ? other.image : state.placeholder;
-      const sub = other.group && other.group !== item.group ? other.group : other.category;
+      const sub = other.obstacle ? cardMetaText(other)
+        : other.group && other.group !== item.group ? other.group : other.category;
       return '<button type="button" class="cc-rel-item" data-modal-jump="' + escape(other.id) + '" title="' + escape(other.name) + '">'
         + '<span class="cc-rel-thumb"' + (hasImg ? "" : ' data-missing="true"') + '>'
         + (src ? '<img src="' + escape(src) + '" alt="" decoding="async"' + (hasImg ? '' : ' data-placeholder="true"') + '>' : "")
@@ -660,8 +703,17 @@
       badges.push('<span class="cc-look-badge ' + regionBadgeClass(item.region) + '">' + escape(item.region) + "</span>");
     }
 
+    const obs = item.obstacle;
+    const resources = { Gold: "金币", Elixir: "圣水", Gold2: "夜金", Elixir2: "夜水" };
+    const resourceText = (amount, key) => amount.toLocaleString("zh-CN") + " " + resources[key];
     const populatedFacts = [
-      ["国际目录 ID", item.internationalId],
+      ...(obs ? [
+        ["村庄与占地", obs.village + " · " + obs.width + " × " + obs.height + " 格"],
+        ["移除费用", resourceText(obs.cost, obs.currency) + " · " + obs.seconds + " 秒"],
+        ["移除奖励", resourceText(obs.loot, obs.reward)],
+        ["国服编号", obs.cnId]
+      ] : []),
+      [obs ? "国际服编号" : "国际目录 ID", item.internationalId],
       item.released ? ["上线时间", item.released] : ["客户端记录月份", item.recorded],
       ["获取方式", item.availability],
       ["参考价格", item.price]
@@ -735,6 +787,18 @@
   }
 
   function moveView(state, id) {
+    if (id === "obstacles") {
+      if (state.category !== obstacles) {
+        state.category = obstacles;
+        state.group = "";
+        updateGallery(state);
+      }
+      id = "";
+    } else if (!id && state.category === obstacles && globalThis.location?.hash === indexHash) {
+      state.category = all;
+      state.group = "";
+      updateGallery(state);
+    }
     if (state.pendingCard === id && id) {
       history.replaceState({ ...history.state, wikiAppearanceModal: true }, "");
     }
@@ -857,7 +921,8 @@
     const categories = ordered(data.list.map(item => item.section), categoryOrder);
     const groups = new Map([
       [hero, ordered(data.list.filter(item => item.section === hero).map(item => item.sectionGroup), heroGroups)],
-      [scenery, ordered(data.list.filter(item => item.section === scenery).map(item => item.sectionGroup), sceneGroups)]
+      [scenery, ordered(data.list.filter(item => item.section === scenery).map(item => item.sectionGroup), sceneGroups)],
+      [obstacles, ordered(data.list.filter(item => item.section === obstacles).map(item => item.sectionGroup), obstacleGroups)]
     ]);
     const regions = ordered(data.list.map(item => item.region), ["两服共有", "国服专属", "国服已收录", "国际服", "跨服待核", "国服隐藏配置"]);
     const withImageTotal = data.list.filter(item => Boolean(item.image)).length;
@@ -868,7 +933,7 @@
       + ' <span aria-hidden="true">·</span> 已收录图 ' + withImageTotal + " 款"
       + (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : "") + "</p></header>"
       + '<div class="cc-look-controls"><div class="cc-look-searcher" role="search">' + searchIconSVG
-      + '<input type="search" aria-label="搜索外观" placeholder="搜皮肤、场景或英雄" data-search>'
+      + '<input type="search" aria-label="搜索外观" placeholder="搜外观、英雄或年份" data-search>'
       + '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>'
       + '<button type="button" aria-label="清空搜索" data-clear hidden>' + closeIconSVG + '</button></div>'
       + '<select id="appearance-sort" class="cc-look-sort" aria-label="外观排序方式" data-sort>' + sortOptionsHtml + "</select>"
@@ -886,7 +951,7 @@
     const search = root.querySelector("[data-search]");
     const state = {
       ...data, root, categories, groups, placeholder: assetPath(catalog.placeholder), activeId: null, pendingCard: "",
-      category: all, group: "", region: "", sort: "time-desc", withImage: false, ownFilter: "all", queryTokens: [], clicked: "",
+      category: id === "obstacles" ? obstacles : all, group: "", region: "", sort: "time-desc", withImage: false, ownFilter: "all", queryTokens: [], clicked: "",
       visibleOrdered: [], brokenImages: new Set(), search,
       owned: readOwnedState(), pasteOpen: false, ownStatus: "", ownStatusError: false,
       ownBar: root.querySelector("[data-own-bar]"),
@@ -1003,21 +1068,11 @@
       }
       if (target.closest("[data-own-share]")) {
         if (state.owned.active && globalThis.COCShareCard?.openCosmeticsCard) {
-          let skins = 0, scenes = 0, decos = 0, emotes = 0, legend = 0, cn = 0;
-          for (const item of state.list) {
-            if (!state.owned.ids.has(item.id)) continue;
-            if (skinSectionSet.has(item.category)) skins++;
-            else if (item.section === scenery) scenes++;
-            else if (item.category === "村庄装饰") decos++;
-            else if (item.category === "表情") emotes++;
-            if (item.note === "传奇档") legend++;
-            if (isCnExclusive(item.region)) cn++;
-          }
           globalThis.COCShareCard.openCosmeticsCard({
             items: state.list,
             ownedIds: state.owned.ids,
             tag: state.owned.tag,
-            counts: { skins, scenes, decos, emotes, total: skins + scenes + decos + emotes, legend, cn }
+            counts: collectionCounts(state)
           });
         }
         return;
@@ -1038,6 +1093,7 @@
       if (!button) return;
       state.category = button.dataset.category;
       state.group = button.dataset.group;
+      syncCategoryHash(state.category);
       updateGallery(state);
       const host = event.currentTarget;
       host.querySelector("[aria-pressed='true']")?.focus({ preventScroll: true });
