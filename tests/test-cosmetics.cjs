@@ -73,6 +73,58 @@ test('同村庄同名同图装饰的不同游戏记录有各自的目录编号',
   }
 });
 
+test('外观补图沿用原条目和村庄映射，同款女皇可共图，云焰不可借图', () => {
+  const byId = new Map(items.map(item => [item.id, item]));
+  const china = byId.get('hero-tid-ouzhoubei-queen-hs-a8d226ff1d');
+  const global = byId.get('hero-tid-football26-queen-63b5c6fa6d');
+  assert.ok(china.image && china.image === global.image);
+  assert.equal(china.english, global.english);
+  assert.notEqual(china.region, global.region);
+  const pony = byId.get('pet-k2-unipony021-4b5349bd11');
+  const rainbow = items.find(i => i.name.includes('赛场虹光') && i.category === '战宠皮肤');
+  assert.ok(rainbow.image && pony.image !== rainbow.image);
+  require('../data/cosmetics-game-ids.js');
+  const { byGameId } = globalThis.COCCosmeticGameIds;
+  for (const [gid, name] of [[18000233, '13周年传送门'], [52000787, '皮影·戏火灵狐'], [52000901, '大秦·铸鼎卫']]) {
+    const row = byId.get(byGameId[gid]);
+    assert.equal(row.name, name);
+    assert.ok(row.image && row.image !== placeholder, name);
+  }
+  for (const name of ['四季·琼枝诉雪', '星海气泡体验卡', '万剑归宗']) {
+    const row = items.find(i => i.name === name);
+    assert.ok(row?.image && row.image !== placeholder, name);
+  }
+});
+
+test('有缩略图的外观在列表只加载小图，详情优先显示原图，加载失败时恢复居中', () => {
+  const cards = items.filter(i => i.image.startsWith('assets/cosmetics/native/cards/'));
+  assert.ok(cards.length >= 100);
+  for (const item of cards) {
+    assert.equal(item.image, 'assets/cosmetics/native/cards/' + item.id + '.webp');
+    assert.equal(item.art, 'assets/cosmetics/native/' + item.id + '.webp');
+    if (item.artShiftX !== undefined) assert.ok(Math.abs(item.artShiftX) <= 20);
+  }
+  const monkey = cards.find(i => i.name === '生肖·申猴');
+  const { controls, gallery, root } = mountGallery({ items: [monkey], placeholder });
+  const list = controls.get('[data-results]').innerHTML;
+  assert.ok(list.includes(monkey.image) && !list.includes(monkey.art));
+  gallery.navigate(monkey.id);
+  const modal = controls.get('[data-detail]').innerHTML;
+  assert.ok(modal.includes('src="' + monkey.art + '"'));
+  assert.ok(modal.includes('data-alternate="' + monkey.image + '"'));
+  assert.ok(modal.includes('translate:' + monkey.artShiftX + '%'));
+  const img = {
+    src: monkey.art, dataset: { alternate: monkey.image }, style: { removeProperty(name) { delete this[name]; }, translate: '15% 0' },
+    closest: () => ({}), getAttribute: key => img[key]
+  };
+  const error = new Event('error');
+  Object.defineProperty(error, 'target', { value: img });
+  root.dispatchEvent(error);
+  assert.equal(img.src, monkey.image);
+  assert.equal(img.style.translate, undefined);
+  assert.equal(img.dataset.alternate, undefined);
+});
+
 function mountGallery(catalog) {
   // Stand-ins accept event listeners and the markup written by the real gallery mount.
   const root = new EventTarget();

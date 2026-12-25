@@ -1138,7 +1138,10 @@ body.cc-modal-open {
   filter: none;
 }
 .cc-look-media-large[data-kind="wide"]:not([data-missing]) img {
+  min-width: min(100%, 176px);
+  max-width: min(100%, 300px);
   max-height: 220px;
+  border-radius: 0;
 }
 
 .cc-look-media-large[data-missing] {

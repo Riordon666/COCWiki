@@ -391,6 +391,9 @@
     const image = large ? art || icon : icon;
     const alternate = large && image !== icon ? icon : "";
     const source = image || state.placeholder;
+    // 部分客户端原图单侧有较长的半透明投影。列表小图已居中，仅在展示原图时平移。
+    const shift = large && art && Number.isFinite(item.artShiftX)
+      ? ' style="translate:' + Math.max(-20, Math.min(20, item.artShiftX)) + '% 0"' : "";
     const className = "cc-look-media" + (large ? " cc-look-media-large" : "");
     const kindAttr = large ? ' data-kind="' + mediaKind(item) + '"' : "";
     const tier = tierMeta.get(item.note);
@@ -401,7 +404,7 @@
     const isOwned = !large && state.owned.active && state.owned.ids.has(item.id);
     const img = source ? '<img src="' + escape(source) + '" alt="' + (large && image ? escape(item.name) : "") + '"'
       + (large ? ' decoding="async"' : ' loading="lazy" decoding="async"')
-      + ' data-alternate="' + escape(alternate) + '"' + (image ? "" : ' data-placeholder="true"') + ">" : "";
+      + shift + ' data-alternate="' + escape(alternate) + '"' + (image ? "" : ' data-placeholder="true"') + ">" : "";
     return '<div class="' + className + '"' + kindAttr + auraAttr + (image ? "" : ' data-missing="true"') + ">"
       + (large ? "" : cardBadgesMarkup(item))
       + img
@@ -782,6 +785,7 @@
       }
     }
     const alternate = img.dataset.alternate;
+    img.style?.removeProperty("translate");
     if (alternate && !state.brokenImages.has(alternate)) {
       delete img.dataset.alternate;
       img.src = alternate;
