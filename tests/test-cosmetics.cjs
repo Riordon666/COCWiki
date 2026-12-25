@@ -49,6 +49,16 @@ test('漫画变体与两季科迪皮肤使用各自的图片或缺图占位', ()
   }
 });
 
+test('狂怒漫画蛮王使用独立原图，国际服令牌爆料不计为两服上线', () => {
+  const king = items.find(item => item.id === 'hero-tid-manga26-king-a57f21b0b5');
+  assert.equal(king.image, 'assets/cosmetics/public/manga-fury-king.webp');
+  assert.equal(king.recorded, '2026-06');
+  assert.equal(king.released, '');
+  assert.equal(king.price, '');
+  assert.match(king.availability, /爆料.*国际服.*2027 年 1 月黄金令牌/);
+  assert.match(king.availability, /国服获取方式尚未公布/);
+});
+
 test('同村庄同名同图装饰的不同游戏记录有各自的目录编号', () => {
   const groups = new Map();
   for (const row of items.filter(item => item.category === '村庄装饰' && item.image)) {
@@ -259,6 +269,22 @@ test('外观 GlobalID 映射表与村庄 JSON 点亮/筛选逻辑完整准确', 
   assert.match(dialog.innerHTML, /当前村庄已拥有/);
   context.COCCosmetics.navigate('chat-bubble-untrackable');
   assert.match(dialog.innerHTML, /导出 JSON 未包含此类/);
+});
+
+test('双旦装饰按国服村庄导出编号点亮，获取途径保留区服区别', () => {
+  require('../data/cosmetics-game-ids.js');
+  const store = require('../src/site/village-store.js');
+  const ids = globalThis.COCCosmeticGameIds;
+  for (const [gid, name, terms] of [
+    [18000457, '护盾战旗', /国服.*烟花庆典.*国际服.*Supercell Store/],
+    [18000464, '冰上开战', /国服.*掌控英雄.*14 颗胜利之星.*国际服/]
+  ]) {
+    const entry = items.find(item => item.name === name);
+    assert.equal(ids.byGameId[gid], entry.id);
+    assert.match(entry.availability, terms);
+    const result = store.extractOwnedCosmetics({ decos: [{ data: gid, cnt: 1 }] }, ids);
+    assert.deepEqual([...result.ownedIds], [entry.id]);
+  }
 });
 
 function shareDialogFixture() {

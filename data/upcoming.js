@@ -1,5 +1,5 @@
 globalThis.COCUpcomingCatalog = {
-  "asOf": "2026-12-22",
+  "asOf": "2026-12-25",
   "cnEventSchedules": {
     "106000063": {
       "announcedAt": "2026-12-11T18:51:21+08:00",
@@ -56,7 +56,7 @@ globalThis.COCUpcomingCatalog = {
       "cardId": "intl-193218-defense"
     },
     "106000063": {
-      "text": "国服与国际服均可在 18 本、11 级铁匠铺升级至 31–33 级。国服铸造令牌提供矿石，需手动升级。国际服付费档达到对应积分可领取 15 级装备。",
+      "text": "两服均可在 18 本、11 级铁匠铺升级至 31–33 级。铸造活动已结束。国服令牌发放升级矿石，国际服付费档达标后直接发放 15 级装备。",
       "calcNote": "两服满级仍加 5,400 生命值和 280 每秒伤害。国际服此次仅修改技能说明。按国服表计算矿石需求。国服 19 本「瞬筑天工」称号无需获得或升级暴雪战斧。",
       "sourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/fire-up-the-forge-its-time-for-the-craft-event/",
       "sourceLabel": "国际服铸造规则",
@@ -105,6 +105,167 @@ globalThis.COCUpcomingCatalog = {
           "source": ["https://www.reddit.com/r/ClashOfClans/comments/1yjherf/comment/19u1e53xi0mpu/", "Reddit 玩家推算"]
         }
       }
+    },
+    {
+      "id": "cn-new-year-2027",
+      "category": "活动与外观",
+      "status": "国服公告",
+      "statusTone": "soon",
+      "title": "烟花庆典与村庄年度总结",
+      "versionHint": "12 月 30 日起 · 国服双旦福利",
+      "art": "assets/cosmetics/public/deco-shield-banner.webp",
+      "summary": "完成委托抽奖，回看村庄这一年。两项活动合计可得护盾战旗、战斗之书等，另有回归礼包。",
+      "factsTitle": "国服跨年日程",
+      "facts": [
+        ["烟花庆典", "2026 年 12 月 30 日至 2027 年 1 月 10 日。完成委托，获得抽奖机会。"],
+        ["你的村庄年度总结", "2026 年 12 月 30 日至 2027 年 1 月 4 日。查看个人年度回顾。"],
+        ["两项活动合计", "护盾战旗装饰、战斗之书、圣水符石、研究药水各 1。另有金币、圣水、黑油及战斗煎饼、研究浓汤、建筑工人大餐。"],
+        ["回归福利 · 另行领取", "12 月 30 日至次年 1 月 13 日，连续至少 14 天未登录且大本营为 16 级及以下的玩家，回归后到游戏商城领取。"]
+      ],
+      "bullets": ["回归礼包含建筑之锤 ×1、金币符石 ×1、建筑工人药水 ×3、壁垒之戒 ×10。", "国服按上述活动获取护盾战旗。国际服的 Supercell Store 领取入口只适用于国际服账号。"],
+      "sourceUrl": "https://www.sina.cn/news/detail/5379982693238308.html",
+      "sourceLabel": "国服官方微博",
+      "secondarySourceUrl": "https://wx2.sinaimg.cn/large/d30f905agy1ikcz5ndngsj20ku28z4qq.jpg",
+      "secondarySourceLabel": "双旦活动海报",
+      "linkHash": "#wiki/upcoming/intl-clashmas-gift-2026",
+      "linkLabel": "对照国际服礼包",
+      "secondaryLinkHash": "#wiki/appearance/decoration-shield-banner-2026",
+      "secondaryLinkLabel": "查看护盾战旗"
+    },
+    {
+      "id": "cn-forge-ore-compensation",
+      "category": "资源与机制",
+      "status": "国服补偿",
+      "statusTone": "soon",
+      "title": "铸造收炉后的矿石补偿",
+      "versionHint": "12 月 25 日公告 · 国服全体玩家",
+      "art": "assets/wiki/items/ore_chest_closed.webp",
+      "summary": "全服补偿闪亮 1,000、璀璨 100、星辉 10。上架后 10 天内到游戏商城领取。",
+      "factsTitle": "领取与扣除规则",
+      "facts": [
+        ["本次全服补偿", "闪亮矿石 ×1,000、璀璨矿石 ×100、星辉矿石 ×10。领取前先检查铁匠铺容量。"],
+        ["领取期限", "从补偿在游戏内商城上架时算起，共 10 天。具体截止时间请看商城倒计时。"],
+        ["哪些矿石会被扣除？", "12 月 24 日 16:00 国服铸造结束后，系统补发了未领宝箱。只扣与 12 月 12 日异常补偿重复的部分。"],
+        ["余额为什么会变负？", "已花掉重复矿石的账号扣回后可能出现负数。未重复领取的账号不扣，正常获得的矿石不受影响。"]
+      ],
+      "bullets": ["没有多领宝箱的玩家登录时仍可能收到奖励为 1 矿石的宝箱，属于公告说明的正常情况。"],
+      "sourceUrl": "https://www.taptap.cn/moment/885335985204757858",
+      "sourceLabel": "国服运营团队公告",
+      "secondarySourceUrl": "https://www.taptap.cn/moment/880930772788184663",
+      "secondarySourceLabel": "12 月 12 日原补偿",
+      "linkHash": "#wiki/upcoming/upcoming-craft-event-materials",
+      "linkLabel": "回看铸造奖励",
+      "secondaryLinkHash": "#wiki/upgrade/1000070",
+      "secondaryLinkLabel": "查看矿石容量"
+    },
+    {
+      "id": "manga-fury-king",
+      "category": "活动与外观",
+      "status": "国际服爆料",
+      "statusTone": "leak",
+      "title": "狂怒漫画蛮王",
+      "english": "Manga Fury King",
+      "versionHint": "2027 年 1 月传闻 · 黄金令牌归属待确认",
+      "art": "assets/cosmetics/public/manga-fury-king.webp",
+      "summary": "黑白漫画风蛮王原图公开。海外爆料指向国际服 1 月黄金令牌，国服获取方式待公布。",
+      "preview": {
+        "image": "assets/cosmetics/public/manga-fury-king.webp",
+        "alt": "狂怒漫画蛮王的黑白漫画风英雄皮肤",
+        "caption": "游戏活动资源原图，1024 × 1024。两服客户端均已收录皮肤名称。"
+      },
+      "factsTitle": "两服获取信息",
+      "facts": [
+        ["国际服 · 海外爆料", "社区选装截图和演示指向 2027 年 1 月黄金令牌，具体档期和获取方式仍待官方公布。"],
+        ["国服 · 尚未定档", "尚未确认国服的推出时间、获取方式和售价。"]
+      ],
+      "sourceUrl": "https://event-assets.clashofclans.com/5e388a1b-2b85-494a-9c64-137a49e479e9_bk_gp_january_27.png",
+      "sourceLabel": "查看原始 PNG",
+      "secondarySourceUrl": "https://www.reddit.com/r/ClashOfClansLeaks/comments/1ysjf3s/bgjanuary_gold_pass_skin/",
+      "secondarySourceLabel": "选装截图",
+      "moreSources": [["https://www.reddit.com/r/ClashOfClansLeaks/comments/1ysr6af/thawne_gaming_january_gold_pass_skin_manga_fury/", "社区演示视频"]],
+      "linkHash": "#wiki/appearance/hero-tid-manga26-king-a57f21b0b5",
+      "linkLabel": "打开外观图鉴"
+    },
+    {
+      "id": "laboratory-th19-clashmas",
+      "category": "资源与机制",
+      "status": "国际服活动",
+      "statusTone": "soon",
+      "title": "1 宝石雇用哥布林研究工人",
+      "versionHint": "12 月 24 日至 1 月 7 日 · 国际服实验室",
+      "art": "assets/wiki/items/potion_of_research.webp",
+      "summary": "实验室忙碌时，花 1 宝石再开一项研究。仍需支付升级资源，研究药水可同时加速两项。",
+      "factsTitle": "国际服限时双队列",
+      "facts": [
+        ["活动时间 · 北京时间", "2026 年 12 月 24 日 16:00 至 2027 年 1 月 7 日 16:00。结束时间据社区日历，以游戏倒计时为准。"],
+        ["雇用条件", "大本营 7 级及以上，并已拥有全部 5 座建筑工人小屋。"],
+        ["哥布林研究员", "每次雇用费 1 宝石，升级所需圣水或黑油照常消耗。可用魔法书选择完成其中一项。"],
+        ["国服与常驻工期", "尚未查到国服同档公告。村庄进度仍按常驻研究队列计算。"]
+      ],
+      "bullets": ["兵种和小队共用研究位。开发团队计划于 2027 年 1 月复盘 19 本实验室升级进度。"],
+      "sourceUrl": "https://x.com/ClashofClans/status/2136008988592619914",
+      "sourceLabel": "国际服活动公告",
+      "secondarySourceUrl": "https://sc-clashofclans.zendesk.com/hc/en-us/articles/49529091450779-Work-for-Hire-Event",
+      "secondarySourceLabel": "Supercell 雇用规则",
+      "moreSources": [
+        ["https://www.clashhaven.com/news/clash-of-clans-1-gem-goblin-researcher-2026", "社区活动日历"],
+        ["https://supercell.com/en/games/clashofclans/blog/news/why-is-the-lab-so-busy-at-town-hall-19/", "实验室开发说明"]
+      ],
+      "linkHash": "#wiki/items/research-potion",
+      "linkLabel": "研究药水",
+      "secondaryLinkHash": "#wiki/items/lab-licorice",
+      "secondaryLinkLabel": "研究浓汤"
+    },
+    {
+      "id": "intl-clashmas-gift-2026",
+      "category": "活动与外观",
+      "status": "国际服商城",
+      "statusTone": "soon",
+      "title": "圣诞免费礼包与护盾战旗",
+      "english": "Merry Clashmas · Supercell Store",
+      "versionHint": "国际服限定入口 · 商城登录后查看",
+      "art": "assets/wiki/items/book_of_troops.webp",
+      "summary": "国际服玩家可登录 Supercell Store 查看免费四件套。国服相同奖励由跨年活动发放。",
+      "factsTitle": "国际服领取方式",
+      "facts": [
+        ["圣诞四件套", "护盾战旗装饰、战斗之书、圣水符石和研究药水各 1。"],
+        ["领取期限 · 北京时间", "社区计时显示至 2027 年 1 月 7 日 16:00，实际资格及截止时间以登录官方商城后的显示为准。"]
+      ],
+      "sourceUrl": "https://store.supercell.com/clashofclans/product/merry-clashmas-/f751e9f8",
+      "sourceLabel": "国际服官方商城",
+      "secondarySourceUrl": "https://clashloot.gg/redeem/730?lang=en",
+      "secondarySourceLabel": "社区计时参考",
+      "linkHash": "#wiki/upcoming/cn-new-year-2027",
+      "linkLabel": "国服跨年活动",
+      "secondaryLinkHash": "#wiki/appearance/decoration-shield-banner-2026",
+      "secondaryLinkLabel": "查看护盾战旗"
+    },
+    {
+      "id": "cn-december-missions-2026",
+      "category": "活动与外观",
+      "status": "国服竞赛",
+      "statusTone": "soon",
+      "title": "12 月部落竞赛与最高档奖励",
+      "versionHint": "国服 12 月 24–30 日 · 两服档期不同",
+      "art": "assets/wiki/items/book_of_heroes.webp",
+      "summary": "国服部落 50,000 分解锁最高档，可选英雄之书、金币符石或 100 宝石。",
+      "factsTitle": "国服奖励与两服时间",
+      "facts": [
+        ["国服部落竞赛", "12 月 24 日 16:00 铸造结束后接档，12 月 30 日结束。"],
+        ["国际服部落竞赛", "12 月 22–28 日。本页积分和奖励取自国服海报。"],
+        ["国服个人积分", "每人最多 10,000 分。个人达到 4,000 分，可额外选取一项奖励。"],
+        ["国服六档门槛", "部落总分达到 3,000、7,500、12,000、18,000、30,000、50,000 分依次解锁。"]
+      ],
+      "bullets": ["国服 12 月 12 日维护修正了 19 本部分升级加速的宝石和点券消耗比例。部落城堡蛋糕维护礼包已于 16 日截止。", "维护还涉及尖刺塔未完工反伤、复苏法术、飞盾战神复活后火箭飞矛、排位战进攻与部分界面修复。"],
+      "linkHash": "#progress",
+      "linkLabel": "国服活动日程",
+      "secondaryLinkHash": "#wiki/items/clan-castle-cake",
+      "secondaryLinkLabel": "部落城堡蛋糕",
+      "sourceUrl": "https://www.taptap.cn/moment/885153362503270747",
+      "sourceLabel": "国服竞赛海报",
+      "secondarySourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/the-winter-hunt-has-begun/",
+      "secondarySourceLabel": "国际服月历",
+      "moreSources": [["https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776", "国服维护公告"]]
     },
     {
       "id": "intl-193221-update",
@@ -270,25 +431,27 @@ globalThis.COCUpcomingCatalog = {
     {
       "id": "upcoming-craft-event-materials",
       "category": "活动与外观",
-      "status": "双服档期已确认",
+      "status": "双服已结束",
       "cnScheduleFor": "106000063",
-      "statusTone": "soon",
+      "statusTone": "index",
       "title": "暴雪战斧铸造活动与令牌奖励",
       "english": "Blizzard Axe · Craft Event",
       "versionHint": "国服与国际服 · 北京时间",
       "art": "assets/wiki/106000063.webp",
-      "summary": "收集材料、完成订单，累积铸造积分。国服付费档可领矿石并自行分配，国际服付费档直接领取 15 级装备。",
+      "summary": "国服于 12 月 24 日 16:00 收炉，国际服于 22 日结束。可回查两服奖励与国服令牌估值。",
       "facts": [
-        ["国服 · 4,500 分", "开通铸造令牌并达标可领取战斧和升至 15 级的矿石。请先确认三种仓库余量，领取后到铁匠铺手动升级。"],
+        ["国服 · 4,500 分", "铸造令牌达标奖励为战斧和升至 15 级的矿石。装备需在铁匠铺手动升级。"],
         ["国服 · 15 级所需", "闪亮 19,460、璀璨 870、星辉 55。矿石可自由分配。"],
         ["国服 · 令牌累计", "闪亮 33,960、璀璨 1,620、星辉 200。已包含升至 15 级的矿石。"],
         ["国际服 · 8 本起", "4,500 分免费领 1 级战斧，有铸造令牌可领 15 级。完整奖励进度为 10,000 分。"],
         ["国际服 · 订单", "每天 4 份免费订单，令牌每天额外 1 份。未完成订单可累积，材料可在部落内交换。"],
         ["活动材料", "木材、石材、黏土、符石用于完成订单。升级装备消耗三色矿石。"]
       ],
-      "bullets": ["下方令牌试算可按自己的矿石估值计算奖励价值。两服日程和领取方式不同，请以所在区服为准。"],
+      "bullets": ["12 月 25 日国服另发矿石补偿公告。全服补偿与个人重复发放部分均不计入令牌估值。"],
       "linkHash": "#wiki/upgrade/106000063",
       "linkLabel": "查看暴雪战斧详情",
+      "sourceUrl": "https://www.taptap.cn/moment/885335985204757858",
+      "sourceLabel": "国服矿石补偿公告",
       "secondaryLinkHash": "#gifts/forge",
       "secondaryLinkLabel": "试算国服铸造令牌"
     },
@@ -347,76 +510,33 @@ globalThis.COCUpcomingCatalog = {
       "secondaryLinkLabel": "投石炮"
     },
     {
-      "id": "cn-december-missions-2026",
-      "category": "活动与外观",
-      "status": "国服活动",
-      "statusTone": "soon",
-      "title": "维护礼包与 12 月部落竞赛",
-      "versionHint": "国服 12 月 24–30 日 · 两服竞赛档期不同",
-      "art": "assets/wiki/items/consumable_free_cc_refill.webp",
-      "summary": "国服铸造活动结束后，部落竞赛在 12 月 24 日接档。此前的城堡蛋糕维护礼包已于 16 日截止。",
-      "facts": [
-        ["国服部落竞赛", "12 月 24 日 16:00 开启，12 月 30 日结束。"],
-        ["国际服部落竞赛", "12 月 22–28 日。"],
-        ["国服维护", "12 月 12 日 7:00 起，公告预计维护 120 分钟。部分旧回放可能失效。"],
-        ["国服消费修正", "修复 19 本部分升级加速的宝石和点券消耗比例错误。"]
-      ],
-      "bullets": ["本轮还涉及尖刺塔未完工反伤、复苏法术、飞盾战神复活后火箭飞矛、排位战进攻与部分界面修复。部分修复随客户端更新陆续生效。"],
-      "linkHash": "#wiki/items/clan-castle-cake",
-      "linkLabel": "部落城堡蛋糕",
-      "secondaryLinkHash": "#progress",
-      "secondaryLinkLabel": "国服活动日程",
-      "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553371467776",
-      "sourceLabel": "国服更新公告",
-      "secondarySourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/the-winter-hunt-has-begun/",
-      "secondarySourceLabel": "国际服月历"
-    },
-    {
       "id": "winter-hunt-december-2026",
       "category": "活动与外观",
       "status": "冬日猎场",
       "statusTone": "soon",
-      "title": "黯林女皇与冬日外观日历",
-      "versionHint": "12 月 11 日起 · 国服与国际服",
-      "art": "assets/cosmetics/public/winterhunt-dark-wood-queen.webp",
-      "summary": "国服与国际服均已公布黯林女皇。国际服还安排了冬日守护者、冰霜时代装扮返场和限时挑战。",
+      "title": "掌控英雄与冬日外观日历",
+      "versionHint": "12 月 23 日挑战开启 · 国服与国际服",
+      "art": "assets/cosmetics/public/deco-clash-on-ice.webp",
+      "summary": "国服「掌控英雄」集齐 14 颗胜利之星可得冰上开战。另可查看黯林女皇、冬日守护者与国际服返场日程。",
       "facts": [
+        ["国服 · 12 月 23 日", "「掌控英雄」开启，集齐 14 颗胜利之星可获「冰上开战」装饰。"],
+        ["国际服 · 12 月 23 日至 1 月 1 日", "英雄操控挑战，可直接操控英雄闯关。"],
         ["两服 · 12 月 11 日", "黯林女皇亮相，国际服月历排期至 1 月 1 日。"],
         ["国际服 · 12 月 13 日", "冬日守护者登场，排期至 1 月 1 日。"],
         ["国际服 · 12 月 15 日", "去年 12 月的冰霜时代装扮返场。"],
-        ["国际服 · 12 月 23 日至 1 月 1 日", "英雄操控挑战，可直接操控英雄闯关。"],
         ["国际服 · 12 月 28–29 日", "限时援军 Mega C.O.O.K.I.E 登场。"]
       ],
       "bullets": ["国际服月历只适用于国际服。国服开放时间与售价以国服商城为准。"],
       "sourceUrl": "https://community-cn.honor.com/cngm/game/topicdetail/topicid-3768553805611009",
       "sourceLabel": "国服黯林女皇公告",
+      "moreSources": [["https://www.taptap.cn/moment/884819889745825420", "国服掌控英雄公告"]],
       "secondarySourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/the-winter-hunt-has-begun/",
       "secondarySourceLabel": "国际服月历",
       "linkHash": "#wiki/appearance/hero-winterhunt-dark-wood-queen-2026",
       "linkLabel": "黯林女皇",
       "secondaryLinkHash": "#wiki/appearance/hero-winterhunt-winter-warden-2026",
-      "secondaryLinkLabel": "冬日守护者"
-    },
-    {
-      "id": "laboratory-th19-clashmas",
-      "category": "资源与机制",
-      "status": "国际服说明",
-      "statusTone": "index",
-      "title": "19 本实验室排队与节日加速",
-      "versionHint": "12 月 7 日 · Supercell 开发团队",
-      "art": "assets/wiki/items/potion_of_research.webp",
-      "summary": "兵种和小队共用研究位。国际服计划在节日期间推出 1 宝石哥布林研究员、研究药水与研究浓汤活动。",
-      "facts": [
-        ["后续安排", "团队计划于 2027 年 1 月复盘实验室升级进度。"],
-        ["研究队列", "尚未公布第二个常驻研究位。村庄工期仍按现有队列计算。"]
-      ],
-      "bullets": ["国服活动安排以本服公告为准。"],
-      "sourceUrl": "https://supercell.com/en/games/clashofclans/blog/news/why-is-the-lab-so-busy-at-town-hall-19/",
-      "sourceLabel": "Supercell 实验室说明",
-      "linkHash": "#wiki/items/research-potion",
-      "linkLabel": "研究药水",
-      "secondaryLinkHash": "#wiki/items/lab-licorice",
-      "secondaryLinkLabel": "研究浓汤"
+      "secondaryLinkLabel": "冬日守护者",
+      "moreLinks": [["#wiki/appearance/decoration-clash-on-ice-2026", "查看冰上开战"]]
     },
     {
       "id": "intl-193218-interface",

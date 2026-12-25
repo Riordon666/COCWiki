@@ -550,7 +550,7 @@
 
     const siteHost = getSiteHost();
     drawFrameAndFooter(ctx, W, H, {
-      subtitle: '972 款国服外观图鉴 · 导入村庄 JSON 一键点亮 · 免费无广',
+      subtitle: items.length + ' 款外观图鉴 · 导入村庄 JSON 一键点亮 · 免费无广',
       siteHost,
       shieldImg,
       accent: 'emerald'

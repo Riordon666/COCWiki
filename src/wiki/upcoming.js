@@ -12,7 +12,9 @@
   }
 
   function norm(value) {
-    return String(value ?? '').normalize('NFKC').toLocaleLowerCase('zh-CN').trim();
+    return String(value ?? '').normalize('NFKC').toLocaleLowerCase('zh-CN').trim()
+      .replace(/(\d)\s+(?=年|月|日|件|本|宝石|天|分)/g, '$1')
+      .replace(/(\d),(?=\d{3}\b)/g, '$1');
   }
 
   function mount(container, initialId = '') {
@@ -56,11 +58,12 @@
       item.id,
       norm([
         item.title, item.english, item.category, item.status, item.versionHint,
-        item.summary, item.sourceLabel, item.secondarySourceLabel, ...scheduleFacts(item).flat(),
+        item.summary, item.sourceLabel, item.secondarySourceLabel, ...(item.moreSources || []).map(([, label]) => label),
+        ...scheduleFacts(item).flat(),
         ...(item.squadRows || []).flatMap(([, name, effect, low, high]) => [name + '小队', effect, low, high]),
         item.preview?.alt, item.preview?.caption, ...(item.showcase || []).flat(), ...(item.gallery || []).map(([, name]) => name),
         ...(item.facts || []).flat(), ...(item.bullets || []), ...roadmapTerms(item.roadmap)
-      ].join(' ')).replace(/(\d)\s+(?=[年月件本])/g, '$1')
+      ].join(' '))
     ]));
 
     container.innerHTML =
@@ -194,10 +197,10 @@
       const sources = [
         [cn?.noticeUrl, '国服铸造公告'], [intl?.noticeUrl, '国际服铸造公告'],
         [intl?.calendarUrl, '国际服原活动日历'], [item.sourceUrl, item.sourceLabel],
-        [item.secondarySourceUrl, item.secondarySourceLabel]
+        [item.secondarySourceUrl, item.secondarySourceLabel], ...(item.moreSources || [])
       ];
       const links = sources.filter(([url], i) => url && sources.findIndex(([u]) => u === url) === i).map(sourceLink);
-      for (const [hash, label] of [[item.linkHash, item.linkLabel], [item.secondaryLinkHash, item.secondaryLinkLabel]]) {
+      for (const [hash, label] of [[item.linkHash, item.linkLabel], [item.secondaryLinkHash, item.secondaryLinkLabel], ...(item.moreLinks || [])]) {
         if (hash) links.push('<a class="cu-jump" data-cu-leave href="' + escape(hash) + '">' + escape(label || '查看关联条目') + ' →</a>');
       }
       return '<div class="cu-detail-head">' + renderMedia(item) + '<div class="cu-head-copy">' + badges(item) +

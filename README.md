@@ -18,13 +18,14 @@
 - **外观图鉴 `#wiki/appearance`** · 按英雄、战宠、场景及其他装扮分类，默认按推出时间从新到旧排列，也支持切换旧→新、品质档位（高→低）、按分类分组或名称首字母排序。点击卡片在站内弹出灯箱展台，支持键盘 `← / →` 连翻、`Esc` 关闭，并自动聚合「同系列 / 同期外观」一键互切；缺图条目使用村姑占位。排序优先取发行日期，只有客户端记录月份时用该月排序，详情会标明日期类型。「国服已收录」表示已在国服查到该外观，其是否为国服独占仍待核实。
 - **道具图鉴 `#wiki/items`** · 查魔法物品、零食、资源与货币，以及各档宝箱的奖励门槛。机制速查收录胜利之星与段位奖励、部落特权、对战联赛和成就宝石。输入关键词可同时搜索道具和表格内容，成就支持按村庄筛选和宝石收益排序。
 - **未来前瞻 `#wiki/upcoming`** · [2027 年更新路线图](https://coc.riordon.xyz/#wiki/upcoming/roadmap-2027)分开展示官方开发方向、海外爆料时间线和玩家装备预测，可按年份、月份或关键词搜索。[来源与核实范围](docs/2027-roadmap.md)列出各项依据。国服开放时间以国服公告为准。
+  [12 月 25 日跨年活动与补偿](docs/2026-12-25-holidays.md)分开列出[国服跨年任务](https://coc.riordon.xyz/#wiki/upcoming/cn-new-year-2027)、[矿石补偿](https://coc.riordon.xyz/#wiki/upcoming/cn-forge-ore-compensation)、[国际服商店礼包](https://coc.riordon.xyz/#wiki/upcoming/intl-clashmas-gift-2026)与[限时研究工人](https://coc.riordon.xyz/#wiki/upcoming/laboratory-th19-clashmas)。[狂怒漫画蛮王](https://coc.riordon.xyz/#wiki/upcoming/manga-fury-king)可查看原图，国际服 1 月黄金令牌归属仍为爆料。
   [12 月 22 日国际服 19.32.21 对照](docs/2026-12-22-client-update.md)收录尖刺塔冷却、电竞模式装备规则和[工人菜单原图](https://coc.riordon.xyz/#wiki/upcoming/intl-193221-art)。[小队技能速查](https://coc.riordon.xyz/#wiki/upcoming/intl-193221-squads)可对比 10 支小队的 2、3 级效果，点队名可查逐级费用。[羊年前瞻](https://coc.riordon.xyz/#wiki/upcoming/upcoming-lny27-cosmetics)展示磨损护盾与两件部落营房原图，「羊年大吉」场景尚缺全景图。灯箱支持复制直链、方向键翻页和 Esc 关闭。详见[12 月 12 日双服铸造与冬日活动](docs/2026-12-12-forge.md)和[12 月 9 日国际服安装包对照](docs/2026-12-09-client-update.md)。
 - 升级图鉴也收录超级兵种、活动法术和活动陷阱。超级兵种可跳回对应原兵种，查强化门槛和对应等级。这些条目单独收录，村庄进度只计算常驻项目。
 - 四个图鉴的条目都有独立的 URL（`#wiki/upgrade/:id`、`#wiki/appearance/:id`、`#wiki/items/:id`、`#wiki/upcoming/:id`），可直接复制或分享链接直达。外观目录与图片随站点本地发布，打开外观图鉴时再载入目录。
 
 ## 如何看礼包分数
 
-[国服铸造令牌试算](https://coc.riordon.xyz/#gifts/forge)也可以从礼包页的基准栏进入。填写三色矿石的点券估值，就能比较 4,500 分奖励与全程合计。合计已经包含前者。试算不保存，不改变礼包排行。
+[国服铸造令牌试算](https://coc.riordon.xyz/#gifts/forge)也可以从礼包页的基准栏进入。活动已于 2026 年 12 月 24 日 16:00 结束。填写三色矿石的点券估值，可回算 4,500 分奖励与全程合计。合计已经包含前者，不计额外补偿。试算不保存，不改变礼包排行。
 
 100 分代表达到当前选定基准的性价比。综合评分使用加速、符石和皮肤的合计估值。礼包内的皮肤固定按每件 300 点券折算。纯加速评分只计加速。两种评分分别与各自的基准比较，修改点券换算、道具估值或基准后，排行榜会重新计算。
 

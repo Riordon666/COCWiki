@@ -599,6 +599,51 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   assert.equal(focus, 'search');
 });
 
+test('国服跨年与国际服商城分开领取，国服补偿从上架起算且不混入铸造奖励', () => {
+  const { modal, openDeepLink, searchFor, listNode } = mountUpcomingFixture('cn-new-year-2027');
+  assert.match(modal.innerHTML, /烟花庆典.*2027 年 1 月 10 日.*年度总结.*2027 年 1 月 4 日/);
+  assert.match(modal.innerHTML, /两项活动合计.*护盾战旗.*战斗之书.*圣水符石.*研究药水/);
+  assert.match(modal.innerHTML, /1 月 13 日.*至少 14 天未登录.*16 级及以下.*建筑之锤.*金币符石.*建筑工人药水 ×3.*壁垒之戒 ×10/);
+  assert.doesNotMatch(modal.innerHTML, /href="https:\/\/store\.supercell\.com/);
+  assert.match(modal.innerHTML, /#wiki\/upcoming\/intl-clashmas-gift-2026/);
+  openDeepLink('intl-clashmas-gift-2026');
+  assert.match(modal.innerHTML, /国际服商城.*社区计时.*官方商城.*https:\/\/store\.supercell\.com\/clashofclans\/product\//);
+  assert.match(modal.innerHTML, /#wiki\/upcoming\/cn-new-year-2027/);
+  openDeepLink('cn-forge-ore-compensation');
+  assert.match(modal.innerHTML, /闪亮矿石 ×1,000、璀璨矿石 ×100、星辉矿石 ×10/);
+  assert.match(modal.innerHTML, /上架时算起.*10 天.*重复的部分.*负数.*未重复领取的账号不扣/);
+  assert.match(modal.innerHTML, /885335985204757858/);
+  searchFor('补偿 1000');
+  assert.match(listNode.innerHTML, /cn-forge-ore-compensation/);
+  openDeepLink('upcoming-craft-event-materials');
+  assert.match(modal.innerHTML, /双服已结束.*2026-12-24 16:00.*不计入令牌估值/);
+  openDeepLink('cn-december-missions-2026');
+  assert.match(modal.innerHTML, /国服部落 50,000 分.*英雄之书.*金币符石.*100 宝石.*4,000 分/);
+});
+
+test('研究工人保留国际服条件与时限，令牌归属只作为爆料，活动图片和图鉴入口对应', () => {
+  const { items, searchFor, listNode, modal, openDeepLink } = mountUpcomingFixture('laboratory-th19-clashmas');
+  assert.match(modal.innerHTML, /国际服活动.*2027 年 1 月 7 日 16:00.*7 级及以上.*5 座建筑工人小屋/);
+  assert.match(modal.innerHTML, /1 宝石.*圣水或黑油.*尚未查到国服.*常驻研究队列/);
+  assert.match(modal.innerHTML, /href="https:\/\/www\.clashhaven\.com\/[^"]+" target="_blank" rel="noopener noreferrer"/);
+  for (const q of ['1宝石 研究员', '1 宝石 哥布林研究工人']) {
+    searchFor(q);
+    assert.match(listNode.innerHTML, /laboratory-th19-clashmas/);
+  }
+  openDeepLink('manga-fury-king');
+  assert.match(modal.innerHTML, /国际服爆料.*2027 年 1 月黄金令牌.*国服 · 尚未定档/);
+  assert.match(modal.innerHTML, /event-assets\.clashofclans\.com\/[^"]+_bk_gp_january_27\.png/);
+  require('../data/cosmetics.js');
+  for (const [id, name] of [['cn-new-year-2027', '护盾战旗'], ['winter-hunt-december-2026', '冰上开战'], ['manga-fury-king', '狂怒漫画蛮王']]) {
+    const appearance = globalThis.COCCosmeticCatalog.items.find(i => i.name === name);
+    const news = items.find(i => i.id === id);
+    assert.ok(appearance.image && news.art === appearance.image, name);
+    openDeepLink(id);
+    assert.ok(modal.innerHTML.includes('data-cu-leave href="#wiki/appearance/' + appearance.id + '"'));
+    if (news.preview) assert.equal(news.preview.image, appearance.image);
+  }
+});
+
 test('19.32.21 版本对照限定电竞模式和国际服冷却，国服工期与秒伤独立', () => {
   const { sandbox, modal, openDeepLink, searchFor, listNode } = mountUpcomingFixture('intl-193221-update');
   const text = modal.innerHTML;
@@ -659,7 +704,7 @@ test('工人菜单、精工防御和羊年图像可追溯，休眠图标不推�
       assert.ok(modal.innerHTML.includes('data-cu-leave href="#wiki/upgrade/' + id + '"'));
     }
     for (const asset of files) {
-      assert.match(asset, /^assets\/wiki\/[\w-]+\.webp$/);
+      assert.match(asset, /^assets\/(?:wiki|cosmetics\/public)\/[\w-]+\.webp$/);
       assert.ok(modal.innerHTML.includes(asset));
       const data = fs.readFileSync(path.join(__dirname, '..', asset));
       assert.equal(data.toString('ascii', 8, 12), 'WEBP', asset);

@@ -529,17 +529,17 @@
     dialog.innerHTML = `<div class="cf-form">
       <div class="cf-editor-head">
         <img width="48" height="48" src="assets/wiki/106000063.webp" alt="">
-        <div><h2 id="forge-title">铸造令牌试算</h2><small>国服 · 暴雪战斧</small></div>
+        <div><h2 id="forge-title">铸造令牌试算</h2><small>国服 · 暴雪战斧 · 已结束</small></div>
         <button type="button" class="cf-close" aria-label="关闭铸造令牌试算" autofocus>${icon('close')}</button>
       </div>
       <div class="forge-content">
-        <p>开通令牌后，达到 <b>${points} 分</b>可领取战斧和升至 15 级的矿石。矿石可以另用，装备需手动升级。</p>
+        <p>国服活动已于 12 月 24 日 16:00 结束。这里可回算令牌奖励，<b>${points} 分</b>档包含战斧和升至 15 级的矿石。</p>
         <table aria-label="国服铸造令牌矿石奖励">
           <thead><tr><th scope="col">矿石</th>${entries.map(([key]) =>
             `<th scope="col"><img src="assets/wiki/res-${key}.webp" width="22" height="22" alt="">${names[key]}</th>`).join('')}</tr></thead>
           <tbody>${row(points + ' 分', offer.upgrade)}${row('全程合计', offer.total)}</tbody>
         </table>
-        <small>合计已含 ${points} 分奖励，请预留矿石空间。</small>
+        <small>合计已含 ${points} 分奖励，不含全服补偿或重复发放的矿石。</small>
         <div class="forge-label"><h3>我的估值（点券）</h3><button type="button" data-clear>清空</button></div>
         <div class="forge-prices">${entries.map(([key, unit]) =>
           `<label>每 ${unit} ${names[key]}<input type="number" min="0" step="any" inputmode="decimal" placeholder="—" autocomplete="off"
@@ -550,7 +550,7 @@
           <div>其中 ${points} 分<strong data-sum="upgrade">—</strong></div>
         </div>
         <p class="forge-note">全程估值不代表购买令牌的额外收益。试算不保存，不计入排行。</p>
-        <div class="forge-links"><a href="#wiki/upgrade/106000063">查看装备升级费用</a><a href="${html(offer.noticeUrl)}" target="_blank" rel="noopener noreferrer">国服活动公告 ↗</a></div>
+        <div class="forge-links"><a href="#wiki/upgrade/106000063">查看装备升级费用</a><a href="#wiki/upcoming/cn-forge-ore-compensation">矿石补偿说明</a><a href="${html(offer.noticeUrl)}" target="_blank" rel="noopener noreferrer">国服活动公告 ↗</a></div>
       </div>
     </div>`;
     document.body.append(dialog);
