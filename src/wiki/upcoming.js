@@ -2,7 +2,8 @@
   'use strict';
 
   const mounted = new WeakMap();
-  let activeView;
+  // The two catalogs share interaction code, but keep their own filters and modal state.
+  const activeViews = new Map();
   const assetUrl = globalThis.COCAssetUrl ?? (path => path);
 
   function escape(value) {
@@ -17,20 +18,25 @@
       .replace(/(\d),(?=\d{3}\b)/g, '$1');
   }
 
-  function mount(container, initialId = '') {
+  function mount(container, initialId, legacy) {
     if (mounted.has(container)) {
-      activeView = mounted.get(container);
-      activeView.navigate(initialId);
+      const view = mounted.get(container);
+      activeViews.set(legacy, view);
+      view.navigate(initialId);
       return;
     }
-    const catalog = globalThis.COCUpcomingCatalog || { items: [] };
+    const catalog = (legacy ? globalThis.COCLegacyCatalog : globalThis.COCUpcomingCatalog) || { items: [] };
+    const title = legacy ? '历史遗留' : '未来前瞻';
+    const modalTitle = legacy ? 'legacy-modal-title' : 'cu-modal-title';
     const items = Array.isArray(catalog.items) ? catalog.items : [];
     const categories = catalog.categories?.length
       ? catalog.categories
       : Array.from(new Set(items.map(item => item.category).filter(Boolean)));
     const s = { category: '', query: '', visible: [], openId: '', opener: null };
     const byId = new Map(items.map(item => [item.id, item]));
-    const indexHash = '#wiki/upcoming';
+    const indexHash = legacy ? '#wiki/legacy' : '#wiki/upcoming';
+    const groups = legacy ? catalog.groups : {};
+    const groupKeys = new Map(Object.entries(groups).map(([key, name]) => [name, key]));
     const itemHash = id => indexHash + '/' + encodeURIComponent(id);
 
     // Schedules are stored in China Standard Time, not the browser's local time.
@@ -58,37 +64,41 @@
       item.id,
       norm([
         item.title, item.english, item.category, item.status, item.versionHint,
-        item.summary, item.sourceLabel, item.secondarySourceLabel, ...(item.moreSources || []).map(([, label]) => label),
+        ...(legacy ? [item.id, item.month] : []),
+        // Legacy notes compare nearby designs. Searching them would conflate e.g. corn and beets.
+        ...(legacy ? [] : [item.summary, item.sourceLabel, item.secondarySourceLabel,
+          ...(item.moreSources || []).map(([, label]) => label)]),
         ...scheduleFacts(item).flat(),
         ...(item.squadRows || []).flatMap(([, name, effect, low, high]) => [name + '小队', effect, low, high]),
         item.preview?.alt, item.preview?.caption, ...(item.showcase || []).flat(), ...(item.gallery || []).flatMap(([, name, english]) => [name, english]),
-        ...(item.facts || []).flat(), ...(item.bullets || []), ...roadmapTerms(item.roadmap)
+        ...(legacy ? [] : (item.facts || []).flat()), ...(item.bullets || []), ...roadmapTerms(item.roadmap)
       ].join(' '))
     ]));
 
     container.innerHTML =
       '<section class="cu-upcoming cc-look">' +
         '<header class="cc-look-header cu-header">' +
-          '<h2>未来前瞻</h2>' +
-          '<p>' + items.length + ' 项追踪 <span aria-hidden="true">·</span> 年度路线图、双服公告与客户端配置' +
+          '<h2>' + title + '</h2>' +
+          '<p>' + items.length + (legacy ? ' 件装饰 · 独立存档，不计入外观收藏' : ' 项追踪 · 年度路线图、双服公告与客户端配置') +
           (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : '') + '</p>' +
         '</header>' +
         '<div class="cc-look-controls cu-controls">' +
           '<div class="cc-look-searcher" role="search">' +
             '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-            '<input data-upcoming="search" type="search" aria-label="搜索前瞻情报" placeholder="搜索年份、活动、道具或建筑" autocomplete="off">' +
+            '<input data-upcoming="search" type="search" aria-label="搜索' + title + '" placeholder="' +
+              (legacy ? '搜索装饰、年份、版本或编号' : '搜索年份、活动、道具或建筑') + '" autocomplete="off">' +
             '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>' +
             '<button type="button" data-upcoming="clear" aria-label="清空搜索" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 4 12 12M12 4 4 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></button>' +
           '</div>' +
-          '<div class="cu-chips" data-upcoming="cats" role="group" aria-label="前瞻分类筛选"></div>' +
+          '<div class="cu-chips" data-upcoming="cats" role="group" aria-label="' + title + '分类筛选"></div>' +
           '<div class="cu-meta"><button type="button" class="cc-look-reset-chip" data-upcoming="reset" hidden>重置筛选</button><span data-upcoming="count" aria-live="polite"></span></div>' +
         '</div>' +
-        '<details class="cu-banner"><summary><span class="cu-banner-tag">前瞻说明</span>' +
-          '<span>双服日程以各自公告为准</span></summary>' +
+        '<details class="cu-banner"><summary><span class="cu-banner-tag">' + (legacy ? '日期说明' : '前瞻说明') + '</span>' +
+          '<span>' + (legacy ? '国际服最早查到的月份' : '双服日程以各自公告为准') + '</span></summary>' +
           '<p>' + escape(catalog.disclaimer || '以下为尚未正式实装或尚未开放获取的前瞻情报，不计入常驻图鉴与村庄进度。') + '</p>' +
         '</details>' +
-        '<div class="cu-grid" data-upcoming="list" aria-label="未来前瞻条目"></div>' +
-        '<dialog class="cc-look-modal cc-modal cu-modal" data-upcoming="detail" aria-labelledby="cu-modal-title"></dialog>' +
+        '<div class="cu-grid" data-upcoming="list" aria-label="' + title + '条目"></div>' +
+        '<dialog class="cc-look-modal cc-modal cu-modal" data-upcoming="detail" aria-labelledby="' + modalTitle + '"></dialog>' +
       '</section>';
 
     const node = key => container.querySelector('[data-upcoming="' + key + '"]');
@@ -111,6 +121,13 @@
       }
       return '<div class="cu-pills"><span class="cu-status is-' + escape(item.statusTone || 'datamine') + '">' +
         escape(item.status) + '</span><span class="cu-cat">' + escape(item.category) + '</span></div>';
+    }
+
+    function legacyCard(item) {
+      return '<a class="cu-card cl-tile" href="' + itemHash(item.id) + '" data-legacy-id="' + escape(item.id) + '">' +
+        renderMedia(item) + '<h3>' + escape(item.title) + '</h3>' +
+        '<div><time datetime="' + item.month + '">' + item.month.replace('-', '.') + '</time>' +
+        '<small>' + escape(item.category) + '</small></div></a>';
     }
 
     function renderCard(item) {
@@ -188,7 +205,20 @@
       ).join('') + '</nav>';
     }
 
+    function legacyDetail(item) {
+      return '<div class="cl-display">' +
+        '<a class="cl-art" target="_blank" rel="noopener noreferrer" href="' + escape(assetUrl(item.art)) + '">' +
+        '<img src="' + escape(assetUrl(item.art)) + '" alt="' + escape(item.title) + '"><span>打开原图 ↗</span></a>' +
+        '<div class="cu-head-copy">' + badges(item) + '<h3 id="' + modalTitle + '" tabindex="-1">' + escape(item.title) +
+        '</h3><p class="cu-en" lang="en">' + escape(item.english) + '</p><p class="cl-date">' + escape(item.versionHint) +
+        '</p><p class="cu-detail-summary">' + escape(item.summary) + '</p></div></div>' +
+        '<dl class="cu-modal-facts">' + factRows(item.facts) + '</dl>' +
+        '<p class="cl-note">首次查到配置的时间可能晚于实际入包时间。两服均未核实开放领取。</p>' +
+        '<div class="cu-links">' + [[item.sourceUrl, item.sourceLabel], ...item.moreSources].map(sourceLink).join('') + '</div>';
+    }
+
     function detailContent(item) {
+      if (legacy) return legacyDetail(item);
       if (item.roadmap) return roadmapContent(item);
       const cn = catalog.cnEventSchedules?.[item.cnScheduleFor];
       const intl = catalog.internationalEventSchedules?.[item.cnScheduleFor];
@@ -239,21 +269,21 @@
       const opening = !modal.open;
       if (opening) s.opener = opener;
       s.openId = id;
-      const position = item ? '第 ' + (s.visible.indexOf(item) + 1) + ' / ' + s.visible.length + ' 项<span class="cu-pos-label"> · 未来前瞻</span>' : '未来前瞻';
+      const position = item ? '第 ' + (s.visible.indexOf(item) + 1) + ' / ' + s.visible.length + ' 项<span class="cu-pos-label"> · ' + title + '</span>' : title;
       const pages = pageButton(-1, '← 上一条') + pageButton(1, '下一条 →');
       modal.innerHTML = '<div class="cc-modal-dialog"><div class="cc-modal-topbar"><span class="cc-modal-pos">' + position +
         '</span><div class="cc-modal-actions"><span class="cc-modal-kbd-hint">← / → 切换 · Esc 关闭</span>' +
         '<button type="button" data-cu-copy class="cc-modal-copy">复制链接</button>' +
         '<button type="button" data-cu-close class="cc-modal-close" aria-label="关闭详情">✕</button></div></div>' +
-        '<div class="cc-modal-body">' + (item ? detailContent(item) : '<h3 id="cu-modal-title" tabindex="-1">未找到这条前瞻情报</h3>') +
-        (pages ? '<nav class="cc-modal-stepbar" aria-label="前瞻翻页">' + pages + '</nav>' : '') + '</div></div>';
+        '<div class="cc-modal-body">' + (item ? detailContent(item) : '<h3 id="' + modalTitle + '" tabindex="-1">未找到这个条目</h3>') +
+        (pages ? '<nav class="cc-modal-stepbar" aria-label="' + title + '翻页">' + pages + '</nav>' : '') + '</div></div>';
       if (opening) modal.showModal();
       doc.body.classList.add('cc-modal-open');
       if (syncHash && location.hash !== itemHash(id)) {
-        if (opening) history.pushState({ ...history.state, wikiUpcomingModal: true }, '', itemHash(id));
+        if (opening) history.pushState({ ...history.state, wikiLibraryModal: indexHash }, '', itemHash(id));
         else history.replaceState(history.state, '', itemHash(id));
       }
-      modal.querySelector('#cu-modal-title')?.focus({ preventScroll: true });
+      modal.querySelector('#' + modalTitle)?.focus({ preventScroll: true });
     }
 
     function closeModal(syncHash, restoreFocus) {
@@ -263,7 +293,7 @@
       modal.replaceChildren();
       doc.body.classList.remove('cc-modal-open');
       if (syncHash && location.hash.startsWith(indexHash + '/')) {
-        if (history.state?.wikiUpcomingModal) history.back();
+        if (history.state?.wikiLibraryModal === indexHash) history.back();
         else history.replaceState(history.state, '', indexHash);
       }
       if (restoreFocus && !container.closest('[hidden]')) {
@@ -283,7 +313,7 @@
       const chip = (val, label, count) =>
         '<button type="button" class="cu-chip" data-upcoming-cat="' + escape(val) + '" aria-pressed="' + (s.category === val) + '">' +
         '<span>' + escape(label) + '</span><em>' + count + '</em></button>';
-      node('cats').innerHTML = chip('', '全部前瞻', searched.length) +
+      node('cats').innerHTML = chip('', legacy ? '全部' : '全部前瞻', searched.length) +
         categories.map(cat => chip(cat, cat, counts.get(cat) || 0)).join('');
 
       const visible = s.category ? searched.filter(item => item.category === s.category) : searched;
@@ -292,30 +322,40 @@
       node('clear').hidden = !s.query;
       node('reset').hidden = !(s.query || s.category);
       if (!visible.length) {
-        node('list').innerHTML = '<div class="cc-look-empty"><p>未找到匹配的前瞻条目，可更换关键词或重置筛选。</p>' +
+        node('list').innerHTML = '<div class="cc-look-empty"><p>未找到匹配的条目，可更换关键词或重置筛选。</p>' +
           '<button type="button" data-upcoming="reset">清除筛选</button></div>';
         return;
       }
-      node('list').innerHTML = visible.map(renderCard).join('');
+      node('list').innerHTML = visible.map(legacy ? legacyCard : renderCard).join('');
     }
 
+    // Category links can be bookmarked. Leave the live search intact on modal back/forward.
+    let directoryId = null;
+    function syncDirectory() {
+      if (!legacy) return;
+      directoryId = groupKeys.get(s.category) || '';
+      const hash = directoryId ? itemHash(directoryId) : indexHash;
+      if (location.hash !== hash) history.replaceState(null, '', hash);
+    }
     container.addEventListener('input', e => {
       if (e.target.dataset.upcoming === 'search') {
         s.query = e.target.value;
+        syncDirectory();
         paint();
       }
     });
     const plainClick = e => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     container.addEventListener('click', e => {
-      const card = e.target.closest('a[data-upcoming-id]');
+      const card = e.target.closest(legacy ? 'a[data-legacy-id]' : 'a[data-upcoming-id]');
       if (card && plainClick(e)) {
         e.preventDefault();
-        openItem(card.dataset.upcomingId, true, card);
+        openItem(legacy ? card.dataset.legacyId : card.dataset.upcomingId, true, card);
         return;
       }
       if (e.target.closest('[data-upcoming="clear"]')) {
         s.query = '';
         node('search').value = '';
+        syncDirectory();
         paint();
         node('search').focus();
         return;
@@ -324,12 +364,14 @@
         s.query = '';
         s.category = '';
         node('search').value = '';
+        syncDirectory();
         paint();
         return;
       }
       const catBtn = e.target.closest('[data-upcoming-cat]');
       if (catBtn) {
         s.category = catBtn.dataset.upcomingCat;
+        syncDirectory();
         paint();
       }
     });
@@ -371,17 +413,33 @@
     });
 
     function navigate(id) {
-      if (!id) closeModal(false, location.hash === indexHash);
-      else if (s.openId !== id) openItem(id, false);
+      if (!id || (legacy && (Object.hasOwn(groups, id) || id === 'league'))) {
+        const inDirectory = location.hash === (id ? itemHash(id) : indexHash);
+        closeModal(false, inDirectory);
+        if (legacy && inDirectory && id !== directoryId) {
+          directoryId = id;
+          s.category = groups[id] || (id === 'league' ? groups.props : '');
+          s.query = id === 'league' ? '联赛' : '';
+          node('search').value = s.query;
+          paint();
+        }
+      } else if (s.openId !== id) openItem(id, false);
     }
 
     paint();
-    activeView = { navigate };
-    mounted.set(container, activeView);
+    const view = { navigate };
+    activeViews.set(legacy, view);
+    mounted.set(container, view);
     navigate(initialId);
   }
 
-  const api = Object.freeze({ mount, navigate(id) { activeView?.navigate(id); } });
-  globalThis.COCUpcoming = api;
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  function library(legacy) {
+    return Object.freeze({
+      mount(container, id = '') { mount(container, id, legacy); },
+      navigate(id = '') { activeViews.get(legacy)?.navigate(id); }
+    });
+  }
+  globalThis.COCUpcoming = library(false);
+  globalThis.COCLegacy = library(true);
+  if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.COCUpcoming;
 })();

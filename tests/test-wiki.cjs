@@ -464,7 +464,8 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   assert.match(releases[ascIds[0]] || '', /^2012-08-02$/);
 });
 
-function mountUpcomingFixture(initialId = '') {
+function mountUpcomingFixture(initialId = '', section = 'upcoming') {
+  const route = '#wiki/' + section;
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
@@ -474,13 +475,14 @@ function mountUpcomingFixture(initialId = '') {
     body: { classList: { add: name => bodyClasses.add(name), remove: name => bodyClasses.delete(name) } }
   });
   const sandbox = {
-    location: { hash: initialId ? '#wiki/upcoming/' + initialId : '#wiki/upcoming' },
+    location: { hash: initialId ? route + '/' + initialId : route },
     history: { state: null, replaceState(state, _, url) { this.state = state; sandbox.location.hash = url; } }
   };
-  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/upcoming.js'), 'utf8'), sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(site, 'data/' + section + '.js'), 'utf8'), sandbox);
   vm.runInNewContext(fs.readFileSync(path.join(site, 'src/wiki/upcoming.js'), 'utf8'), sandbox);
 
-  const items = sandbox.COCUpcomingCatalog.items;
+  const api = section === 'legacy' ? sandbox.COCLegacy : sandbox.COCUpcoming;
+  const items = (section === 'legacy' ? sandbox.COCLegacyCatalog : sandbox.COCUpcomingCatalog).items;
   const nodes = new Map();
   const makeNode = () => Object.assign(new EventTarget(), {
     value: '', innerHTML: '', textContent: '', hidden: false,
@@ -495,13 +497,13 @@ function mountUpcomingFixture(initialId = '') {
       return nodes.get(sel);
     }
   });
-  sandbox.COCUpcoming.mount(root, initialId);
+  api.mount(root, initialId);
   const listNode = nodes.get('[data-upcoming="list"]');
   const modal = nodes.get('[data-upcoming="detail"]');
   const search = root.querySelector('[data-upcoming="search"]');
   function openDeepLink(id) {
-    sandbox.location.hash = '#wiki/upcoming/' + id;
-    sandbox.COCUpcoming.navigate(id);
+    sandbox.location.hash = route + '/' + id;
+    api.navigate(id);
     assert.equal(modal.open, true);
     assert.equal(bodyClasses.has('cc-modal-open'), true);
   }
@@ -866,28 +868,105 @@ test('历期精工防御独立分片收录全部 5 期 15 座（每期 3 座为�
   assert.match(rocketBody, /Lv\.10/);
 });
 
-test('两服待核装饰可按中英文检索，历史素材、未定档与实际开放分开', () => {
+test('从前瞻移出旧装饰和重复联赛条目，五件装饰与磨损护盾保留两服版本边界', () => {
   const { items, listNode, searchFor, openDeepLink, modal } = mountUpcomingFixture();
-  require('../data/cosmetics-game-ids.js');
-  const map = globalThis.COCCosmeticGameIds.byGameId;
   const groups = items.filter(i => i.category === '待核装饰');
   const gallery = groups.flatMap(i => i.gallery);
-  assert.equal(gallery.length, 26);
-  assert.equal(new Set(gallery.map(([file]) => file)).size, 26);
+  assert.equal(gallery.length, 5);
+  assert.equal(new Set(gallery.map(([file]) => file)).size, 5);
   for (const group of groups) {
     assert.ok(group.facts.some(([label]) => label === '国服'));
     assert.ok(group.facts.some(([label]) => label === '国际服'));
     assert.equal(group.linkHash, '#wiki/appearance/obstacles');
     openDeepLink(group.id);
-    for (const [file, name] of group.gallery) {
-      assert.ok(modal.innerHTML.includes(name));
-      assert.equal(map[file.match(/res-deco-(\d+)\.webp$/)[1]], undefined);
-    }
+    assert.match(modal.innerHTML, /19\.100\.1.*18\.647\.5.*19\.32\.4/);
+    assert.match(modal.innerHTML, /href="#wiki\/legacy"/);
+    for (const [, name] of group.gallery) assert.ok(modal.innerHTML.includes(name));
   }
-  assert.equal(map[8000146], undefined);
   assert.equal(items.filter(i => i.gallery?.some(([, name]) => name === '磨损护盾')).length, 1);
-  for (const [term, slug] of [['臻品藏盒', 'collection'], ['Larry', 'collection'], ['农作物箱', 'farm'], ['League Hammer', 'props'], ['终极烈焰', 'throne'], ['Ember Pot', 'relics']]) {
+  openDeepLink('upcoming-lny27-cosmetics');
+  assert.match(modal.innerHTML, /18\.647\.5.*2026 年 11 月.*19\.32\.4.*19\.100\.1/);
+  assert.match(modal.innerHTML, /跨年活动奖励是装饰「护盾战旗」。羊年障碍物「磨损护盾」尚未公布/);
+  assert.match(modal.innerHTML, /href="#wiki\/upcoming\/cn-new-year-2027"/);
+  openDeepLink('cn-new-year-2027');
+  assert.match(modal.innerHTML, /护盾战旗的国服装饰编号为 18000457.*18\.647\.5.*19\.32\.4/);
+  for (const [term, slug] of [['臻品藏盒', 'collection'], ['Larry', 'collection'], ['Ember Pot', 'relics']]) {
     searchFor(term);
     assert.ok(listNode.innerHTML.includes('unconfirmed-' + slug), term);
   }
+  for (const term of ['农作物箱', '联赛战锤', 'League Shield', '哥布林宝箱', '终极烈焰', '英雄母鸡']) {
+    searchFor(term);
+    assert.doesNotMatch(listNode.innerHTML, /data-upcoming-id=/, term);
+  }
+  assert.ok(!items.some(i => ['unconfirmed-props', 'unconfirmed-farm', 'unconfirmed-throne', 'upcoming-league-statues'].includes(i.id)));
+});
+
+test('历史遗留独立按月展示，原有 27 件逐件去重，保留原图且不混入收藏点亮', () => {
+  const { items, sandbox, listNode, modal, openDeepLink, searchFor } = mountUpcomingFixture('', 'legacy');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  require('../data/cosmetics-game-ids.js');
+  require('../data/cosmetics.js');
+  assert.equal(sandbox.COCUpcomingCatalog, undefined);
+  assert.equal(items.length, 21);
+  assert.equal(new Set(items.map(i => i.id)).size, 21);
+  assert.match(listNode.innerHTML, /#wiki\/legacy\/18000081/);
+  assert.doesNotMatch(listNode.innerHTML, /#wiki\/upcoming\//);
+  const timeline = [
+    ['2023-06', '15.352.7', [81, 82, 91, 92, 93, 94, 95]],
+    ['2023-10', '15.547.4', [104, 105, 106, 107, 108, 110, 111, 112, 113]],
+    ['2024-07', '16.386.14', [158]], ['2024-11', '16.517.24', [155]],
+    ['2026-02', '18.200.0', [294, 295]], ['2026-08', '18.600.1', [342]]
+  ];
+  const pending = mountUpcomingFixture().items.filter(i => i.category === '待核装饰').flatMap(i => i.gallery.map(([file]) => file));
+  const files = [...items.map(i => i.art), ...pending];
+  assert.equal(new Set(files).size, 26);
+  assert.equal(globalThis.COCCosmeticGameIds.byGameId[8000146], undefined);
+  const released = new Set(globalThis.COCCosmeticCatalog.items.map(i => i.image));
+  for (const file of files) {
+    const gid = file.match(/^assets\/wiki\/res-deco-(\d+)\.webp$/)[1];
+    assert.equal(globalThis.COCCosmeticGameIds.byGameId[gid], undefined);
+    assert.ok(!released.has(file));
+    const bytes = fs.readFileSync(path.resolve(__dirname, '..', file));
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  }
+  for (const [month, version, keys] of timeline) {
+    for (const key of keys) {
+      const id = String(18000000 + key);
+      const item = items.find(i => i.id === id);
+      assert.equal(item.month, month);
+      assert.equal(item.version, version);
+      assert.equal(item.art, 'assets/wiki/res-deco-' + id + '.webp');
+      openDeepLink(id);
+      for (const term of [item.title, item.english, item.version, '19.100.1', item.sourceUrl]) {
+        assert.ok(modal.innerHTML.includes(term), term);
+      }
+    }
+  }
+  for (const [term, n] of [['2023 玉米', 1], ['甜菜', 1], ['2023', 16], ['2024-07', 1], ['15.547.4', 9], ['League Hammer', 1], ['18000155', 1], ['往期待核', 3]]) {
+    searchFor(term);
+    assert.equal(listNode.innerHTML.match(/data-legacy-id=/g)?.length, n, term);
+  }
+});
+
+test('历史遗留按组直达、方向键保护、跨模块关闭与返回目录', () => {
+  for (const [slug, count] of [['props', 9], ['farm', 9], ['past', 3], ['league', 2]]) {
+    const { sandbox, modal, listNode, openDeepLink, pressRight } = mountUpcomingFixture(slug, 'legacy');
+    assert.ok(!modal.open);
+    const ids = Array.from(listNode.innerHTML.matchAll(/data-legacy-id="(\d+)"/g), m => m[1]);
+    assert.equal(ids.length, count);
+    openDeepLink(ids[0]);
+    assert.equal(pressRight({ closest: sel => sel.includes('input') }), false);
+    assert.equal(pressRight(), true);
+    assert.equal(sandbox.location.hash, '#wiki/legacy/' + ids[1]);
+    sandbox.location.hash = '#wiki/upcoming';
+    assert.equal(pressRight(), false);
+    sandbox.COCLegacy.navigate('');
+    assert.equal(modal.open, false);
+    assert.equal(sandbox.location.hash, '#wiki/upcoming');
+  }
+  const { sandbox, modal } = mountUpcomingFixture('18000104', 'legacy');
+  modal.dispatchEvent(new Event('cancel', { cancelable: true }));
+  assert.equal(sandbox.location.hash, '#wiki/legacy');
+  assert.ok(!modal.open);
 });

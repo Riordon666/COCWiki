@@ -10,6 +10,7 @@
     upgrade: { label: '升级图鉴', root: 'wiki-upgrade', summary: '建筑、兵种与装备的升级数据' },
     appearance: { label: '外观图鉴', root: 'wiki-appearance', summary: '英雄皮肤、村庄场景与其他装扮' },
     items: { label: '道具图鉴', root: 'wiki-items', summary: '魔法物品、零食、资源与机制速查' },
+    legacy: { label: '历史遗留', root: 'wiki-legacy', summary: '历代装饰原图与两服版本记录' },
     upcoming: { label: '未来前瞻', root: 'wiki-upcoming', summary: '年度路线图、双服公告与版本前瞻' }
   };
   const resources = new Map();
@@ -38,8 +39,19 @@
     return pending;
   }
 
+  // Keep shared links to retired previews useful without adding a history step.
+  const archivedRoutes = new Map([
+    ['wiki/upcoming/unconfirmed-props', 'props'],
+    ['wiki/upcoming/unconfirmed-farm', 'farm'],
+    ['wiki/upcoming/unconfirmed-throne', 'past'],
+    ['wiki/upcoming/upcoming-league-statues', 'league']
+  ]);
   function readRoute() {
-    const hash = location.hash.slice(1);
+    let hash = location.hash.slice(1);
+    if (archivedRoutes.has(hash)) {
+      hash = 'wiki/legacy/' + archivedRoutes.get(hash);
+      history.replaceState(null, '', '#' + hash);
+    }
     const [sectionName, subpage, entry] = hash.split('/');
     if (sectionName === 'progress' && subpage === 'share') {
       return { hash, module: 'progress', key: 'progress', shareCode: entry || 'invalid' };
@@ -99,12 +111,13 @@
       return;
     }
 
-    if (section === 'upcoming') {
-      await Promise.all([load('data/upcoming.js'), load('src/wiki/cosmetics.css'), load('src/wiki/upcoming.css')]);
+    if (section === 'upcoming' || section === 'legacy') {
+      await Promise.all([load('data/' + section + '.js'), load('src/wiki/cosmetics.css'), load('src/wiki/upcoming.css')]);
       await load('src/wiki/upcoming.js');
-      if (!globalThis.COCUpcoming?.mount || !Array.isArray(globalThis.COCUpcomingCatalog?.items)) {
-        throw new Error('未来前瞻数据未就绪');
-      }
+      const legacy = section === 'legacy';
+      const view = legacy ? globalThis.COCLegacy : globalThis.COCUpcoming;
+      const catalog = legacy ? globalThis.COCLegacyCatalog : globalThis.COCUpcomingCatalog;
+      if (!view?.mount || !Array.isArray(catalog?.items)) throw new Error(sections[section].label + '数据未就绪');
       return;
     }
 
@@ -146,7 +159,7 @@
     }
   }
 
-  // 四类图鉴共用窄屏分类入口，按钮与计数仍由各图鉴维护。
+  // 各图鉴共用窄屏分类入口，按钮与计数仍由各图鉴维护。
   function installDirectory(root, section) {
     const controls = root.querySelector('.cc-look-controls');
     const nav = root.querySelector('.cc-look-nav, .ci-nav, .cu-chips');
@@ -260,7 +273,7 @@
       if (link.dataset.wikiSection === section) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const components = { upgrade: globalThis.COCWiki, appearance: globalThis.COCCosmetics, items: globalThis.COCItems, upcoming: globalThis.COCUpcoming };
+    const components = { upgrade: globalThis.COCWiki, appearance: globalThis.COCCosmetics, items: globalThis.COCItems, upcoming: globalThis.COCUpcoming, legacy: globalThis.COCLegacy };
     const component = components[section];
     const root = $(sections[section].root);
     if (mountedSections.has(section)) component.navigate(id);
@@ -296,6 +309,7 @@
       if (current?.module === 'progress') globalThis.COCVillageSync?.navigate('', true);
       if (current?.section === 'items') globalThis.COCItems?.navigate('');
       if (current?.section === 'appearance') globalThis.COCCosmetics?.navigate('');
+      if (current?.section === 'legacy') globalThis.COCLegacy?.navigate('');
       if (current?.section === 'upcoming') globalThis.COCUpcoming?.navigate('');
       for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     }
@@ -383,7 +397,7 @@
   function focusActiveSearch() {
     let input = null;
     if (current?.module === 'wiki') {
-      const search = { upgrade: '[data-wiki="search"]', appearance: '[data-search]', items: '[data-items="search"]', upcoming: '[data-upcoming="search"]' };
+      const search = { upgrade: '[data-wiki="search"]', appearance: '[data-search]', items: '[data-items="search"]', upcoming: '[data-upcoming="search"]', legacy: '[data-upcoming="search"]' };
       input = $(sections[current.section].root).querySelector(search[current.section]);
     } else if (current?.module === 'progress') {
       const res = $('pv-results');

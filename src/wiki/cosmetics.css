@@ -1663,7 +1663,7 @@ body.cc-modal-open {
   .wiki-page #wiki-appearance .cc-look-controls {
     grid-template-columns: minmax(0, 1fr) clamp(192px, 18vw, 280px) clamp(166px, 15vw, 250px) auto;
   }
-  .wiki-page :is(#wiki-upgrade, #wiki-appearance, #wiki-upcoming) .cc-look-searcher { max-width: none; }
+  .wiki-page :is(#wiki-upgrade, #wiki-appearance, #wiki-upcoming, #wiki-legacy) .cc-look-searcher { max-width: none; }
   .wiki-page :is(#wiki-upgrade, #wiki-appearance) .cc-look-controls .coc-dd-trigger { width: 100%; min-width: 0; }
   .cc-look-controls .cw-inline-select { min-width: 0; }
   .cc-look-controls .cw-inline-select .coc-dd-trigger { flex: 1; }

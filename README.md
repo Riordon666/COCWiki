@@ -19,11 +19,12 @@
   [障碍物](https://coc.riordon.xyz/#wiki/appearance/obstacles)单独列出圣诞树、万圣节、周年庆和春节藏品，可按年份、村庄和名称搜索。详情显示两服编号、占地、移除费用和奖励。现有 1,021 款外观，1,008 款有图。[查看本轮收录依据](docs/2026-12-25-collection.md) · [此前 145 款补图](docs/2026-12-25-holidays.md#外观图鉴补图)
 - **道具图鉴 `#wiki/items`** · 查魔法物品、零食、资源与货币，以及各档宝箱的奖励门槛。机制速查收录胜利之星与段位奖励、部落特权、对战联赛和成就宝石。输入关键词可同时搜索道具和表格内容，成就支持按村庄筛选和宝石收益排序。
 - **未来前瞻 `#wiki/upcoming`** · [2027 年更新路线图](https://coc.riordon.xyz/#wiki/upcoming/roadmap-2027)分开展示官方开发方向、海外爆料时间线和玩家装备预测，可按年份、月份或关键词搜索。[来源与核实范围](docs/2027-roadmap.md)列出各项依据。国服开放时间以国服公告为准。
-  「待核装饰」汇集[黄金皮卡超人雕像等典藏素材](https://coc.riordon.xyz/#wiki/upcoming/unconfirmed-collection)和[早期田园布景](https://coc.riordon.xyz/#wiki/upcoming/unconfirmed-farm)等 26 件物件。另有[磨损护盾](https://coc.riordon.xyz/#wiki/upcoming/upcoming-lny27-cosmetics)留在羊年前瞻。未核实开放的内容不计入藏品总数。
+  「待核装饰」保留[典藏主题三件](https://coc.riordon.xyz/#wiki/upcoming/unconfirmed-collection)及[石中宝剑与余烬之罐](https://coc.riordon.xyz/#wiki/upcoming/unconfirmed-relics)。[磨损护盾](https://coc.riordon.xyz/#wiki/upcoming/upcoming-lny27-cosmetics)仍在羊年前瞻中。这六件最早查到的国际服版本为 19.32.4。
   [12 月 25 日跨年活动与补偿](docs/2026-12-25-holidays.md)分开列出[国服跨年任务](https://coc.riordon.xyz/#wiki/upcoming/cn-new-year-2027)、[矿石补偿](https://coc.riordon.xyz/#wiki/upcoming/cn-forge-ore-compensation)、[国际服商店礼包](https://coc.riordon.xyz/#wiki/upcoming/intl-clashmas-gift-2026)与[限时研究工人](https://coc.riordon.xyz/#wiki/upcoming/laboratory-th19-clashmas)。[狂怒漫画蛮王](https://coc.riordon.xyz/#wiki/upcoming/manga-fury-king)可查看原图，国际服 1 月黄金令牌归属仍为爆料。
   [12 月 22 日国际服 19.32.21 对照](docs/2026-12-22-client-update.md)收录尖刺塔冷却、电竞模式装备规则和[工人菜单原图](https://coc.riordon.xyz/#wiki/upcoming/intl-193221-art)。[小队技能速查](https://coc.riordon.xyz/#wiki/upcoming/intl-193221-squads)可对比 10 支小队的 2、3 级效果，点队名可查逐级费用。[羊年前瞻](https://coc.riordon.xyz/#wiki/upcoming/upcoming-lny27-cosmetics)展示磨损护盾与两件部落营房原图，「羊年大吉」场景尚缺全景图。灯箱支持复制直链、方向键翻页和 Esc 关闭。详见[12 月 12 日双服铸造与冬日活动](docs/2026-12-12-forge.md)和[12 月 9 日国际服安装包对照](docs/2026-12-09-client-update.md)。
 - 升级图鉴也收录超级兵种、活动法术和活动陷阱。超级兵种可跳回对应原兵种，查强化门槛和对应等级。这些条目单独收录，村庄进度只计算常驻项目。
-- 四个图鉴的条目都有独立的 URL（`#wiki/upgrade/:id`、`#wiki/appearance/:id`、`#wiki/items/:id`、`#wiki/upcoming/:id`），可直接复制或分享链接直达。外观目录与图片随站点本地发布，打开外观图鉴时再载入目录。
+- **[历史遗留](https://coc.riordon.xyz/#wiki/legacy) `#wiki/legacy`** · 按最早查到的国际服版本月份排列，单独展示[早期装饰 9 件](https://coc.riordon.xyz/#wiki/legacy/props)、[田园布景 9 件](https://coc.riordon.xyz/#wiki/legacy/farm)和[往期待核 3 件](https://coc.riordon.xyz/#wiki/legacy/past)。可按中英文名称、年份、版本或国服编号查找原图和[配置来源](docs/2026-12-25-collection.md)。旧前瞻链接会转到对应分组。历史遗留与未开放前瞻都不计入收藏、点亮和分享图。
+- 五个图鉴的条目都有独立的 URL（`#wiki/upgrade/:id`、`#wiki/appearance/:id`、`#wiki/items/:id`、`#wiki/upcoming/:id`、`#wiki/legacy/:id`），可直接复制或分享链接直达。外观目录与图片随站点本地发布，打开外观图鉴时再载入目录。
 
 ## 如何看礼包分数
 
