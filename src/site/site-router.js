@@ -48,6 +48,10 @@
   ]);
   function readRoute() {
     let hash = location.hash.slice(1);
+    if (hash === 'wiki/upcoming/intl-193218-interface') {
+      hash = 'wiki/upcoming';
+      history.replaceState(null, '', '#' + hash);
+    }
     if (archivedRoutes.has(hash)) {
       hash = 'wiki/legacy/' + archivedRoutes.get(hash);
       history.replaceState(null, '', '#' + hash);

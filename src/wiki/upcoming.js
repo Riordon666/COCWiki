@@ -29,6 +29,9 @@
     const title = legacy ? '历史遗留' : '未来前瞻';
     const modalTitle = legacy ? 'legacy-modal-title' : 'cu-modal-title';
     const items = Array.isArray(catalog.items) ? catalog.items : [];
+    // Keep reference links readable without counting them as upcoming releases.
+    const inDirectory = (item, now = Date.now()) => !item.reference &&
+      (!item.hideFrom || now < Date.parse(item.hideFrom));
     const categories = catalog.categories?.length
       ? catalog.categories
       : Array.from(new Set(items.map(item => item.category).filter(Boolean)));
@@ -70,7 +73,7 @@
           ...(item.moreSources || []).map(([, label]) => label)]),
         ...scheduleFacts(item).flat(),
         ...(item.squadRows || []).flatMap(([, name, effect, low, high]) => [name + '小队', effect, low, high]),
-        item.preview?.alt, item.preview?.caption, ...(item.showcase || []).flat(), ...(item.gallery || []).flatMap(([, name, english]) => [name, english]),
+        item.preview?.alt, item.preview?.caption, ...(item.showcase || []).flat(), ...[...(item.gallery || []), ...(item.extraGallery || [])].flatMap(([, name, english]) => [name, english]),
         ...(legacy ? [] : (item.facts || []).flat()), ...(item.bullets || []), ...roadmapTerms(item.roadmap)
       ].join(' '))
     ]));
@@ -79,7 +82,7 @@
       '<section class="cu-upcoming cc-look">' +
         '<header class="cc-look-header cu-header">' +
           '<h2>' + title + '</h2>' +
-          '<p>' + items.length + (legacy ? ' 件装饰 · 独立存档，不计入外观收藏' : ' 项追踪 · 年度路线图、双服公告与客户端配置') +
+          '<p><span data-upcoming="total"></span>' + (legacy ? ' 件装饰 · 独立存档，不计入外观收藏' : ' 项追踪 · 年度路线图、双服公告与客户端配置') +
           (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : '') + '</p>' +
         '</header>' +
         '<div class="cc-look-controls cu-controls">' +
@@ -183,6 +186,15 @@
         '</tr></thead><tbody>' + lines + '</tbody></table></section>';
     }
 
+    function galleryMarkup(rows, portraits = false) {
+      const style = portraits ? ' cu-portraits' : rows.length === 1 ? ' cu-single' : '';
+      return '<nav class="cu-showcase' + style + '" aria-label="打开独立原图">' + rows.map(([path, name]) => {
+        const url = escape(assetUrl(path));
+        return '<a href="' + url + '" target="_blank" rel="noopener noreferrer"><img src="' + url +
+          '" alt="" decoding="async"><span>' + escape(name) + ' ↗</span></a>';
+      }).join('') + '</nav>';
+    }
+
     function previewContent(item) {
       const art = item.preview;
       if (art) {
@@ -192,11 +204,10 @@
           escape(art.alt) + '"><figcaption>' + escape(art.caption) + original + '</figcaption></figure>';
       }
       if (item.gallery) {
-        return '<nav class="cu-showcase" aria-label="打开独立原图">' + item.gallery.map(([path, name]) => {
-          const url = escape(assetUrl(path));
-          return '<a href="' + url + '" target="_blank" rel="noopener noreferrer"><img src="' + url +
-            '" alt=""><span>' + escape(name) + ' ↗</span></a>';
-        }).join('') + '</nav>';
+        const main = galleryMarkup(item.gallery, item.galleryLayout === 'portraits');
+        if (!item.extraGallery?.length) return main;
+        return main + '<details class="cu-more-art"><summary>更多原图 · ' + item.extraGallery.length +
+          ' 张</summary>' + galleryMarkup(item.extraGallery) + '</details>';
       }
       if (!item.showcase) return '';
       return '<nav class="cu-showcase" aria-label="查看各项升级数据">' + item.showcase.map(([id, name]) =>
@@ -260,7 +271,7 @@
 
     function openItem(id, syncHash, opener = null) {
       const item = byId.get(id);
-      if (item && !s.visible.includes(item)) {
+      if (item && inDirectory(item) && !s.visible.includes(item)) {
         s.query = '';
         s.category = '';
         node('search').value = '';
@@ -269,10 +280,13 @@
       const opening = !modal.open;
       if (opening) s.opener = opener;
       s.openId = id;
-      const position = item ? '第 ' + (s.visible.indexOf(item) + 1) + ' / ' + s.visible.length + ' 项<span class="cu-pos-label"> · ' + title + '</span>' : title;
+      const index = s.visible.indexOf(item);
+      const position = index >= 0
+        ? '第 ' + (index + 1) + ' / ' + s.visible.length + ' 项<span class="cu-pos-label"> · ' + title + '</span>'
+        : item ? escape(item.reference || '往期活动') : title;
       const pages = pageButton(-1, '← 上一条') + pageButton(1, '下一条 →');
       modal.innerHTML = '<div class="cc-modal-dialog"><div class="cc-modal-topbar"><span class="cc-modal-pos">' + position +
-        '</span><div class="cc-modal-actions"><span class="cc-modal-kbd-hint">← / → 切换 · Esc 关闭</span>' +
+        '</span><div class="cc-modal-actions"><span class="cc-modal-kbd-hint">' + (pages ? '← / → 切换 · ' : '') + 'Esc 关闭</span>' +
         '<button type="button" data-cu-copy class="cc-modal-copy">复制链接</button>' +
         '<button type="button" data-cu-close class="cc-modal-close" aria-label="关闭详情">✕</button></div></div>' +
         '<div class="cc-modal-body">' + (item ? detailContent(item) : '<h3 id="' + modalTitle + '" tabindex="-1">未找到这个条目</h3>') +
@@ -305,16 +319,20 @@
 
     function paint() {
       const terms = norm(s.query).split(/\s+/).filter(Boolean);
+      const now = Date.now();
+      const active = items.filter(item => inDirectory(item, now));
+      node('total').textContent = active.length;
+      if (s.category && !active.some(item => item.category === s.category)) s.category = '';
       const searched = terms.length
-        ? items.filter(item => terms.every(t => searchIndex.get(item.id).includes(t)))
-        : items;
+        ? active.filter(item => terms.every(t => searchIndex.get(item.id).includes(t)))
+        : active;
       const counts = new Map();
       for (const item of searched) counts.set(item.category, (counts.get(item.category) || 0) + 1);
       const chip = (val, label, count) =>
         '<button type="button" class="cu-chip" data-upcoming-cat="' + escape(val) + '" aria-pressed="' + (s.category === val) + '">' +
         '<span>' + escape(label) + '</span><em>' + count + '</em></button>';
       node('cats').innerHTML = chip('', legacy ? '全部' : '全部前瞻', searched.length) +
-        categories.map(cat => chip(cat, cat, counts.get(cat) || 0)).join('');
+        categories.filter(cat => active.some(item => item.category === cat)).map(cat => chip(cat, cat, counts.get(cat) || 0)).join('');
 
       const visible = s.category ? searched.filter(item => item.category === s.category) : searched;
       s.visible = visible;
@@ -412,6 +430,22 @@
       }
     });
 
+    // Check both a long-lived tab and a tab restored from the background.
+    let checkTimer;
+    function refreshSchedule() {
+      if (legacy || typeof window === 'undefined') return;
+      clearTimeout(checkTimer);
+      const now = Date.now();
+      const next = Math.min(...items.filter(item => item.hideFrom).map(item => Date.parse(item.hideFrom)).filter(t => t > now));
+      paint();
+      if (s.openId && byId.get(s.openId) && !inDirectory(byId.get(s.openId))) openItem(s.openId, false);
+      if (Number.isFinite(next)) checkTimer = setTimeout(refreshSchedule, Math.min(next - now + 10, 2147483647));
+    }
+    if (!legacy && typeof window !== 'undefined') {
+      doc.addEventListener('visibilitychange', () => { if (!doc.hidden) refreshSchedule(); });
+      refreshSchedule();
+    }
+
     function navigate(id) {
       if (!id || (legacy && (Object.hasOwn(groups, id) || id === 'league'))) {
         const inDirectory = location.hash === (id ? itemHash(id) : indexHash);
@@ -426,7 +460,7 @@
       } else if (s.openId !== id) openItem(id, false);
     }
 
-    paint();
+    if (legacy || typeof window === 'undefined') paint();
     const view = { navigate };
     activeViews.set(legacy, view);
     mounted.set(container, view);

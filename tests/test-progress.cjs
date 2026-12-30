@@ -201,13 +201,47 @@ test('国服目录：普通与传奇装备最后一级的三色矿石按完整�
   const axe = report.rows.find(row => row.id === 106000063);
   const moustache = report.rows.find(row => row.id === 106000011);
 
-  assert.equal(equipment.count, 45);
-  assert.deepEqual(equipment.totalCosts, { CommonOre: 1855200, RareOre: 125410, EpicOre: 10255 });
+  assert.equal(equipment.count, 44);
+  assert.deepEqual(equipment.totalCosts, { CommonOre: 1799140, RareOre: 121860, EpicOre: 9825 });
   assert.equal(axe.targetLevel, 33);
   assert.deepEqual(axe.costs, { CommonOre: 16200, RareOre: 1550, EpicOre: 275 });
   assert.equal(moustache.targetLevel, 18);
   assert.deepEqual(moustache.costs, { CommonOre: 2700, RareOre: 600 });
   assert.deepEqual(report.deficits, {});
+});
+
+test('预埋装备不增加矿石需求，旧村庄一级占位仍能识别，真实升级记录仍可计算', () => {
+  const id = 106000062;
+  const brooch = officialCatalog.entities.find(e => e.id === id);
+  assert.equal(brooch.previewOnly, true);
+  const report = lvl => calculate({ ...syntheticVillage, equipment: [...syntheticVillage.equipment, {data: id, lvl}] }, officialCatalog);
+  const absent = calculate(syntheticVillage, officialCatalog);
+  const placeholder = report(1);
+  assert.equal(placeholder.coverage.matchedRecords, absent.coverage.matchedRecords + 1);
+  for (const result of [absent, placeholder]) assert.ok(!result.rows.some(row => row.id === id));
+  assert.deepEqual(byGroup(placeholder, 'equipment'), byGroup(absent, 'equipment'));
+  const upgraded = report(2).rows.find(row => row.id === id);
+  assert.equal(upgraded.level, 2);
+  assert.deepEqual(upgraded.costs, { CommonOre: 55940, RareOre: 3550, EpicOre: 430 });
+});
+
+test('黄金令牌四档下三色矿石成本、库存缺口及分享进度一致，建筑和研究仍享减免', () => {
+  const inventory = { CommonOre: 1250, RareOre: 200, EpicOre: 80 };
+  const full = calculate(syntheticVillage, officialCatalog, { discount: 0, inventory });
+  const equipment = byGroup(full, 'equipment');
+  for (const discount of [10, 15, 20]) {
+    const report = calculate(syntheticVillage, officialCatalog, { discount, inventory });
+    const group = byGroup(report, 'equipment');
+    assert.deepEqual(group.totalCosts, equipment.totalCosts);
+    assert.deepEqual(group.costs, equipment.costs);
+    assert.equal(group.progress, equipment.progress);
+    for (const ore of Object.keys(inventory)) {
+      assert.equal(report.costs[ore], full.costs[ore]);
+      assert.equal(report.deficits[ore], Math.max(0, full.costs[ore] - inventory[ore]));
+    }
+    assert.ok(report.builderSeconds < full.builderSeconds);
+    assert.ok(report.researchSeconds < full.researchSeconds);
+  }
 });
 
 test('国服 18 本开放铁匠铺 11 级与战斧 31–33 级，战斧每一级使用前一行的矿石费用', () => {

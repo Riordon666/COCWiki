@@ -931,7 +931,7 @@
     root.innerHTML = '<section class="cc-look"><div class="cc-look-index" data-gallery>'
       + '<header class="cc-look-header"><h2>外观图鉴</h2><p>' + data.list.length + " 款外观"
       + ' <span aria-hidden="true">·</span> 已收录图 ' + withImageTotal + " 款"
-      + (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : "") + "</p></header>"
+      + (catalog.asOf ? ' <span aria-hidden="true">·</span> 更新于 ' + escape(catalog.asOf) : "") + '</p><a class="cc-sneak" href="#wiki/upcoming/cn-hangar-heroes">极械狂潮原图 →</a></header>'
       + '<div class="cc-look-controls"><div class="cc-look-searcher" role="search">' + searchIconSVG
       + '<input type="search" aria-label="搜索外观" placeholder="搜外观、英雄或年份" data-search>'
       + '<kbd class="cc-search-kbd" aria-hidden="true">/</kbd>'

@@ -101,6 +101,44 @@ test('部落常规周期日程：突袭周末、联赛报名/赛程、部落竞�
   assert.equal(dec25.find(e => e.id === 'clanGames').targetMs, Date.UTC(2026, 11, 30, 8, 0, 0));
 });
 
+test('国服 1 月 5 日黄金令牌赛季更新仅展示日期，当天结束后恢复常规日程', () => {
+  const pass = iso => getClanEvents(Date.parse(iso)).find(e => e.id === 'season');
+  for (const date of [
+    '2026-12-30T10:00:00+08:00', '2027-01-01T16:00:00+08:00',
+    '2027-01-05T00:00:00+08:00', '2027-01-05T23:59:59.999+08:00'
+  ]) {
+    const notice = pass(date);
+    assert.equal(notice.dateText, '1 月 5 日');
+    assert.equal(notice.status, 'scheduled');
+    assert.equal(notice.targetMs, null);
+    assert.equal(notice.remainingSeconds, null);
+    assert.doesNotMatch(notice.scheduleNote + notice.badgeText, /\d+:\d+|距结算/);
+  }
+  const normal = pass('2027-01-06T00:00:00+08:00');
+  assert.equal(normal.dateText, null);
+  assert.equal(normal.targetMs, Date.parse('2027-02-01T16:00:00+08:00'));
+  assert.equal(normal.status, 'upcoming');
+  assert.equal(pass('2028-01-01T08:00:00+08:00').targetMs, Date.parse('2028-01-01T16:00:00+08:00'));
+});
+
+test('极械狂潮主题季仅本期显示，按北京时间 08:00 切换，令牌更新不改变活动倒计时', () => {
+  const mecha = ms => getClanEvents(ms).find(e => e.id === 'clashMecha');
+  const start = Date.parse('2027-01-01T08:00:00+08:00');
+  const end = Date.parse('2027-02-01T08:00:00+08:00');
+  assert.equal(mecha(Date.UTC(2026, 11, 25)), undefined);
+  assert.equal(mecha(start - 1).status, 'upcoming');
+  assert.equal(mecha(start - 1).targetMs, start);
+  assert.equal(mecha(start - 1).remainingSeconds, 1);
+  assert.equal(mecha(start).status, 'active');
+  assert.equal(mecha(start).icon, 'assets/wiki/cn19101/4e.webp');
+  assert.equal(mecha(start).targetMs, end);
+  assert.equal(mecha(start).remainingSeconds, 31 * 24 * H);
+  assert.equal(mecha(Date.UTC(2027, 0, 6)).targetMs, end);
+  assert.equal(mecha(end - 1).remainingSeconds, 1);
+  assert.equal(mecha(end), undefined);
+  assert.equal(mecha(Date.UTC(2028, 0, 1)), undefined);
+});
+
 test('分享图默认域名兜底为正式站点 coc.riordon.xyz', () => {
   assert.equal(getSiteHost(), 'coc.riordon.xyz');
 });

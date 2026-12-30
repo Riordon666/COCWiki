@@ -9,6 +9,7 @@
 !/docs/2026-12-22-client-update.md
 !/docs/2026-12-25-holidays.md
 !/docs/2026-12-25-collection.md
+!/docs/2026-12-30-cn.md
 !/index.html
 
 !/server/
@@ -52,6 +53,8 @@
 !/assets/wiki/
 !/assets/wiki/[0-9]*.webp
 !/assets/wiki/res-*.webp
+!/assets/wiki/cn19101/
+!/assets/wiki/cn19101/*.webp
 !/assets/wiki/temp-*.webp
 !/assets/wiki/items/
 !/assets/wiki/items/*.webp
@@ -64,6 +67,8 @@
 !/tests/
 !/tests/test-engine.cjs
 !/tests/test-progress.cjs
+!/tests/test-presence.cjs
+!/tests/test-presence-client.cjs
 !/tests/test-wiki.cjs
 !/tests/test-cosmetics.cjs
 !/tests/test-gold-pass.cjs

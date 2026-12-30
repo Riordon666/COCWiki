@@ -23,6 +23,8 @@
    ========================================================================== */
 .mast-versions {
   display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
   gap: 2px;
   padding: 5px 12px;
   border: 1px solid rgba(245, 185, 56, .45);
@@ -32,6 +34,32 @@
   line-height: 1.4;
 }
 #client-version-label { color: #c5d3e3; font-size: .8125rem; }
+#client-version-pair { grid-column: 1 / -1; }
+.site-presence {
+  grid-column: 2;
+  justify-self: end;
+  color: #c4fadd;
+  font-size: .8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+.site-presence::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: .09em;
+  border-radius: 50%;
+  background: #6bedad;
+  box-shadow: 0 0 0 3px rgba(75, 222, 153, .14);
+}
+@media (max-width: 1359px) {
+  .presence-prefix { display: none; }
+  .site-presence { font-size: .75rem; }
+}
 #client-version-pair > span { white-space: nowrap; }
 #client-version-pair b { color: #fde68a; font-variant-numeric: tabular-nums; }
 

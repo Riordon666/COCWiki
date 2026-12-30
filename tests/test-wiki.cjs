@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { priceLevel } = require('../src/progress/progress-engine.js');
+const { priceLevel, discountApplies } = require('../src/progress/progress-engine.js');
 const wiki = require('../src/wiki/wiki.js');
 
 for (const name of ['meta', 'buildings', 'lab', 'heroes']) require('../data/' + name + '.js');
@@ -175,7 +175,7 @@ test('精工合计逐模块应用令牌再相加，保留不同资源和源表�
   assert.equal(last.costs, null);
 });
 
-function mountWikiFixture(data, id = '') {
+function mountWikiFixture(data, id = '', discount = 0) {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
@@ -196,13 +196,26 @@ function mountWikiFixture(data, id = '') {
     location: { hash: id ? '#wiki/upgrade/' + id : '#wiki/upgrade' },
     history: { replaceState(state, _, url) { this.state = state; if (url) ctx.location.hash = url; } },
     addEventListener() {},
-    COCProgress: { priceLevel },
-    COCGoldPass: { get: () => 0 }
+    COCProgress: { priceLevel, discountApplies },
+    COCGoldPass: { get: () => discount }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/wiki/wiki.js'), 'utf8'), ctx);
   ctx.COCWiki.mount(container, data, id);
   return { ctx, container, nodes };
 }
+
+test('令牌开启后装备详情仍按原价展示三色矿石，铁匠铺保留折扣', () => {
+  const standard = mountWikiFixture(catalog, '106000063');
+  const { nodes, ctx } = mountWikiFixture(catalog, '106000063', 20);
+  const header = nodes.get('[data-wiki="detail-head"]');
+  assert.match(header.innerHTML, /矿石按原价计算/);
+  assert.doesNotMatch(header.innerHTML, /令牌 -20%/);
+  const body = '[data-wiki="detail-body"]';
+  assert.equal(nodes.get(body).innerHTML, standard.nodes.get(body).innerHTML);
+  ctx.COCWiki.navigate('1000070');
+  assert.match(header.innerHTML, /令牌 -20%/);
+  assert.doesNotMatch(header.innerHTML, /矿石按原价计算/);
+});
 
 test('升级图鉴默认按 ID 新→旧排序，并支持按 ID 正反序、解锁大本与名称切换', () => {
   const miniCatalog = {
@@ -464,7 +477,7 @@ test('限时兵种独立分片仅接入升级图鉴，不污染常驻目录与�
   assert.match(releases[ascIds[0]] || '', /^2012-08-02$/);
 });
 
-function mountUpcomingFixture(initialId = '', section = 'upcoming') {
+function mountUpcomingFixture(initialId = '', section = 'upcoming', asOf = '2026-12-30T10:00:00+08:00') {
   const route = '#wiki/' + section;
   const fs = require('node:fs');
   const path = require('node:path');
@@ -475,6 +488,7 @@ function mountUpcomingFixture(initialId = '', section = 'upcoming') {
     body: { classList: { add: name => bodyClasses.add(name), remove: name => bodyClasses.delete(name) } }
   });
   const sandbox = {
+    Date: class extends Date { static now() { return Date.parse(asOf); } },
     location: { hash: initialId ? route + '/' + initialId : route },
     history: { state: null, replaceState(state, _, url) { this.state = state; sandbox.location.hash = url; } }
   };
@@ -541,7 +555,7 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
     assert.ok(bytes.length > 20 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP', item.art);
   }
 
-  assert.equal(Array.from(listNode.innerHTML.matchAll(/data-upcoming-id="/g)).length, items.length);
+  assert.equal(Array.from(listNode.innerHTML.matchAll(/data-upcoming-id="/g)).length, items.filter(i => !i.reference).length);
   assert.match(listNode.innerHTML, /第四种装备矿石/);
 
   searchFor('矿石');
@@ -549,9 +563,7 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   assert.doesNotMatch(listNode.innerHTML, /upcoming-lny27-cosmetics/);
 
   searchFor('国际服 2026-12-22 16:00');
-  assert.match(listNode.innerHTML, /upcoming-craft-event-materials/);
-  assert.match(listNode.innerHTML, /href="#wiki\/upcoming\/upcoming-craft-event-materials"/);
-  assert.match(listNode.innerHTML, /国服 12-12 至 12-24/);
+  assert.doesNotMatch(listNode.innerHTML, /upcoming-craft-event-materials|国服 12-12 至 12-24/);
   assert.doesNotMatch(listNode.innerHTML, /<dl|<ul|target="_blank"/);
 
   openDeepLink('upcoming-craft-event-materials');
@@ -570,12 +582,15 @@ test('未来前瞻独立模块收录第四种矿石索引与未实装情报，�
   assert.doesNotMatch(listNode.innerHTML, /upcoming-blacksmith-11/);
 
   openDeepLink('upcoming-blacksmith-11');
-  assert.equal(search.value, '');
-  assert.match(listNode.innerHTML, /upcoming-blacksmith-11/);
+  assert.equal(search.value, '国际服 2026-12-22 16:00', '回查旧资料保留目录筛选');
+  assert.doesNotMatch(listNode.innerHTML, /upcoming-blacksmith-11/);
+  assert.match(modal.innerHTML, /版本资料/);
+  assert.equal(pressRight(), false, '旧版资料不参与前瞻翻页');
   const smithCard = items.find(item => item.id === 'upcoming-blacksmith-11');
   for (const [url, label] of [[smithCard.sourceUrl, smithCard.sourceLabel], [smithCard.secondarySourceUrl, smithCard.secondarySourceLabel]]) {
     assert.ok(modal.innerHTML.includes(url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'));
   }
+  openDeepLink('cn-hangar-heroes');
   const before = modal.innerHTML;
   assert.equal(pressRight({ closest: sel => sel.includes('input') }), false);
   assert.equal(modal.innerHTML, before);
@@ -646,19 +661,20 @@ test('研究工人保留国际服条件与时限，令牌归属只作为爆料�
   }
 });
 
-test('19.32.21 版本对照限定电竞模式和国际服冷却，国服工期与秒伤独立', () => {
+test('19.101.1 国服防御数值复核，电竞模式和国际服参数分开说明', () => {
   const { sandbox, modal, openDeepLink, searchFor, listNode } = mountUpcomingFixture('intl-193221-update');
   const text = modal.innerHTML;
-  assert.match(sandbox.COCUpcomingCatalog.clientBase, /国服 19\.100\.1 · 国际服 19\.32\.21.*19\.32\.20/);
+  assert.match(sandbox.COCUpcomingCatalog.clientBase, /国服 19\.101\.1 · 国际服 19\.32\.21.*19\.32\.20/);
   assert.match(text, /600 毫秒/);
   assert.match(text, /电竞模式.*传奇降 9 级/);
-  assert.match(text, /国服安装包尚未写明/);
+  assert.match(text, /国服 19\.101\.1.*传奇装备降低 9 级/);
   assert.match(text, /5,400 生命值和 280 每秒伤害/);
   assert.match(text, /#wiki\/upgrade\/1000107/);
-  assert.deepEqual(byId.get(1000108).levels.map(row => row.stats.DPS), [270, 280]);
-  assert.equal(byId.get(1000107).levels[0].stats.SpikeCooldownMS, undefined);
+  assert.deepEqual(byId.get(1000108).levels.map(row => row.stats.DPS), [300, 310]);
+  assert.equal(byId.get(1000107).levels[0].stats.SpikeCooldownMS, 600);
   searchFor('尖刺塔 0.6');
-  assert.match(listNode.innerHTML, /intl-193221-update/);
+  assert.doesNotMatch(listNode.innerHTML, /intl-193221-update/);
+  assert.match(modal.innerHTML, /版本资料/);
   openDeepLink('upcoming-lny27-cosmetics');
   assert.match(modal.innerHTML, /羊年大吉.*磨损护盾/);
   assert.doesNotMatch(modal.innerHTML, /deco-clashmas-tree/);
@@ -668,7 +684,7 @@ test('19.32.21 版本对照限定电竞模式和国际服冷却，国服工期�
   assert.equal((modal.innerHTML.match(/<a href="assets\/wiki\/res-lny27-/g) || []).length, 3);
 });
 
-test('小队速查中十套 2 级和 3 级效果逐项匹配国服升级表，队名可搜可跳转', () => {
+test('小队速查中十套 2 级和 3 级效果逐项匹配国服升级表，版本资料可跳转', () => {
   const { items, modal, listNode, searchFor } = mountUpcomingFixture('intl-193221-squads');
   const rows = items.find(x => x.id === 'intl-193221-squads').squadRows;
   const fields = {
@@ -687,7 +703,8 @@ test('小队速查中十套 2 级和 3 级效果逐项匹配国服升级表，�
     assert.ok(modal.innerHTML.includes('<td>' + low + '</td><td>' + high + '</td>'));
   }
   searchFor('炸弹人小队 隐形');
-  assert.match(listNode.innerHTML, /intl-193221-squads/);
+  assert.doesNotMatch(listNode.innerHTML, /intl-193221-squads/);
+  assert.match(modal.innerHTML, /版本资料/);
 });
 
 test('工人菜单、精工防御和羊年图像可追溯，休眠图标不推定触发条件', () => {
@@ -697,16 +714,17 @@ test('工人菜单、精工防御和羊年图像可追溯，休眠图标不推�
   assert.match(modal.innerHTML, /sleep.*实机确认/);
   assert.match(modal.innerHTML, /打开原始图集/);
   searchFor('工人 闭眼');
-  assert.match(listNode.innerHTML, /intl-193221-art/);
+  assert.doesNotMatch(listNode.innerHTML, /intl-193221-art/);
+  assert.match(modal.innerHTML, /版本资料/);
   for (const item of items.filter(x => x.preview || x.showcase || x.gallery)) {
     openDeepLink(item.id);
-    const files = [item.preview?.image, item.preview?.original, ...(item.gallery || []).map(([src]) => src)].filter(Boolean);
+    const files = [item.preview?.image, item.preview?.original, ...[...(item.gallery || []), ...(item.extraGallery || [])].map(([src]) => src)].filter(Boolean);
     for (const [id] of item.showcase || []) {
       files.push('assets/wiki/' + id + '.webp');
       assert.ok(modal.innerHTML.includes('data-cu-leave href="#wiki/upgrade/' + id + '"'));
     }
     for (const asset of files) {
-      assert.match(asset, /^assets\/(?:wiki|cosmetics\/public)\/[\w-]+\.webp$/);
+      assert.match(asset, /^assets\/(?:wiki(?:\/cn19101)?|cosmetics\/public)\/[\w-]+\.webp$/);
       assert.ok(modal.innerHTML.includes(asset));
       const data = fs.readFileSync(path.join(__dirname, '..', asset));
       assert.equal(data.toString('ascii', 8, 12), 'WEBP', asset);
@@ -969,4 +987,62 @@ test('历史遗留按组直达、方向键保护、跨模块关闭与返回目�
   modal.dispatchEvent(new Event('cancel', { cancelable: true }));
   assert.equal(sandbox.location.hash, '#wiki/legacy');
   assert.ok(!modal.open);
+});
+
+test('机甲主题季按国服公告与客户端区分档期，原图可查，未开放内容不点亮', () => {
+  const { items, modal, listNode, openDeepLink, searchFor } = mountUpcomingFixture('cn-hangar-heroes');
+  assert.match(modal.innerHTML, /夜枭.*赤渊.*天命/);
+  assert.match(modal.innerHTML, /1 月 5 日 16:00 才开放抽取/);
+  assert.match(modal.innerHTML, /cu-portraits/);
+  for (const [word, slug] of [['雷裁', 'hangar-units'], ['伴生舱', 'hangar-base'], ['临时协议', 'hangar-pools'],
+    ['魔法试炼', 'magic-trial-s4'], ['雪人', '19101-clues'], ['矿石', 'pass-19101'], ['漫画书架', 'hangar-heroes']]) {
+    searchFor(word);
+    assert.ok(listNode.innerHTML.includes('cn-' + slug), word);
+  }
+  openDeepLink('cn-hangar-pools');
+  assert.match(modal.innerHTML, /1,980 点券.*0\.5%.*4%.*6%/);
+  openDeepLink('cn-hangar-base');
+  assert.match(modal.innerHTML, /场景图标.*0\.13%.*完整全景未随安装包提供/);
+  openDeepLink('cn-shield-brooch');
+  assert.match(modal.innerHTML, /护盾胸针.*敬请期待.*2027 年 2 月.*未查到官方定档.*#wiki\/upgrade\/106000062/);
+  openDeepLink('cn-pass-19101');
+  assert.match(modal.innerHTML, /往期黄金令牌已有二选一.*未确认恢复.*全额矿石/);
+  assert.match(modal.innerHTML, /国服两款候选尚未核实.*国际服 1 月爆料.*有机会额外获得 20 个.*无法换算抽数/);
+  const assets = new Set();
+  for (const item of items.filter(row => row.id.startsWith('cn-'))) {
+    for (const [src] of [[item.art], ...item.gallery || [], ...item.extraGallery || []]) {
+      if (src?.startsWith('assets/wiki/cn19101/')) assets.add(src);
+    }
+    for (const [url] of item.moreLinks || []) {
+      if (url.startsWith('#wiki/upcoming/')) assert.ok(items.some(row => url.endsWith('/' + row.id)), url);
+    }
+  }
+  assert.equal(assets.size, 40);
+  const live = require('node:fs').readFileSync(require('node:path').join(__dirname, '../data/cosmetics-game-ids.js'), 'utf8');
+  assert.doesNotMatch(live, /"(?:5200090[789]|5200091[01]|1800050[0-4]|60000537|1040009[2-8])":/);
+});
+
+test('过期消息从目录、搜索和翻页退出，原资料链接可回查，时间按北京计算', () => {
+  const fixture = date => mountUpcomingFixture('', 'upcoming', date);
+  const now = fixture('2026-12-30T15:59:59+08:00');
+  assert.match(now.listNode.innerHTML, /cn-december-missions-2026/);
+  for (const item of now.items.filter(i => i.reference)) {
+    assert.ok(!now.listNode.innerHTML.includes('data-upcoming-id="' + item.id + '"'));
+  }
+  assert.ok(!now.items.some(i => i.id === 'intl-193218-interface'));
+  const after = fixture('2026-12-30T08:00:00Z');
+  assert.doesNotMatch(after.listNode.innerHTML, /cn-december-missions-2026/);
+  assert.match(after.listNode.innerHTML, /cn-new-year-2027/);
+  const jan = fixture('2027-01-07T16:00:00+08:00');
+  assert.doesNotMatch(jan.listNode.innerHTML, /cn-forge-ore-compensation|intl-clashmas-gift-2026|laboratory-th19-clashmas/);
+  assert.match(jan.listNode.innerHTML, /cn-hangar-heroes/);
+  jan.searchFor('部落竞赛');
+  assert.doesNotMatch(jan.listNode.innerHTML, /cn-december-missions-2026/);
+  jan.openDeepLink('cn-december-missions-2026');
+  assert.match(jan.modal.innerHTML, /往期活动/);
+  assert.doesNotMatch(jan.modal.innerHTML, /第 0 |data-cu-jump/);
+  assert.equal(jan.pressRight(), false);
+  const feb = fixture('2027-02-01T08:00:00+08:00');
+  assert.doesNotMatch(feb.listNode.innerHTML, /cn-hangar-|cn-pass-19101|cn-new-year-2027/);
+  assert.match(feb.listNode.innerHTML, /cn-shield-brooch|cn-magic-trial-s4/);
 });

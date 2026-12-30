@@ -6,6 +6,15 @@
   const DAY = 86400;
   const WEEK = 7 * DAY;
 
+  // 国服 12 月 30 日更新公告。主题活动与黄金令牌分开排期，后者只公布了日期。
+  const MECHA_SEASON = Object.freeze({
+    showFrom: Date.parse('2026-12-30T00:00:00+08:00'),
+    start: Date.parse('2027-01-01T08:00:00+08:00'),
+    end: Date.parse('2027-02-01T08:00:00+08:00'),
+    // 仅决定提示的展示期限，不代表游戏的令牌结算时刻。
+    passNoticeEnd: Date.parse('2027-01-06T00:00:00+08:00')
+  });
+
   const HOME_BUILDER_CATS = new Set(['building', 'trap', 'hero', 'supercharge', 'seasonalModule', 'guardian', 'pending']);
   const HOME_LAB_CATS = new Set(['unit', 'squad', 'siege', 'spell']);
 
@@ -173,7 +182,7 @@
    * - Weekly Trader Reset: Tue 08:00 UTC (Tue 16:00 UTC+8)
    * - Clan War Leagues (CWL): 1st 08:00 UTC signup -> 3rd 08:00 UTC -> 11th 08:00 UTC end
    * - Clan Games: normally 22nd 08:00 UTC -> 28th 08:00 UTC, with announced CN exceptions
-   * - Season / Gold Pass Reset: 1st 08:00 UTC monthly
+   * - Season / Gold Pass Reset: normally 1st 08:00 UTC, except announced CN changes
    */
   function getClanEvents(nowMs = Date.now()) {
     const now = Number.isFinite(nowMs) ? nowMs : Date.now();
@@ -264,22 +273,34 @@
       scheduleNote: games.shifted ? '12 月 24 日 16:00 开始，30 日结束' : '通常 22 日 16:00 – 28 日 16:00'
     };
 
-    // 5. Monthly Season / Gold Pass Reset (1st 08:00 UTC)
+    // Do not infer a reset hour from the themed event or from the usual monthly schedule.
     const seasonThis = utc(y, m, 1, 8);
     const seasonNext = now < seasonThis ? seasonThis : utc(y, m + 1, 1, 8);
+    const passDateOnly = now >= MECHA_SEASON.showFrom && now < MECHA_SEASON.passNoticeEnd;
     const seasonEvent = {
       id: 'season',
-      name: '赛季 / 令牌结算',
+      name: passDateOnly ? '黄金令牌' : '赛季 / 令牌结算',
       icon: 'assets/icons/trophy.png',
-      status: 'upcoming',
-      badgeText: '距结算',
-      targetMs: seasonNext,
-      remainingSeconds: Math.max(0, Math.floor((seasonNext - now) / 1000)),
-      scheduleNote: '每月 1日 16:00 结算'
+      status: passDateOnly ? 'scheduled' : 'upcoming',
+      badgeText: passDateOnly ? '赛季更新' : '距结算',
+      dateText: passDateOnly ? '1 月 5 日' : null,
+      targetMs: passDateOnly ? null : seasonNext,
+      remainingSeconds: passDateOnly ? null : Math.max(0, Math.floor((seasonNext - now) / 1000)),
+      scheduleNote: passDateOnly ? '具体时间以游戏内为准' : '通常每月 1 日 16:00 结算'
     };
 
-    const priority = s => (s === 'signup' ? 0 : s === 'active' ? 1 : 2);
+    const priority = s => (s === 'signup' ? 0 : s === 'active' ? 1 : s === 'scheduled' ? 3 : 2);
     const events = [raidEvent, cwlEvent, cgEvent, traderEvent, seasonEvent];
+    if (now >= MECHA_SEASON.showFrom && now < MECHA_SEASON.end) {
+      const active = now >= MECHA_SEASON.start;
+      const targetMs = active ? MECHA_SEASON.end : MECHA_SEASON.start;
+      events.push({
+        id: 'clashMecha', name: '极械狂潮主题季', icon: 'assets/wiki/cn19101/4e.webp',
+        status: active ? 'active' : 'upcoming', badgeText: active ? '距结束' : '距开启',
+        targetMs, remainingSeconds: Math.ceil((targetMs - now) / 1000),
+        scheduleNote: '1 月 1 日 08:00 – 2 月 1 日 08:00'
+      });
+    }
     const forge = globalThis.COCUpcomingCatalog?.cnEventSchedules?.[106000063];
     if (forge && now >= Date.parse(forge.announcedAt) && now < Date.parse(forge.end)) {
       const active = now >= Date.parse(forge.start);

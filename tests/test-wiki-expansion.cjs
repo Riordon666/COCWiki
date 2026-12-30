@@ -47,9 +47,40 @@ test('小队二级解锁技能一级、三级对应技能二级，国服常驻�
   for (const id of [4000204, 4000206]) {
     assert.ok(parents.get(id).levels.every(row => !Object.keys(row.stats).some(key => key.startsWith('Squad'))));
   }
-  assert.deepEqual(Array.from(parents.get(1000108).levels, row => row.stats.DPS), [270, 280]);
-  assert.ok(parents.get(1000107).levels.every(row => row.stats.SpikeCooldownMS == null));
-  assert.equal(parents.get(106000063).levels.at(-1).stats.HitPoints, 5400);
+});
+
+test('19.101.1 国服建筑采用新版秒伤、反击冷却，保留旧投石炮快照识别', () => {
+  assert.equal(base.meta.version, '19.101.1');
+  assert.deepEqual(Array.from(parents.get(1000108).levels, row => row.stats.DPS), [300, 310]);
+  assert.deepEqual(Array.from(parents.get(1000107).levels, row => row.stats.SpikeCooldownMS), [600, 600]);
+  assert.match(base.meta.stats.SpikeCooldownMS, /毫秒/);
+  const forge = parents.get(1000070);
+  assert.equal(forge.levels.length, 11);
+  const lv = forge.levels.at(-1);
+  assert.deepEqual([lv.th, lv.seconds, lv.costs.Elixir, lv.stats.Hitpoints], [18, 1339200, 31000000, 1700]);
+  assert.doesNotMatch(forge.limitNote, /参考国际服/);
+  const retired = parents.get(1000067).retiredSupercharge;
+  assert.deepEqual([retired.baseLevel, retired.maxTier], [7, 2]);
+  assert.deepEqual(Array.from(parents.get(161000008).levels, row => row.stats.Pushback), [100, 100, 100, 100, 100]);
+});
+
+test('暴雪战斧光环跟随技能档位，区分武器本体和光环数值，护盾胸针仍可识别', () => {
+  const axe = parents.get(106000063);
+  const expected = [
+    [22, 600, 45, 25], [29, 600, 45, 25], [32, 600, 45, 25],
+    [38, 700, 50, 25], [43, 700, 50, 25], [48, 700, 50, 25],
+    [52, 800, 55, 30], [59, 800, 55, 30], [61, 800, 55, 30],
+    [68, 900, 60, 35], [75, 900, 60, 35], [80, 900, 60, 35]
+  ];
+  assert.equal(axe.levels.length, 33);
+  for (const { level, stats } of axe.levels) {
+    assert.deepEqual([stats.AuraDamage, stats.AuraRadius, stats.FreezePercent, stats.MinFreezePercent],
+      expected[Math.floor(level / 3)], '战斧 Lv.' + level);
+  }
+  assert.equal(axe.levels.at(-1).stats.HitPoints, 5400);
+  assert.equal(axe.levels.at(-1).stats.DPS, 280);
+  assert.equal(parents.get(106000062).name, '护盾胸针');
+  assert.match(parents.get(106000062).limitNote, /敬请期待/);
 });
 
 test('17 + 4 + 5 个 Wiki 独立条目具备本地图标和日期索引，常驻目录隔离', () => {

@@ -172,6 +172,7 @@
     let doneAssigned = false, bldTimerAssigned = false, heroTimerAssigned = false, labTimerAssigned = false, petTimerAssigned = false, bbTimerAssigned = false;
 
     for (const e of catalog.entities || []) {
+      if (e.previewOnly) continue;
       if (e.category === 'seasonal' || e.category === 'seasonalType' || e.category === 'seasonalModule') continue;
       const isHome = e.village === 'home';
       const hall = isHome ? 19 : 10;
@@ -357,7 +358,7 @@
           '<div id="pv-queue"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-costs-section">' +
-          '<div class="pv-block-head"><h3>家乡常驻项目剩余升级成本</h3><p>仅汇总家乡常驻建筑、兵种、小队、英雄与装备矿石（已扣除在建项目本级已付费用）；夜世界及周期充能费用请见下方明细，首次改装费与建筑大师工时需另计。<span id="pv-axe-note" hidden> 装备总成本含<a href="#wiki/upcoming/upcoming-blacksmith-11">暴雪战斧</a>，19 本「瞬筑天工」称号无需获取或升级战斧。</span></p></div>' +
+          '<div class="pv-block-head"><h3>家乡常驻项目剩余升级成本</h3><p>已扣除在建项目本级已付费用，装备矿石不计黄金令牌减免。夜世界与周期充能费用见下方明细，首次改装费和建筑大师工时另计。<span id="pv-axe-note" hidden> 装备总成本含<a href="#wiki/upgrade/106000063">暴雪战斧</a>，19 本「瞬筑天工」称号无需获取或升级战斧。</span><span id="pv-preview-note" hidden> <a href="#wiki/upcoming/cn-shield-brooch">护盾胸针</a>尚未确认开放，缺少记录或仅有 1 级时不计矿石。</span></p></div>' +
           '<div id="pv-costs" class="pv-costs"></div>' +
         '</section>' +
         '<section class="pv-card pv-block" id="pv-books-section">' +
@@ -495,6 +496,7 @@
       field('results').hidden = true;
       field('th-thumb').replaceChildren();
       field('group').value = '';
+      field('preview-note').hidden = true;
       field('axe-note').hidden = true;
       setViewState('empty');
       for (const name of ['title', 'date', 'mode-pill', 'totals', 'quicknav', 'warnings', 'groups',
@@ -708,6 +710,8 @@
         '</div>'
       ).join('');
 
+      field('preview-note').hidden = !report.rows.some(row => row.category === 'equipment') ||
+        report.rows.some(row => row.id === 106000062);
       field('axe-note').hidden = !report.rows.some(row => row.id === 106000063 && row.targetLevel > 0);
       if (!preserveCosts) renderCosts(preserveFocus);
       renderQueue();
@@ -765,7 +769,7 @@
           '<img class="pv-ev-ico" src="' + esc(assetUrl(ev.icon)) + '" width="30" height="30" alt="" aria-hidden="true" decoding="async">' +
           '<div class="pv-ev-body">' +
             '<div class="pv-ev-top"><strong>' + esc(ev.name) + '</strong><span class="pv-ev-badge">' + esc(ev.badgeText) + '</span></div>' +
-            '<div class="pv-ev-time">' + esc(duration(ev.remainingSeconds)) + '</div>' +
+            '<div class="pv-ev-time">' + esc(ev.dateText ?? duration(ev.remainingSeconds)) + '</div>' +
             '<small class="pv-ev-note">' + esc(ev.scheduleNote) + '</small>' +
           '</div>' +
         '</div>';
@@ -954,7 +958,8 @@
     function updateClock() {
       if (root.hidden || document.hidden) return;
       const nowSec = Math.floor(Date.now() / 1000);
-      if (nowSec - lastEventsAt >= 60) renderEvents();
+      // Align refreshes to the clock so events switch at the announced minute.
+      if (Math.floor(nowSec / 60) !== Math.floor(lastEventsAt / 60)) renderEvents();
       if (!snapshot || timeMode !== 'live' || snapshot.timestamp == null) return;
       if (updateLiveReport(nowSec)) return;
       for (const cell of root.querySelectorAll('[data-finish]')) {

@@ -471,7 +471,7 @@
     if (hasOres) {
       ctx.fillStyle = '#fde68a';
       ctx.font = '700 15px ' + FONT_SANS;
-      ctx.fillText('◆ 英雄装备三色矿石进度', 38, curY);
+      ctx.fillText('◆ 英雄装备三色矿石进度' + (discount > 0 ? ' · 不计黄金令牌减免' : ''), 38, curY);
       curY += 26;
 
       const ores = [

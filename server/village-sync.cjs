@@ -117,9 +117,48 @@ function openStore(dir, now = Date.now) {
   return { collect, perform };
 }
 
-function start() {
-  const dir = process.env.COC_SYNC_DIR || path.resolve(__dirname, '../COC开发工具/跨设备进度/villages');
-  const store = openStore(dir);
+// Keep heartbeats independent of all village data, storage and rate limits.
+// Entries in each Map expire in insertion order. Renewing moves an ID to the end.
+function createPresence(now) {
+  const active = new Map();
+  const limits = new Map();
+  const ttl = 75000;
+  function collect(time = now()) {
+    for (const [key, expiry] of active) {
+      if (expiry > time) break;
+      active.delete(key);
+    }
+    for (const [key, window] of limits) {
+      if (window.until > time) break;
+      limits.delete(key);
+    }
+  }
+  function heartbeat(input, ip) {
+    const time = now();
+    collect(time);
+    const key = digest(ip);
+    let limit = limits.get(key);
+    if (!limit) {
+      if (limits.size >= 12000) fail(429, '请求较多，请稍后再试。');
+      limit = { until: time + ttl, requests: 0, arrivals: 0 };
+      limits.set(key, limit);
+    }
+    if (++limit.requests > 300) fail(429, '请求过于频繁。');
+    if (!input || typeof input.id !== 'string' || !/^[a-f0-9]{32}$/i.test(input.id) ||
+        Object.keys(input).length !== 1) fail(400, '在线标识格式有误。');
+    const id = input.id.toLowerCase();
+    if (!active.has(id) && (++limit.arrivals > 32 || active.size >= 12000)) {
+      fail(429, '请求较多，请稍后再试。');
+    }
+    active.delete(id);
+    active.set(id, time + ttl);
+    return { online: active.size };
+  }
+  return { heartbeat, collect };
+}
+
+function createServer(store, now = () => performance.now()) {
+  const presence = createPresence(now);
   const windowMs = 10 * 60000;
   const limits = new Map();
   function count(key, max) {
@@ -133,6 +172,7 @@ function start() {
     if (++value.total > max) fail(429, '操作过于频繁，请稍后再试。');
   }
   const cleanup = setInterval(() => {
+    presence.collect();
     try { store.collect(); } catch { console.error('Village expiry cleanup failed; will retry.'); }
     for (const [key, value] of limits) if (value.until <= Date.now()) limits.delete(key);
   }, 15000);
@@ -144,23 +184,28 @@ function start() {
       res.end(JSON.stringify(obj));
     };
     try {
-      if (req.url !== '/api/village-sync') fail(404, '未找到。');
-      if (req.method !== 'POST') fail(405, '请通过村庄页使用。');
+      const isPresence = req.url === '/api/presence';
+      if (!isPresence && req.url !== '/api/village-sync') fail(404, '未找到。');
+      if (req.method !== 'POST') fail(405, '仅支持 POST 请求。');
       const origin = process.env.COC_SYNC_ORIGIN || ('http://' + req.headers.host);
-      if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && req.headers.origin !== origin)) fail(403, '仅限本站页面使用。');
+      if (req.headers['sec-fetch-site'] === 'cross-site' ||
+          ((isPresence || req.headers.origin) && req.headers.origin !== origin)) fail(403, '仅限本站页面使用。');
       if ((req.headers['content-type'] || '').split(';')[0].trim() !== 'application/json') fail(415, '需要 JSON 请求。');
-      if (Number(req.headers['content-length']) > MAX_BODY) fail(413, '村庄数据超过 512 KiB。');
+      const maxBody = isPresence ? 128 : MAX_BODY;
+      const tooLarge = isPresence ? '在线请求过大。' : '村庄数据超过 512 KiB。';
+      if (Number(req.headers['content-length']) > maxBody) fail(413, tooLarge);
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
-      count('all:' + ip, 180);
+      if (!isPresence) count('all:' + ip, 180);
       let size = 0;
       const chunks = [];
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > MAX_BODY) fail(413, '村庄数据超过 512 KiB。');
+        if (size > maxBody) fail(413, tooLarge);
         chunks.push(chunk);
       }
       let input;
       try { input = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail(400, '请求格式有误。'); }
+      if (isPresence) return answer(200, presence.heartbeat(input, ip));
       if (input?.action === 'create') count('create:' + ip, 24);
       answer(200, store.perform(input));
     } catch (error) {
@@ -171,7 +216,12 @@ function start() {
   });
   server.headersTimeout = 12000;
   server.requestTimeout = 15000;
-  server.listen(Number(process.env.COC_SYNC_PORT || 18765), '127.0.0.1');
+  server.once('close', () => clearInterval(cleanup));
+  return server;
+}
+function start() {
+  const dir = process.env.COC_SYNC_DIR || path.resolve(__dirname, '../COC开发工具/跨设备进度/villages');
+  createServer(openStore(dir)).listen(Number(process.env.COC_SYNC_PORT || 18765), '127.0.0.1');
 }
 if (require.main === module) start();
-module.exports = { openStore };
+module.exports = { openStore, createServer };

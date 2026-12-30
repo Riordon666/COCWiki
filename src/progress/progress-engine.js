@@ -321,6 +321,9 @@
     for (const e of catalog.entities) {
       const records = observed.get(e.id) || [];
       const observedLevel = records.reduce((max,r)=>Math.max(max,r.lvl ?? 0),0);
+      // A preview item may be exported as level 1 even before it can be obtained.
+      // Keep ID matching intact and honor a real upgrade in a newer snapshot.
+      if (e.previewOnly && observedLevel <= 1) continue;
       const levels = allowedLevels(e,e.levels || [],observedLevel);
       let ordinal=0;
       function addInstances(record,missing=false) {

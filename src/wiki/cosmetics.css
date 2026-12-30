@@ -29,6 +29,18 @@ body.cc-modal-open {
   border-bottom: 1px solid #e6d8bc;
   border-radius: 14px 14px 0 0;
 }
+.cc-look-header .cc-sneak {
+  grid-column: 1 / -1;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: .9rem;
+  font-weight: 700;
+  background: #1d344a;
+  color: #ffdf98;
+  text-decoration: none;
+  text-align: center;
+}
+.cc-look-header .cc-sneak:hover, .cc-look-header .cc-sneak:focus-visible { background: #305371; }
 .cc-look-header h2 {
   color: #2b2113;
   font-size: 1rem;

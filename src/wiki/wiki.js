@@ -311,6 +311,7 @@
 
   function rarityBadge(entity, craftedMeta) {
     if (entity.category === 'superUnit') return '<span class="cw-rarity r-super">超级</span>';
+    if (entity.previewOnly) return '<span class="cw-rarity r-crafted-upcoming">预埋</span>';
     if (entity.configurationOnly) return '<span class="cw-rarity r-config">配置待核</span>';
     if (entity.temporary && entity.region?.includes('预埋')) return '<span class="cw-rarity r-crafted-upcoming">预埋</span>';
     if (entity.temporary || ['tempUnit', 'tempTrap', 'tempSpell'].includes(entity.category)) return '<span class="cw-rarity r-temp">限时</span>';
@@ -462,7 +463,8 @@
     container.innerHTML =
       '<section class="cw-wiki cc-look">' +
         '<div data-wiki="directory">' +
-          '<header class="cc-look-header"><h2>升级图鉴</h2><p>' + headerSummary + '</p></header>' +
+          '<header class="cc-look-header"><h2>升级图鉴</h2><p>' + headerSummary + '</p>' +
+            '<a class="cc-sneak" href="#wiki/upcoming/cn-19101-update">国服更新速查 →</a></header>' +
           '<div class="cc-look-controls" data-wiki="directory-controls">' +
             '<div class="cc-look-searcher" role="search">' +
               '<svg class="cc-search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
@@ -671,7 +673,7 @@
       const sub = shown == null ? (e.modules?.length ? e.modules.length + ' 个模块' : '查看详情') : 'Lv.' + shown;
       const badge = rarityBadge(e, craftedMeta);
       const relDate = releaseDateOf(e);
-      const datePrefix = cnEvents[e.id]?.start ? '国服 ' : releaseIsEstimated(e) ? '预计 ' : '';
+      const datePrefix = e.previewOnly ? '入包 ' : cnEvents[e.id]?.start ? '国服 ' : releaseIsEstimated(e) ? '预计 ' : '';
       const sortMeta = (s.sort === 'id-desc' || s.sort === 'id-asc')
         ? (e.temporary
             ? (e.globalId ? 'ID ' + e.globalId : [e.region, e.released ? e.released.slice(0, 7) : '限时'].filter(Boolean).join(' · '))
@@ -912,7 +914,7 @@
       const comparison = globalThis.COCUpcomingCatalog?.internationalComparisons?.[entity.id];
       const scheduleCard = cnEvent && globalThis.COCUpcomingCatalog?.items?.find(item =>
         String(item.cnScheduleFor) === String(entity.id));
-      const releaseLabel = releaseIsEstimated(entity) ? '预计推出' : '首次推出';
+      const releaseLabel = entity.previewOnly ? '客户端记录' : releaseIsEstimated(entity) ? '预计推出' : '首次推出';
       // Keep the published +08:00 calendar dates even when the visitor is in another time zone.
       const schedules = [['国服', cnEvent], ['国际服', intlEvent]].filter(([, event]) => event?.start && event.end);
       const eventTime = stamp => '<time datetime="' + escape(stamp) + '">' + escape(stamp.slice(5, 16).replace('T', ' ')) + '</time>';
@@ -949,6 +951,7 @@
               '<span class="cw-pill cw-pill-vil">' + escape(villages[entity.village] || entity.village) + '</span>' +
               '<span class="cw-pill cw-pill-cat"><i></i>' + escape(title(categories, directoryCategory(entity))) + '</span>' +
               rarityBadge(entity, craftedMeta) + capPills +
+              (s.discount > 0 && entity.category === 'equipment' ? '<span class="cw-pill cw-pill-total">矿石按原价计算</span>' : '') +
               (!isTemp && s.discount > 0 && (entity.modules?.length || globalThis.COCProgress.discountApplies(entity)) ? '<span class="cw-pill cw-pill-disc">令牌 -' + s.discount + '%</span>' : '') +
               '<span class="cw-hero-id">' + escape(heroIdLabel) + '</span>' +
             '</div>' +
@@ -1239,6 +1242,7 @@
           '<button type="button" data-charge="1" aria-pressed="' + s.charge + '">超级充能 (' + entity.supercharge.length + ')</button>' +
         '</div>' : '') +
         (merges.length && !s.charge ? '<div class="cw-merge-bar"><span>合成消耗</span>' + merges.join('<i class="cw-plus">+</i>') + '</div>' : '') +
+        (entity.category === 'squad' ? '<p class="cw-callout"><a href="#wiki/upcoming/intl-193221-squads">对比 10 支小队的 2 级、3 级技能 →</a></p>' : '') +
         (entity.limitNote && !comparison?.calcNote ? '<p class="cw-callout">' + escape(entity.limitNote) + '</p>' : '') +
         (allowed.length ? panel : '<p class="cw-callout">当前大本筛选下没有已确认可用的等级。</p>') +
         '<div class="cw-table-heading">' +
