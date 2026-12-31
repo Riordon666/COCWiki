@@ -49,6 +49,45 @@ test('漫画变体与两季科迪皮肤使用各自的图片或缺图占位', ()
   }
 });
 
+test('年度回顾的七款国服皮肤按村庄编号使用独立缩略图和原图', () => {
+  require('../data/cosmetics-game-ids.js');
+  const expected = {
+    52000462: '星海·超新星守护者',
+    52000479: '星海·黑洞战神',
+    52000488: '星海·脉冲蛮王',
+    52000693: '未来领袖·守护者',
+    52000728: '紫禁·禁城国师',
+    52000758: '赤壁·小乔',
+    52000764: '星海·星穹守护者'
+  };
+  const skins = Object.entries(expected).map(([id, name]) => {
+    const item = items.find(row => row.id === globalThis.COCCosmeticGameIds.byGameId[id]);
+    assert.equal(item?.name, name);
+    assert.equal(item.image, 'assets/cosmetics/recap2026/cards/' + id + '.webp');
+    assert.equal(item.art, 'assets/cosmetics/recap2026/' + id + '.webp');
+    return item;
+  });
+  const { controls, gallery } = mountGallery({ items: skins, placeholder });
+  const list = controls.get('[data-results]').innerHTML;
+  for (const item of skins) {
+    assert.ok(list.includes(item.image) && !list.includes(item.art), item.name);
+    gallery.navigate(item.id);
+    const modal = controls.get('[data-detail]').innerHTML;
+    assert.ok(modal.includes('src="' + item.art + '"'), item.name);
+    assert.ok(modal.includes('data-alternate="' + item.image + '"'), item.name);
+  }
+});
+
+test('狂怒漫画女皇使用核实过的黑白图标，区分彩色动漫版和开发占位图', () => {
+  require('../data/cosmetics-game-ids.js');
+  const queen = items.find(row => row.id === globalThis.COCCosmeticGameIds.byGameId[52000227]);
+  assert.equal(queen?.name, '狂怒漫画女皇');
+  assert.equal(queen.image, 'assets/cosmetics/public/manga-fury-queen.webp');
+  const icon = fs.readFileSync(path.join(site, queen.image));
+  const digest = require('node:crypto').createHash('sha256').update(icon).digest('hex');
+  assert.equal(digest, 'bf8037b301d554dd2d0410c16dda59edf4bf0a456c40fe5405b09c9acfb7080d');
+});
+
 test('狂怒漫画蛮王使用独立原图，国际服令牌爆料不计为两服上线', () => {
   const king = items.find(item => item.id === 'hero-tid-manga26-king-a57f21b0b5');
   assert.equal(king.image, 'assets/cosmetics/public/manga-fury-king.webp');
