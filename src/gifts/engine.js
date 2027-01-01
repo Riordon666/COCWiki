@@ -332,6 +332,18 @@
       keys.every(key => Object.hasOwn(b, key) && sameCatalogValue(a[key], b[key]));
   }
 
+  // 同一份万能之书可按两种用途试算。识别实际奖励时忽略用途、估时和录入顺序。
+  function watchBookChoice(options) {
+    if (![3, 4].includes(options.length) || options.some(o => o.items.length !== 1)) return null;
+    const items = options.map(o => o.items[0]);
+    const time = items.find(i => i.type === 'timeWatch');
+    const hero = items.find(i => i.type === 'heroWatch');
+    const books = items.filter(i => i.type === 'universalBook');
+    if (!time || !hero || books.length !== items.length - 2 || !books[0].quantity ||
+        books.some(book => book.quantity !== books[0].quantity)) return null;
+    return {timeMinutes: time.minutes, heroMinutes: hero.minutes, books: books[0].quantity};
+  }
+
   // Upgrade older built-in entries while preserving user customizations.
   function readSnapshot(raw, defaults) {
     const copy = value => JSON.parse(JSON.stringify(value));
@@ -456,6 +468,19 @@
         if (!exists) data.packages.push(copy(offer));
       }
     }
+    if (revision < 11 && latestRevision >= 11) {
+      for (const id of ['new-year-2027-300', 'new-year-2027-680']) {
+        const offer = defaults.packages.find(pkg => pkg.id === id);
+        if (!offer) continue;
+        const rewards = watchBookChoice(offer.options);
+        const exists = data.packages.some(pkg => pkg.id === id || (
+          pkg.priceCoupons === offer.priceCoupons &&
+          runeTypes.every(type => pkg.sharedItems[type] === offer.sharedItems[type]) &&
+          sameCatalogValue(watchBookChoice(pkg.options), rewards)
+        ));
+        if (!exists) data.packages.push(copy(offer));
+      }
+    }
     if (data.packages.length > previousPackageCount && data.dataAsOf < defaults.dataAsOf) {
       data.dataAsOf = defaults.dataAsOf;
     }
@@ -464,7 +489,7 @@
   }
 
   globalThis.COCEngine = Object.freeze({
-    SKIN_COUPONS, DEFAULT_NORMAL_BOOK_MINUTES, DEFAULT_HERO_BOOK_MINUTES, readSnapshot,
+    SKIN_COUPONS, DEFAULT_NORMAL_BOOK_MINUTES, DEFAULT_HERO_BOOK_MINUTES, readSnapshot, watchBookChoice,
     forgeUnits, estimateForge, categoryColors, calculateOption, buildRanking, getBenchmark, getPotion, formatDuration, formatDecimal: decimalFormat.format, validateSettings, validateData
   });
 })();

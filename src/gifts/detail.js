@@ -109,7 +109,8 @@
       '月度尊享礼包': 'assets/icons/chest-monthly.png',
       '双周狂欢礼包': 'assets/icons/chest-biweekly.png',
       '黑商礼包': 'assets/icons/chest-merchant.png',
-      '每日特惠礼包': 'assets/icons/chest-daily.png'
+      '每日特惠礼包': 'assets/icons/chest-daily.png',
+      '主题礼包': 'assets/icons/chest-monthly.png'
     };
     const src = files[category];
     return src
@@ -232,13 +233,43 @@
 
   function choices(results, chosen, mode, settings) {
     if (results.length < 2) return bookThreshold(results, settings, mode);
-    const buttons = results.map((r, i) => {
+    const choiceButton = (r, i, label = optionLabel(r), subtitle = '') => {
+      const subline = subtitle ? '<small>' + escape(subtitle) + '</small>' : '';
       const active = r.option.id === chosen.option.id;
       const check = active ? icon('check', 11) : '';
       return '<button type="button" data-dt-option="' + i + '" class="dt-choice' + (active ? ' active' : '') + '" aria-pressed="' + active + '">' +
-        '<span class="dt-choice-top">' + icon(optionIcon(r.option), 22) + '<span>' + escape(optionLabel(r)) + '</span></span>' +
+        '<span class="dt-choice-top">' + icon(optionIcon(r.option), 22) + '<span>' + escape(label) + subline + '</span></span>' +
         '<span class="dt-choice-score"><span>' + (r.pending ? '待估价' : scoreText(r[mode]) + ' 分') + '</span><i>' + check + '</i></span></button>';
-    }).join('');
+    };
+    const rewards = COCEngine.watchBookChoice(chosen.pkg.options);
+    if (rewards) {
+      const isBook = row => row.option.items[0].type === 'universalBook';
+      const watches = results.filter(row => !isBook(row));
+      const books = results.filter(isBook);
+      const watchButtons = watches.map(row => {
+        const item = row.option.items[0];
+        const name = item.type === 'heroWatch' ? '英雄怀表' : '时光怀表';
+        return choiceButton(row, results.indexOf(row), name, COCEngine.formatDuration(item.minutes));
+      });
+      const bookButtons = books.map(row => {
+        const book = row.option.items[0];
+        const target = book.target === 'hero' ? '英雄升级' : book.target === 'normal' ? '普通升级' : '用途待选';
+        const duration = COCEngine.formatDuration(book.savedMinutesPerBook);
+        return choiceButton(row, results.indexOf(row), target, duration + '/本');
+      });
+      const rate = settings.normalWatchYuanPerDay;
+      const baseline = COCEngine.getBenchmark(settings).speedRatio / rate;
+      const days = chosen.accelValue / chosen.priceYuan / rate;
+      const efficiency = chosen.pending ? '' : '<p class="dt-verdict">' + icon('timeWatch', 16) +
+        '纯加速折合时光怀表 ' + scoreText(days) + ' 天/元，基准 ' + scoreText(baseline) + ' 天/元</p>';
+      // 只拿同一份书的当前用途与两种怀表中更优的一种比较。
+      const hint = isBook(chosen) ? bookThreshold([...watches, chosen], settings, mode) : '';
+      return '<section class="dt-section dt-options"><h3>奖励三选一<span>固定符石均已计入综合分</span></h3>' +
+        '<div class="dt-choices">' + watchButtons.join('') + '</div>' +
+        '<p class="dt-book-choice">或选 ' + rewards.books + ' 本万能之书<span>按用途试算</span></p>' +
+        '<div class="dt-choices">' + bookButtons.join('') + '</div>' + efficiency + hint + '</section>';
+    }
+    const buttons = results.map((row, i) => choiceButton(row, i)).join('');
     let verdict = '';
     if (results.length === 2 && results.every(row => !row.pending)) {
       const [a, b] = results;

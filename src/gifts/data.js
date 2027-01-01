@@ -1,8 +1,8 @@
 // 用户提供的商城快照。所有分数均由 engine.js 计算。
 globalThis.COC_DEFAULT = {
   "schemaVersion": 1,
-  "catalogRevision": 10,
-  "dataAsOf": "2026-12-05",
+  "catalogRevision": 11,
+  "dataAsOf": "2027-01-01",
   "settings": {
     "couponsPerYuan": 10,
     "normalWatchYuanPerDay": 0.5,
@@ -461,6 +461,124 @@ globalThis.COC_DEFAULT = {
         }
       ],
       "source": "用户两张商城截图"
+    },
+    {
+      "id": "new-year-2027-300",
+      "name": "元旦礼包",
+      "category": "主题礼包",
+      "priceCoupons": 300,
+      "sharedItems": {
+        "goldRune": 2,
+        "elixirRune": 2,
+        "darkElixirRune": 3
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "53天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 76320
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "26天12小时英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 38160
+            }
+          ]
+        },
+        {
+          "id": "normal-book",
+          "label": "4本万能之书（普通）",
+          "items": [
+            {
+              "type": "universalBook",
+              "quantity": 4,
+              "target": "normal",
+              "savedMinutesPerBook": 17280
+            }
+          ]
+        },
+        {
+          "id": "hero-book",
+          "label": "4本万能之书（英雄）",
+          "items": [
+            {
+              "type": "universalBook",
+              "quantity": 4,
+              "target": "hero",
+              "savedMinutesPerBook": 9180
+            }
+          ]
+        }
+      ],
+      "source": "2027 年元旦国服商城截图",
+      "notes": "三类符石固定赠送。时光怀表、英雄怀表、万能之书三选一。选书时按普通升级和英雄升级分别试算，每本节省时间可在编辑礼包中调整。"
+    },
+    {
+      "id": "new-year-2027-680",
+      "name": "元旦礼包",
+      "category": "主题礼包",
+      "priceCoupons": 680,
+      "sharedItems": {
+        "goldRune": 4,
+        "elixirRune": 6,
+        "darkElixirRune": 4
+      },
+      "options": [
+        {
+          "id": "time",
+          "label": "126天时光怀表",
+          "items": [
+            {
+              "type": "timeWatch",
+              "minutes": 181440
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "label": "63天英雄怀表",
+          "items": [
+            {
+              "type": "heroWatch",
+              "minutes": 90720
+            }
+          ]
+        },
+        {
+          "id": "normal-book",
+          "label": "10本万能之书（普通）",
+          "items": [
+            {
+              "type": "universalBook",
+              "quantity": 10,
+              "target": "normal",
+              "savedMinutesPerBook": 17280
+            }
+          ]
+        },
+        {
+          "id": "hero-book",
+          "label": "10本万能之书（英雄）",
+          "items": [
+            {
+              "type": "universalBook",
+              "quantity": 10,
+              "target": "hero",
+              "savedMinutesPerBook": 9180
+            }
+          ]
+        }
+      ],
+      "source": "2027 年元旦国服商城截图",
+      "notes": "三类符石固定赠送。时光怀表、英雄怀表、万能之书三选一。选书时按普通升级和英雄升级分别试算，每本节省时间可在编辑礼包中调整。"
     }
   ]
 };

@@ -88,6 +88,7 @@
       if (Object.hasOwn(watchNames,it.type)) return durationText(it.minutes) + watchNames[it.type];
       if (it.type==='skin') return (it.name || '皮肤') + (it.quantity>1?' ×'+it.quantity:'');
       if (Object.hasOwn(potions,it.type)) return it.type==='resourcePotion'?'':it.quantity + '瓶' + potions[it.type];
+      if (it.type==='universalBook' && it.target) return it.quantity + '本万能之书' + (it.target==='hero'?'（英雄）':'（普通）');
       if (Object.hasOwn(books,it.type)) return it.quantity + '本' + (it.type==='unknownBook'?'魔法书（类型待确认）':books[it.type]);
       return '';
     }).filter(Boolean);
@@ -326,7 +327,10 @@
     optionsRoot.classList.toggle('cf-paired',pair);
     pairBox.checked=pair;
     pairBox.disabled=!pair && draft.options.length!==1;
-    find(form,'[data-pair-note]').textContent=pair?'两种怀表分别估价，同分时自动合并展示。':draft.options.length>1?'多个方案互斥，每个方案各计一次通用符石。':'同一方案内填写的道具可同时获得。';
+    find(form,'[data-pair-note]').textContent = COCEngine.watchBookChoice(draft.options)
+      ? '两种怀表与万能之书三选一。万能之书按用途分开估价，符石只计一次。'
+      : pair ? '两种怀表分别估价，同分时自动合并展示。'
+      : draft.options.length>1 ? '多个方案互斥，每个方案各计一次通用符石。' : '同一方案内填写的道具可同时获得。';
     optionsRoot.innerHTML=draft.options.map((o,i)=>makeOption(o,i,i===openIndex || pair)).join('');
   }
   function optionData(card) {

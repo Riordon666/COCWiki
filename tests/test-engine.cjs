@@ -14,23 +14,32 @@ const packageById = (data, id) => data.packages.find(pkg => pkg.id === id);
 const merchant160 = 'package-62416644-c7cb-4fef-a923-7421c700cd59';
 const biweekly180 = 'package-e797e81f-52d6-44a1-b037-1b692e429dd9';
 
-test('原始 JSON 只存道具，默认 13 档、22 项可估、合并为 17 条，无待估项', () => {
+const newYear300 = 'new-year-2027-300';
+const newYear680 = 'new-year-2027-680';
+
+test('原始 JSON 只存道具，默认 15 档、30 项可估、合并为 23 条，无待估项', () => {
   assert.equal(validateData(defaults), defaults);
   const {rows, pending, rawCount} = rank(defaults);
-  assert.equal(defaults.packages.length, 13);
-  assert.deepEqual([rows.length, rawCount, pending.length], [17, 22, 0]);
-  assert.equal(rows.filter(row => row.options.length === 2).length, 5);
+  assert.equal(defaults.packages.length, 15);
+  assert.deepEqual([rows.length, rawCount, pending.length], [23, 30, 0]);
+  assert.equal(rows.filter(row => row.options.length === 2).length, 7);
   assert.equal(JSON.stringify(defaults).includes('combinedScore'), false);
 });
 
 test('逐行核对原始验收数据与统一 12 天普通书 / 6天9小时英雄书默认方案', () => {
   const expected = [
     [biweekly180 + '/fixed',18.54,4.80,23.34,103.01,104.30],
+    [newYear300 + '/time',26.5,12.30,38.80,88.33,104.02],
     ['monthly-300/time',30,8.60,38.60,100,103.49],
     ['biweekly-450/hero',45,12.40,57.40,100,102.59],
     ['biweekly-450/hero-book',44.625,12.40,57.025,99.17,101.92],
+    [newYear680 + '/hero-book',63.75,22,85.75,93.75,101.42],
+    [newYear300 + '/hero-book',25.5,12.30,37.80,85,101.34],
+    [newYear680 + '/time',63,22,85,92.65,100.54],
     ['monthly-60/fixed',6.25,1.20,7.45,104.17,99.87],
     ['biweekly-980/time',96,24.30,120.30,97.96,98.73],
+    [newYear300 + '/normal-book',24,12.30,36.30,80,97.32],
+    [newYear680 + '/normal-book',60,22,82,88.24,96.99],
     ['biweekly-980/unknown-book',90,24.30,114.30,91.84,93.81],
     ['titan-1280/time',96,17.2,143.2,75,89.98],
     ['merchant-220/hero',19.125,4.90,24.025,86.93,87.83],
@@ -50,7 +59,9 @@ test('逐行核对原始验收数据与统一 12 天普通书 / 6天9小时英�
 test('纯加速排序、筛选、同分按价格和 ID 排序及空结果', () => {
   assert.deepEqual(rank(defaults, 'speedScore').rows.map(r => r.key), [
     'monthly-60/fixed',biweekly180 + '/fixed','monthly-300/time','biweekly-450/hero','biweekly-450/hero-book','biweekly-980/time',
-    'biweekly-980/unknown-book',merchant160 + '/fixed','merchant-187/time','merchant-220/hero','merchant-220/normal',
+    newYear680 + '/hero-book',newYear680 + '/time','biweekly-980/unknown-book',merchant160 + '/fixed',
+    newYear300 + '/time','merchant-187/time',newYear680 + '/normal-book','merchant-220/hero',
+    newYear300 + '/hero-book','merchant-220/normal',newYear300 + '/normal-book',
     'daily-1680/time','daily-300/time','daily-680/time','titan-1280/time','daily-120/time','daily-300/hero'
   ]);
   assert.equal(rank(defaults, 'combinedScore', '每日特惠礼包').rows.length, 5);
@@ -114,6 +125,7 @@ test('不能按四舍五入后的同分合并，确认的书即使同分也独�
 
 test('泰坦战神尊享礼包按互斥怀表排名，赠送皮肤每件300点券计入综合分', () => {
   const d = fresh();
+  d.packages = d.packages.filter(pkg => pkg.id === 'titan-1280');
   const themes = () => rank(d, 'combinedScore', '主题礼包');
   const {rows, rawCount, pending} = themes();
   assert.equal(rawCount, 2);
@@ -282,10 +294,10 @@ test('目录 v10 给 v9 存档补齐新礼包，并保留估值与后续删除',
   const read = data => globalThis.COCEngine.readSnapshot(JSON.stringify(data), defaults);
   const {data, upgraded} = read(old);
   assert.equal(upgraded, true);
-  assert.equal(data.catalogRevision, 10);
+  assert.equal(data.catalogRevision, defaults.catalogRevision);
   assert.equal(data.dataAsOf, defaults.dataAsOf);
   assert.deepEqual(data.settings, old.settings);
-  assert.equal(data.packages.length, 13);
+  assert.equal(data.packages.length, defaults.packages.length);
   for (const id of [merchant160, biweekly180]) assert.deepEqual(packageById(data, id), packageById(defaults, id));
   assert.deepEqual(read(data), {data, upgraded:false});
   data.packages = data.packages.filter(pkg => pkg.id !== merchant160);
@@ -312,6 +324,74 @@ test('目录 v10 保留同 ID 改价、异 ID 同内容手录与同价不同内�
   assert.equal(packageById(migrated, merchant160).priceCoupons, 170);
 });
 
+test('元旦三选一按实物计价，双表同分合并，两种书用途分开，符石不会重复计入', () => {
+  const d = fresh();
+  const {watchBookChoice} = globalThis.COCEngine;
+  for (const [id, price, runes, days, heroHours, quantity] of [
+    [newYear300, 300, [2, 2, 3], 53, 26 * 24 + 12, 4],
+    [newYear680, 680, [4, 6, 4], 126, 63 * 24, 10]
+  ]) {
+    const pkg = packageById(d, id);
+    assert.equal(pkg.name, '元旦礼包');
+    assert.equal(pkg.priceCoupons, price);
+    const [goldRune, elixirRune, darkElixirRune] = runes;
+    assert.deepEqual(pkg.sharedItems, {goldRune, elixirRune, darkElixirRune});
+    assert.deepEqual(watchBookChoice(pkg.options), {
+      timeMinutes: days * 1440, heroMinutes: heroHours * 60, books: quantity
+    });
+    const rows = rank(d, 'combinedScore', '主题礼包').rows.filter(r => r.pkg.id === id);
+    assert.equal(rows.length, 3);
+    const watch = rows.find(r => r.options.length === 2);
+    near(watch.speedScore, days / (price / 10 * 2) * 100);
+    for (const row of rows) {
+      near(row.runeValue, (goldRune + elixirRune) * 1.2 + darkElixirRune * 2.5);
+      near(row.totalValue, row.runeValue + row.accelValue);
+    }
+    for (const row of rows.filter(r => r !== watch)) {
+      const book = row.option.items[0];
+      assert.equal(book.target, row.option.id === 'hero-book' ? 'hero' : 'normal');
+      near(row.accelValue, quantity * (book.target === 'hero' ? 6 + 9/24 : 12 * 0.5));
+    }
+  }
+  d.settings.darkElixirRuneYuan = 0;
+  d.settings.heroWatchYuanPerDay = 1.2;
+  const changed = rank(d, 'speedScore', '主题礼包').rows.filter(r => r.pkg.id === newYear300);
+  assert.equal(changed.length, 4);
+  near(changed[0].accelValue, 26.5 * 1.2);
+  near(changed[0].runeValue, 4.8);
+  near(changed.find(r => r.option.id === 'time').speedScore, 53 / 60 * 100);
+});
+
+test('目录 v11 给旧存档各补一档元旦礼包，保留用户改动、手录三选一与后续删除', () => {
+  const old = fresh();
+  old.catalogRevision = 10;
+  old.dataAsOf = '2026-12-05';
+  old.settings.goldRuneYuan = 2.7;
+  old.packages = old.packages.filter(pkg => ![newYear300, newYear680, merchant160].includes(pkg.id));
+  const read = snapshot => globalThis.COCEngine.readSnapshot(JSON.stringify(snapshot), defaults);
+  const {data, upgraded} = read(old);
+  assert.equal(upgraded, true);
+  assert.equal(data.catalogRevision, 11);
+  assert.equal(data.dataAsOf, '2027-01-01');
+  assert.deepEqual(data.settings, old.settings);
+  assert.deepEqual(data.packages, [...old.packages, packageById(defaults, newYear300), packageById(defaults, newYear680)]);
+  data.packages.pop();
+  assert.deepEqual(read(data), {data, upgraded:false});
+
+  const manual = structuredClone(packageById(defaults, newYear300));
+  manual.id = 'my-holiday';
+  manual.name = '我的元旦礼包';
+  manual.options.pop();
+  manual.options.reverse();
+  manual.options[0].items[0].savedMinutesPerBook = 11 * 1440;
+  const edited = structuredClone(packageById(defaults, newYear680));
+  edited.priceCoupons = 650;
+  old.packages.push(manual, edited);
+  assert.deepEqual(read(old).data.packages, old.packages);
+  manual.options[1].items[0].minutes -= 60;
+  assert.deepEqual(read(old).data.packages, [...old.packages, packageById(defaults, newYear300)]);
+});
+
 test('已试用新版的玩家保留自定义备注，旧版官方英雄时长说明得到更正', () => {
   const d = fresh();
   d.catalogRevision = 8;
@@ -335,7 +415,7 @@ test('已试用新版的玩家保留自定义备注，旧版官方英雄时长�
 test('旧数据或用户清空每本时间时，书保留在待估价区', () => {
   const d = fresh();
   delete d.catalogRevision;
-  d.packages = d.packages.filter(pkg => !['merchant-220', 'titan-1280', merchant160, biweekly180].includes(pkg.id));
+  d.packages = d.packages.filter(pkg => !['merchant-220', 'titan-1280', merchant160, biweekly180, newYear300, newYear680].includes(pkg.id));
   const building = packageById(d, 'biweekly-980').options[1].items[0];
   building.type = 'unknownBook';
   building.savedMinutesPerBook = null;
